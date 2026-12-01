@@ -1,0 +1,51 @@
+name: Docs
+
+# Builds the DocFX documentation as the release does and fails on any DocFX warning, so that a broken link or
+# reference is found in the pull request and not in the release. The site itself is published by the release.
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  docfx:
+    name: DocFX
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DOCFX_VERSION: 2.81.0
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+
+      - name: Restore Dependencies
+        run: dotnet restore src/DxFeed.Graal.Net
+
+      - name: Install DocFX
+        run: dotnet tool install -g docfx --version "$DOCFX_VERSION"
+
+      - name: Build Doc
+        run: sh ./build_doc.sh --warningsAsErrors
+
+      - name: Upload Doc
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documentation
+          path: artifacts/Documentation
+          retention-days: 7

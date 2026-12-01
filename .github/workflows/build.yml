@@ -1,14 +1,26 @@
 name: "CI"
 
+# A pull request and the main branch are built and tested; a tag also makes the release (see HOW_TO_RELEASE.md).
 on:
   push:
+    branches: [ main ]
+    tags: [ '*' ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its previous run; the runs of main and of tags are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build_and_test:
     name: Build & Test on ${{ matrix.OS_NAME }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       matrix:
         include:
@@ -21,10 +33,10 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             6.0.x
@@ -47,10 +59,11 @@ jobs:
   release_scripts:
     name: Release Scripts & Notes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The tests of scripts/release.py, including the check of release-notes/*.md (one item of the top level each).
       - name: Test release.py
@@ -61,10 +74,13 @@ jobs:
     if: (startsWith(github.event.ref, 'refs/tags/'))
     name: Release
     runs-on: macos-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The tag vX.Y.Z[-rcN|-draftN] made by scripts/release.py (see HOW_TO_RELEASE.md): the notes of the GitHub release
       # are the section of the version in ReleaseNotes.md (a draft: the unreleased items and release-notes/*.md).
@@ -96,7 +112,7 @@ jobs:
           printf '%s' "$SNK_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/DxFeed.snk"
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             6.0.x
@@ -111,7 +127,7 @@ jobs:
         shell: bash
 
       - name: Upload
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           body_path: ${{ runner.temp }}/release-notes.md
           draft: ${{ steps.notes.outputs.draft }}
@@ -140,15 +156,16 @@ jobs:
     if: (startsWith(github.event.ref, 'refs/tags/') && !contains(github.ref_name, '-'))
     name: Build & Upload Docs
     runs-on: windows-latest
+    timeout-minutes: 45
     permissions:
       contents: write
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.0.x
@@ -160,7 +177,7 @@ jobs:
         run: dotnet build -c Release --no-restore
 
       - name: Install DocFX
-        run: dotnet tool update -g docfx
+        run: dotnet tool install -g docfx --version 2.81.0
 
       - name: Prepare Tag
         id: prepare_tag
@@ -172,7 +189,7 @@ jobs:
         run: ./build_doc.cmd
 
       - name: Upload Doc
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: artifacts/Documentation
