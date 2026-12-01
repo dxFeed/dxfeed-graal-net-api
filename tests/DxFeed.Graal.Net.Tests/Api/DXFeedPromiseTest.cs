@@ -19,6 +19,10 @@ public class DXFeedPromiseTest
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    // A race repeats until it has seen both outcomes, at least MinRaceIterations and at most MaxRaceIterations times.
+    private const int MinRaceIterations = 200;
+    private const int MaxRaceIterations = 4000;
+
     [Test]
     public void TestLastEventTask()
     {
@@ -171,33 +175,21 @@ public class DXFeedPromiseTest
     }
 
     [Test]
-    public async Task GetLastEventAsyncSurvivesACancellationThatRacesWithThePublication()
+    public async Task GetLastEventAsyncCompletesOrIsCancelledWhenTheCancellationRacesWithThePublication()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);
         var feed = endpoint.GetFeed();
         var publisher = endpoint.GetPublisher();
-        var completed = 0;
-        var cancelled = 0;
-        for (var i = 0; i < 200; ++i)
-        {
-            var symbol = $"R{i}";
-            using var cancelSource = new CancellationTokenSource();
-            var task = feed.GetLastEventAsync<Quote>(symbol, cancelSource.Token);
-            var publication = Task.Run(() => publisher.PublishEvents(new Quote(symbol)));
-            cancelSource.Cancel();
-            await WithTimeout(publication);
-            try
-            {
-                Assert.That((await WithTimeout(task)).EventSymbol, Is.EqualTo(symbol));
-                ++completed;
-            }
-            catch (OperationCanceledException)
-            {
-                ++cancelled;
-            }
-        }
 
-        Assert.That(completed + cancelled, Is.EqualTo(200));
+        var (completed, cancelled) = await Race(
+            async (i, token) =>
+                Assert.That((await feed.GetLastEventAsync<Quote>($"R{i}", token)).EventSymbol, Is.EqualTo($"R{i}")),
+            i => publisher.PublishEvents(new Quote($"R{i}")));
+
+        Assert.That(
+            (completed > 0, cancelled > 0),
+            Is.EqualTo((true, true)),
+            $"{completed} completed, {cancelled} cancelled");
     }
 
     [Test]
@@ -257,10 +249,12 @@ public class DXFeedPromiseTest
     }
 
     [Test]
-    public void GetLastEventsAsyncFailsAsAWholeAndReleasesThePromisesOnce()
+    [NonParallelizable] // Swaps Console.Error.
+    public void GetLastEventsAsyncFailsAsAWholeWhenItsPromisesFail()
     {
-        // With the StreamFeed role every promise of the list fails: the handlers race with each other and with the
-        // awaiting side that cancels the rest. A release error or a handler exception is written to Console.Error.
+        // With the StreamFeed role the request succeeds, and every promise of the list fails: the handlers race with
+        // each other and with the awaiting side that cancels the rest. A release error or a handler exception is
+        // written to Console.Error. PromiseAwaiterTest checks the release and the cancellation with a fake.
         using var endpoint = DXEndpoint.Create(StreamFeed);
         var feed = endpoint.GetFeed();
         var originalError = Console.Error;
@@ -271,7 +265,10 @@ public class DXFeedPromiseTest
             for (var i = 0; i < 200; ++i)
             {
                 var task = feed.GetLastEventsAsync<Quote>(new[] { "A", "B", "C" });
-                Assert.ThrowsAsync<JavaException>(async () => await WithTimeout(task));
+                var e = Assert.ThrowsAsync<JavaException>(async () => await WithTimeout(task));
+                Assert.That(
+                    (e!.JavaClassName, e.Message.EndsWith("Invalid event type and/or role", StringComparison.Ordinal)),
+                    Is.EqualTo(("java.lang.IllegalArgumentException", true)));
             }
         }
         finally
@@ -283,7 +280,28 @@ public class DXFeedPromiseTest
     }
 
     [Test]
-    public async Task GetLastEventsAsyncSurvivesACancellationThatRacesWithThePublication()
+    public void GetLastEventsAsyncTellsAFailedRequestFromFailedPromises()
+    {
+        // FeedNative throws at once when dxfg_v4_DXFeed_getLastEventsPromises fails, before any promise exists, and
+        // returns a task when the promises fail.
+        using var streamFeed = DXEndpoint.Create(StreamFeed);
+        using var localHub = DXEndpoint.Create(LocalHub);
+        Task<Quote[]>? task = null;
+
+        Assert.Multiple(() =>
+        {
+            Assert.DoesNotThrow(() =>
+                task = streamFeed.GetFeed().GetNative().GetLastEventsAsync<Quote>(new object[] { "A", "B" }, default));
+            Assert.ThrowsAsync<JavaException>(async () => await WithTimeout(task!));
+            var e = Assert.Throws<JavaException>(() =>
+                localHub.GetFeed().GetNative().GetLastEventsAsync<Quote>(new object[] { "A", null! }, default));
+            Assert.That(e!.JavaClassName, Is.EqualTo("java.lang.NullPointerException"));
+        });
+    }
+
+    [Test]
+    [NonParallelizable] // Swaps Console.Error.
+    public async Task GetLastEventsAsyncCompletesOrIsCancelledWhenTheCancellationRacesWithThePublication()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);
         var feed = endpoint.GetFeed();
@@ -291,32 +309,30 @@ public class DXFeedPromiseTest
         var originalError = Console.Error;
         var error = new StringWriter();
         Console.SetError(error);
+        (int Completed, int Cancelled) outcomes;
         try
         {
-            for (var i = 0; i < 200; ++i)
-            {
-                var symbols = new[] { $"R{i}A", $"R{i}B", $"R{i}C" };
-                using var cancelSource = new CancellationTokenSource();
-                var task = feed.GetLastEventsAsync<Quote>(symbols, cancelSource.Token);
-                var publication = Task.Run(() => publisher.PublishEvents(symbols.Select(s => new Quote(s))));
-                cancelSource.Cancel();
-                await WithTimeout(publication);
-                try
+            outcomes = await Race(
+                async (i, token) =>
                 {
-                    Assert.That((await WithTimeout(task)).Select(q => q.EventSymbol), Is.EqualTo(symbols));
-                }
-                catch (OperationCanceledException)
-                {
-                    // The cancellation came first.
-                }
-            }
+                    var symbols = Symbols(i);
+                    var quotes = await feed.GetLastEventsAsync<Quote>(symbols, token);
+                    Assert.That(quotes.Select(q => q.EventSymbol), Is.EqualTo(symbols));
+                },
+                i => publisher.PublishEvents(Symbols(i).Select(s => new Quote(s))));
         }
         finally
         {
             Console.SetError(originalError);
         }
 
-        Assert.That(error.ToString(), Is.Empty);
+        Assert.That(
+            (outcomes.Completed > 0, outcomes.Cancelled > 0, error.ToString()),
+            Is.EqualTo((true, true, string.Empty)),
+            $"{outcomes.Completed} completed, {outcomes.Cancelled} cancelled");
+
+        static string[] Symbols(int i) =>
+            new[] { $"R{i}A", $"R{i}B", $"R{i}C" };
     }
 
     [Test]
@@ -390,6 +406,46 @@ public class DXFeedPromiseTest
             OrderSide = Side.Buy,
             EventFlags = eventFlags,
         };
+
+    /// <summary>
+    /// Makes a request, then releases its publication (on a thread pool thread) and the cancellation of its token (on
+    /// this thread, after a spin that grows from 1 to 2^20 iterations) at the same time, until both outcomes were seen.
+    /// </summary>
+    private static async Task<(int Completed, int Cancelled)> Race(
+        Func<int, CancellationToken, Task> request,
+        Action<int> publish)
+    {
+        var completed = 0;
+        var cancelled = 0;
+        for (var i = 0; i < MaxRaceIterations && (i < MinRaceIterations || completed == 0 || cancelled == 0); ++i)
+        {
+            using var cancelSource = new CancellationTokenSource();
+            var task = request(i, cancelSource.Token);
+            using var start = new Barrier(2);
+            var iteration = i;
+            var publication = Task.Run(() =>
+            {
+                start.SignalAndWait();
+                publish(iteration);
+            });
+            start.SignalAndWait();
+            Thread.SpinWait(1 << (i % 21));
+            cancelSource.Cancel();
+            await WithTimeout(publication);
+            try
+            {
+                await WithTimeout(task);
+                ++completed;
+            }
+            catch (OperationCanceledException)
+            {
+                ++cancelled;
+            }
+        }
+
+        TestContext.Out.WriteLine($"{completed} completed, {cancelled} cancelled");
+        return (completed, cancelled);
+    }
 
     private static async Task<T> WithTimeout<T>(Task<T> task)
     {

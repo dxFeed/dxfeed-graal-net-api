@@ -33,6 +33,10 @@ namespace DxFeed.Graal.Net.Native.Promise;
 /// has not run keeps the promise and its user data until the executor runs it. The close of the endpoint cancels the
 /// promises of the time series requests, but not the others (as in the C++ API), and the handlers of the promises
 /// cancelled after the close may never run: then the promise handle and the user data stay allocated.
+/// <br/>
+/// The SDK also skips a handler called from a task of a closed event queue (<c>EventQueue</c> runs those tasks in
+/// <c>NativeListener.runMuted</c>); then the promise handle and the user data stay allocated too. This API does not
+/// use event queues, so that happens only at the teardown of the runtime.
 /// </summary>
 internal static class PromiseAwaiter
 {
@@ -70,6 +74,7 @@ internal static class PromiseAwaiter
         where T : IEventType
     {
         var results = await AwaitAsync(
+                PromiseNative.Operations,
                 new[] { promise },
                 PromiseNative.GetEventResult<T>,
                 thread => PromiseNative.Release(thread, promise),
@@ -89,6 +94,7 @@ internal static class PromiseAwaiter
         where T : IEventType
     {
         var results = await AwaitAsync(
+                PromiseNative.Operations,
                 new[] { promise },
                 PromiseNative.GetEventListResult<T>,
                 thread => PromiseNative.Release(thread, promise),
@@ -116,19 +122,33 @@ internal static class PromiseAwaiter
 
         var list = (nint)promises;
         return AwaitAsync(
+            PromiseNative.Operations,
             elements,
             PromiseNative.GetEventResult<T>,
             thread => PromiseNative.ReleaseList(thread, (ListNative<JavaObjectHandle>*)list),
             token);
     }
 
-    private static async Task<T[]> AwaitAsync<T>(
+    /// <summary>
+    /// Awaits every promise, then releases them with <paramref name="release"/>, exactly once, when the handlers of all
+    /// the promises have run and the awaiting side has left. The task fails with the first failure, and then the other
+    /// promises are cancelled; the token cancels the task at once, and then every promise.
+    /// </summary>
+    /// <param name="operations">The promise functions.</param>
+    /// <param name="promises">The promises; the awaiter takes their ownership.</param>
+    /// <param name="readResult">Reads the result of a promise that has one.</param>
+    /// <param name="release">Releases the promises; called once, with the isolate thread of the caller.</param>
+    /// <param name="token">The token that cancels the promises and the task.</param>
+    /// <typeparam name="T">The type of the result of a promise.</typeparam>
+    /// <returns>The task of the results, in the order of the promises.</returns>
+    internal static async Task<T[]> AwaitAsync<T>(
+        IPromiseOperations operations,
         nint[] promises,
         ResultReader<T> readResult,
         Action<nint> release,
         CancellationToken token)
     {
-        var request = new Request<T>(promises, readResult, release);
+        var request = new Request<T>(operations, promises, readResult, release);
         try
         {
             request.AddHandlers(IsolateThread.CurrentThread);
@@ -171,6 +191,7 @@ internal static class PromiseAwaiter
     /// <typeparam name="T">The type of the result of a promise.</typeparam>
     private sealed class Request<T>
     {
+        private readonly IPromiseOperations _operations;
         private readonly nint[] _promises;
         private readonly ResultReader<T> _readResult;
         private readonly Action<nint> _release;
@@ -181,8 +202,9 @@ internal static class PromiseAwaiter
         private int _parties;
         private int _remaining;
 
-        public Request(nint[] promises, ResultReader<T> readResult, Action<nint> release)
+        public Request(IPromiseOperations operations, nint[] promises, ResultReader<T> readResult, Action<nint> release)
         {
+            _operations = operations;
             _promises = promises;
             _readResult = readResult;
             _release = release;
@@ -208,7 +230,12 @@ internal static class PromiseAwaiter
             for (var i = 0; i < _promises.Length; ++i)
             {
                 var userData = GCHandle.Alloc(new Element(this, i), GCHandleType.Normal);
-                if (PromiseNative.WhenDone(thread, _promises[i], OnPromiseDoneDelegate, GCHandle.ToIntPtr(userData)) >= 0)
+                var status = _operations.WhenDone(
+                    thread,
+                    _promises[i],
+                    OnPromiseDoneDelegate,
+                    GCHandle.ToIntPtr(userData));
+                if (status >= 0)
                 {
                     continue;
                 }
@@ -246,24 +273,36 @@ internal static class PromiseAwaiter
         }
 
         /// <summary>
-        /// Cancels every promise that is not done; an exception is written to <see cref="Console.Error"/>.
+        /// Cancels every promise that is not done; an exception is written to <see cref="Console.Error"/>, and the
+        /// other promises are cancelled nonetheless.
         /// Called by the awaiting side before it leaves, or by the token callback, which the awaiting side waits for
         /// when it disposes the registration: so the native memory is valid.
         /// </summary>
         public void TryCancelAll()
         {
+            nint thread;
             try
             {
-                var thread = IsolateThread.CurrentThread;
-                foreach (var promise in _promises)
-                {
-                    PromiseNative.Cancel(thread, promise);
-                }
+                thread = IsolateThread.CurrentThread;
             }
             catch (Exception e)
             {
                 // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when a promise is cancelled: {e}");
+                Console.Error.WriteLine($"Exception when the promises are cancelled: {e}");
+                return;
+            }
+
+            foreach (var promise in _promises)
+            {
+                try
+                {
+                    _operations.Cancel(thread, promise);
+                }
+                catch (Exception e)
+                {
+                    // ToDo Add log entry.
+                    Console.Error.WriteLine($"Exception when a promise is cancelled: {e}");
+                }
             }
         }
 
@@ -294,12 +333,12 @@ internal static class PromiseAwaiter
             try
             {
                 var promise = _promises[index];
-                if (!PromiseNative.HasResult(thread, promise))
+                if (!_operations.HasResult(thread, promise))
                 {
                     // Failed, or cancelled: by the token (the task is cancelled already), after another failure (the
                     // task has failed already), or by the close of the endpoint.
                     _completion.TrySetException(
-                        PromiseNative.GetException(thread, promise)
+                        _operations.GetException(thread, promise)
                         ?? new JavaException("The promise has neither a result nor an exception", null, null));
                     return;
                 }

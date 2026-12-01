@@ -35,6 +35,12 @@ internal static unsafe class PromiseNative
     public delegate void HandlerFunc(nint thread, nint promise, nint userData);
 
     /// <summary>
+    /// Gets the functions of this class that <see cref="PromiseAwaiter"/> calls, as an
+    /// <see cref="IPromiseOperations"/>.
+    /// </summary>
+    public static IPromiseOperations Operations { get; } = new NativeOperations();
+
+    /// <summary>
     /// Adds a handler that is called exactly once when the promise is done; by the calling thread before this
     /// function returns if the promise is already done.
     /// </summary>
@@ -183,5 +189,20 @@ internal static unsafe class PromiseNative
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "dxfg_v4_promise_list_release")]
         public static extern int ReleaseList(nint thread, ListNative<JavaObjectHandle>* promises);
+    }
+
+    private sealed class NativeOperations : IPromiseOperations
+    {
+        public int WhenDone(nint thread, nint promise, HandlerFunc handler, nint userData) =>
+            PromiseNative.WhenDone(thread, promise, handler, userData);
+
+        public void Cancel(nint thread, nint promise) =>
+            PromiseNative.Cancel(thread, promise);
+
+        public bool HasResult(nint thread, nint promise) =>
+            PromiseNative.HasResult(thread, promise);
+
+        public JavaException? GetException(nint thread, nint promise) =>
+            PromiseNative.GetException(thread, promise);
     }
 }
