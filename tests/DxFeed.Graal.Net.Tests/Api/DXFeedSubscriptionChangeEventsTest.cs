@@ -243,6 +243,26 @@ public class DXFeedSubscriptionChangeEventsTest
     }
 
     [Test]
+    public void HandlerMayRemoveItselfDuringTheReplayOfExistingSymbols()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = endpoint.GetFeed().CreateSubscription(typeof(Quote));
+        sub.AddSymbols("A");
+        var calls = 0;
+        EventHandler<SymbolsChangedEventArgs>? handler = null;
+        handler = (_, _) =>
+        {
+            Interlocked.Increment(ref calls);
+            sub.SymbolsAdded -= handler;
+        };
+
+        sub.SymbolsAdded += handler;
+        sub.AddSymbols("B");
+
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
+    [Test]
     public void SameHandlerAddedTwiceIsInvokedTwiceAndRemovedOneAtATime()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);

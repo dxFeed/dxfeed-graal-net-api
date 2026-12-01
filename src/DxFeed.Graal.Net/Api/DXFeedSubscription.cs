@@ -79,6 +79,13 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     private readonly List<ChangeListenerHandle> _changeListeners = new();
 
     /// <summary>
+    /// The change listeners whose native addition is in progress. Their release belongs to
+    /// <see cref="AddChangeHandler"/>: the native call still uses them, so <c>-=</c> and <see cref="Close"/> only
+    /// deactivate them.
+    /// </summary>
+    private readonly List<ChangeListenerHandle> _addingChangeListeners = new();
+
+    /// <summary>
     /// The feeds that hold this subscription in their set of attached subscriptions.
     /// </summary>
     private readonly List<DXFeed> _feeds = new();
@@ -407,9 +414,12 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <para>
     /// After the first call returns, no <see cref="DXFeedEventListener"/> and no handler of a change event of this
     /// subscription is invoked: the events that arrive later are dropped, and the method waits for the calls of the
-    /// listeners and handlers in progress on other threads. Called from a listener or a handler (of any
-    /// subscription), it does not wait, so it cannot deadlock; the calls in progress on other threads may then end
-    /// after it returns.
+    /// listeners and handlers in progress on other threads.
+    /// </para>
+    /// <para>
+    /// The exception: called on a thread that is inside a listener or a handler of <b>any</b> subscription (not only
+    /// this one), the method does not wait for the calls in progress on other threads, so it cannot deadlock; those
+    /// calls may then still end after it returns. No call starts after it returns.
     /// </para>
     /// <para>
     /// On a closed subscription, adding a listener or a handler does nothing.
@@ -443,12 +453,16 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         }
 
         List<ChangeListenerHandle> changeListeners;
+        List<ChangeListenerHandle> releasable;
         List<DXFeed> feeds;
         lock (_stateLock)
         {
             _raisingClosed = false;
             changeListeners = new List<ChangeListenerHandle>(_changeListeners);
             _changeListeners.Clear();
+
+            // AddChangeHandler releases the listeners whose native addition is in progress.
+            releasable = changeListeners.FindAll(l => !ContainsSame(_addingChangeListeners, l));
             feeds = new List<DXFeed>(_feeds);
             _feeds.Clear();
         }
@@ -466,7 +480,7 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         }
 
         WaitForCallbacksOnOtherThreads();
-        ReleaseChangeListenersOutsideCallbacks(changeListeners);
+        ReleaseChangeListenersOutsideCallbacks(releasable);
 
         if (error != null)
         {
@@ -495,6 +509,10 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not
     /// closed, and then releases its native resources. Later calls, also concurrent ones, do nothing.
     /// </summary>
+    /// <remarks>
+    /// As <see cref="Close"/>, called on a thread that is inside a listener or a handler of any subscription, it does
+    /// not wait for the calls in progress on other threads, so they may still end after it returns.
+    /// </remarks>
     public void Dispose()
     {
         try
@@ -580,6 +598,34 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
                 Console.Error.WriteLine($"Exception when a subscription change listener is released: {e}");
             }
         }
+    }
+
+    /// <summary>
+    /// Returns whether the list holds this very listener. <see cref="ChangeListenerHandle"/> compares by a native
+    /// call, so lists of listeners are searched by reference.
+    /// </summary>
+    /// <param name="listeners">The list.</param>
+    /// <param name="listener">The listener.</param>
+    /// <returns><c>true</c> if the list holds the listener.</returns>
+    private static bool ContainsSame(List<ChangeListenerHandle> listeners, ChangeListenerHandle listener) =>
+        listeners.Exists(l => ReferenceEquals(l, listener));
+
+    /// <summary>
+    /// Removes this very listener from the list.
+    /// </summary>
+    /// <param name="listeners">The list.</param>
+    /// <param name="listener">The listener.</param>
+    /// <returns><c>true</c> if the list held the listener.</returns>
+    private static bool RemoveSame(List<ChangeListenerHandle> listeners, ChangeListenerHandle listener)
+    {
+        var index = listeners.FindIndex(l => ReferenceEquals(l, listener));
+        if (index < 0)
+        {
+            return false;
+        }
+
+        listeners.RemoveAt(index);
+        return true;
     }
 
     /// <summary>
@@ -682,9 +728,9 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     }
 
     /// <summary>
-    /// Adds a handler of a change event: creates its native listener and adds it to the subscription.
-    /// The SDK notifies the listener of the existing symbols during the native call, before it is recorded.
-    /// Does nothing on a closed subscription.
+    /// Adds a handler of a change event: creates its native listener, records it and adds it to the subscription.
+    /// The listener is recorded before the native call, because the SDK notifies it of the existing symbols during
+    /// that call and the handler may remove itself there. Does nothing on a closed subscription.
     /// </summary>
     /// <param name="kind">The kind of the event.</param>
     /// <param name="handler">The handler; <c>null</c> is ignored.</param>
@@ -698,33 +744,81 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         try
         {
             var listener = ChangeListenerHandle.Create(kind, handler, CreateNotify(kind, handler));
+            lock (_stateLock)
+            {
+                if (_closed)
+                {
+                    listener.Deactivate();
+                    listener.ReleaseAndFree();
+                    return;
+                }
+
+                _changeListeners.Add(listener);
+                _addingChangeListeners.Add(listener);
+            }
+
+            var added = false;
             try
             {
                 _subscriptionNative.AddChangeListener(listener);
+                added = true;
             }
-            catch (Exception)
+            finally
             {
-                listener.Deactivate();
-                ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
-                throw;
-            }
-
-            lock (_stateLock)
-            {
-                if (!_closed)
+                bool recorded;
+                bool closed;
+                lock (_stateLock)
                 {
-                    _changeListeners.Add(listener);
-                    return;
+                    RemoveSame(_addingChangeListeners, listener);
+                    if (added)
+                    {
+                        recorded = ContainsSame(_changeListeners, listener);
+                    }
+                    else
+                    {
+                        RemoveSame(_changeListeners, listener);
+                        recorded = false;
+                    }
+
+                    closed = _closed;
+                }
+
+                // Otherwise the add failed, or -= or Close() took the listener during the native call and left its
+                // release here.
+                if (!recorded)
+                {
+                    RemoveAndReleaseAfterAdd(listener, added && !closed);
                 }
             }
-
-            // Close() ran during the native call: it did not take this listener, so release it here.
-            listener.Deactivate();
-            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
         }
         finally
         {
             ExitNative();
+        }
+    }
+
+    /// <summary>
+    /// Releases a listener that <c>-=</c> or <see cref="Close"/> took out during its native addition, or whose
+    /// addition failed.
+    /// </summary>
+    /// <param name="listener">The listener.</param>
+    /// <param name="removeNatively">
+    /// Whether to remove it from the open subscription first: <c>-=</c> took it before the SDK had it.
+    /// Its <c>subscriptionClosed</c> notification is dropped.
+    /// </param>
+    private void RemoveAndReleaseAfterAdd(ChangeListenerHandle listener, bool removeNatively)
+    {
+        listener.Deactivate();
+        try
+        {
+            if (removeNatively)
+            {
+                _subscriptionNative.RemoveChangeListener(listener);
+            }
+        }
+        finally
+        {
+            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
         }
     }
 
@@ -742,6 +836,7 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         }
 
         ChangeListenerHandle? listener = null;
+        var adding = false;
         lock (_stateLock)
         {
             for (var i = _changeListeners.Count - 1; i >= 0; --i)
@@ -751,6 +846,7 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
                 {
                     listener = candidate;
                     _changeListeners.RemoveAt(i);
+                    adding = ContainsSame(_addingChangeListeners, candidate);
                     break;
                 }
             }
@@ -762,6 +858,14 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         }
 
         listener.Deactivate();
+
+        // The native addition is in progress (a handler that removes itself during the replay of the existing
+        // symbols): AddChangeHandler removes and releases the listener after it.
+        if (adding)
+        {
+            return;
+        }
+
         var useNative = TryEnterNative(true);
         try
         {
