@@ -32,4 +32,10 @@
     <PackageReference Include="DxFeed.Graal.Native" Version="3.16.0" />
   </ItemGroup>
 
+  <!-- The tests reach internal seams (PromiseAwaiter.AwaitAsync, FeedNative). They build unsigned (no DxFeed.snk in CI
+       or locally); a strong-named friend would need its public key, so a signed build, such as the package, has none. -->
+  <ItemGroup Condition=" '$(SignAssembly)' != 'true' ">
+    <InternalsVisibleTo Include="DxFeed.Graal.Net.Tests" />
+  </ItemGroup>
+
 </Project>

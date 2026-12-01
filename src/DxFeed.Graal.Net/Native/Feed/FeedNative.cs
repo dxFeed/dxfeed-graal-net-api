@@ -7,6 +7,8 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Native.Graal;
@@ -97,11 +99,91 @@ internal sealed unsafe class FeedNative
         }
     }
 
-    public PromiseNative GetLastEventPromise(EventCodeNative eventCode, object symbol) =>
-        FeedImport.GetLastEventPromise(GetCurrentThread(), _feedHandle, eventCode, symbol);
+    public IList<T> GetIndexedEventsIfSubscribed<T>(object symbol, IndexedEventSource source)
+        where T : IIndexedEvent
+    {
+        var thread = GetCurrentThread();
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetIndexedEventsIfSubscribed(
+            thread,
+            _feedHandle,
+            eventCode,
+            symbol,
+            source.Name,
+            out var list);
+        SafeCall(status);
+        return EventMapper.TakeList<T>(thread, list);
+    }
 
-    public PromiseNative GetTimeSeriesPromise(EventCodeNative eventCode, object symbol, long from, long to) =>
-        FeedImport.GetTimeSeriesPromise(GetCurrentThread(), _feedHandle, eventCode, symbol, from, to);
+    public IList<T> GetTimeSeriesIfSubscribed<T>(object symbol, long fromTime, long toTime)
+        where T : ITimeSeriesEvent
+    {
+        var thread = GetCurrentThread();
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetTimeSeriesIfSubscribed(
+            thread,
+            _feedHandle,
+            eventCode,
+            symbol,
+            fromTime,
+            toTime,
+            out var list);
+        SafeCall(status);
+        return EventMapper.TakeList<T>(thread, list);
+    }
+
+    public Task<T> GetLastEventAsync<T>(object symbol, CancellationToken token)
+        where T : ILastingEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        SafeCall(FeedImport.GetLastEventPromise(GetCurrentThread(), _feedHandle, eventCode, symbol, out var promise));
+        return PromiseAwaiter.AwaitEventAsync<T>(promise, token);
+    }
+
+    public Task<List<T>> GetTimeSeriesAsync<T>(object symbol, long from, long to, CancellationToken token)
+        where T : ITimeSeriesEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetTimeSeriesPromise(
+            GetCurrentThread(),
+            _feedHandle,
+            eventCode,
+            symbol,
+            from,
+            to,
+            out var promise);
+        SafeCall(status);
+        return PromiseAwaiter.AwaitEventListAsync<T>(promise, token);
+    }
+
+    public Task<T[]> GetLastEventsAsync<T>(object[] symbols, CancellationToken token)
+        where T : ILastingEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetLastEventsPromises(
+            GetCurrentThread(),
+            _feedHandle,
+            eventCode,
+            symbols,
+            out var promises);
+        SafeCall(status);
+        return PromiseAwaiter.AwaitEventsAsync<T>(promises, token);
+    }
+
+    public Task<List<T>> GetIndexedEventsAsync<T>(object symbol, IndexedEventSource source, CancellationToken token)
+        where T : IIndexedEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetIndexedEventsPromise(
+            GetCurrentThread(),
+            _feedHandle,
+            eventCode,
+            symbol,
+            source,
+            out var promise);
+        SafeCall(status);
+        return PromiseAwaiter.AwaitEventListAsync<T>(promise, token);
+    }
 
     internal FeedHandle* GetHandle() =>
         _feedHandle;
@@ -173,27 +255,90 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_getTimeSeriesPromise")]
-        public static extern PromiseNative GetTimeSeriesPromise(
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_DXFeed_getIndexedEventsIfSubscribed")]
+        public static extern int GetIndexedEventsIfSubscribed(
             nint thread,
             FeedHandle* feedHandle,
-            EventCodeNative eventCodes,
+            EventCodeNative eventCode,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
-            object value,
-            long from,
-            long to);
+            object symbol,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            string source,
+            out ListNative<EventTypeNative>* events);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_getLastEventPromise")]
-        public static extern PromiseNative GetLastEventPromise(
+            EntryPoint = "dxfg_v4_DXFeed_getTimeSeriesIfSubscribed")]
+        public static extern int GetTimeSeriesIfSubscribed(
             nint thread,
             FeedHandle* feedHandle,
-            EventCodeNative eventCodes,
+            EventCodeNative eventCode,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
-            object value);
+            object symbol,
+            long fromTime,
+            long toTime,
+            out ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getTimeSeriesPromise")]
+        public static extern int GetTimeSeriesPromise(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            long fromTime,
+            long toTime,
+            out nint promise);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getLastEventPromise")]
+        public static extern int GetLastEventPromise(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            out nint promise);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getLastEventsPromises")]
+        public static extern int GetLastEventsPromises(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
+            object[] symbols,
+            out ListNative<JavaObjectHandle>* promises);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getIndexedEventsPromise")]
+        public static extern int GetIndexedEventsPromise(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(IndexedEventSourceMarshaller))]
+            IndexedEventSource source,
+            out nint promise);
 
         [DllImport(
             ImportInfo.DllName,
