@@ -258,72 +258,87 @@ public class DXFeed
 
     /// <summary>
     /// Requests the last event for the specified event type and symbol.
-    /// This method works only for event types that implement  <see cref="ILastingEvent"/>  marker interface.
+    /// This method works only for event types that implement <see cref="ILastingEvent"/> marker interface.
     /// This method requests the data from the uplink data provider,
     /// creates new event of the specified event type,
-    /// and <see cref="Task{TResult}.Result"/> the resulting task with this event.
+    /// and completes the resulting task with this event.
+    /// The request works also without a subscription, and its result is a snapshot:
+    /// use a <see cref="DXFeedSubscription"/> for the updates in real time.
+    ///
+    /// <p>If the data is not available for a transient reason (no connection to the uplink, etc.),
+    /// the task completes when the issue is resolved, which may take arbitrarily long:
+    /// use the <paramref name="token"/> to limit the wait. If the data is permanently not available
+    /// (not supported), the task fails with <see cref="JavaException"/>.</p>
+    ///
+    /// <p>The task is completed by a thread of the executor of the <see cref="DXEndpoint"/> of this feed.
+    /// With an endpoint built with an <see cref="Native.Executors.InPlaceExecutor"/>
+    /// (<see cref="DXEndpoint.Builder.WithExecutor"/>), the task completes only while that executor runs its tasks
+    /// (<see cref="Native.Executors.InPlaceExecutor.ProcessAllPendingTasks"/>): an executor that is never run leaves
+    /// the task pending. The close of the endpoint does not complete the task either (as in the C++ API).
+    /// A cancellation of the <paramref name="token"/> ends it at once nonetheless.</p>
     /// </summary>
     /// <param name="symbol">The symbol.</param>
-    /// <param name="token">The cancellation token.</param>
+    /// <param name="token">
+    /// The cancellation token. Its cancellation cancels the request and ends the task as cancelled at once.
+    /// </param>
     /// <typeparam name="T">The type of event.</typeparam>
-    /// <returns>The task for the result of the request.</returns>
+    /// <returns>
+    /// The task for the result of the request. It fails with <see cref="OperationCanceledException"/> when the
+    /// <paramref name="token"/> is cancelled (also when it is already cancelled; then no request is made), and with
+    /// <see cref="JavaException"/> when the request fails.
+    /// </returns>
     public async Task<T> GetLastEventAsync<T>(object symbol, CancellationToken token = default)
         where T : ILastingEvent
     {
         token.ThrowIfCancellationRequested();
-        using var nativePromise = _feedNative.GetLastEventPromise(EventCodeAttribute.GetEventCode(typeof(T)), symbol);
-        try
-        {
-            while (!nativePromise.IsDone())
-            {
-                await Task.Delay(100, token);
-            }
-
-            nativePromise.ThrowIfJavaExceptionExists();
-            return (T)nativePromise.Result();
-        }
-        catch (OperationCanceledException)
-        {
-            nativePromise.Cancel();
-            throw;
-        }
+        return await _feedNative.GetLastEventAsync<T>(symbol, token).ConfigureAwait(false);
     }
 
     /// <summary>
     /// Requests time series of events for the specified event type, symbol, and a range of time.
     /// This method works only for event types that implement <see cref="ITimeSeriesEvent"/> interface.
-    /// his method requests the data from the the uplink data provider,
+    /// This method requests the data from the uplink data provider,
     /// creates a list of events of the specified event type,
-    /// and <see cref="Task{TResult}.Result"/> the resulting task with this list.
+    /// and completes the resulting task with this list.
+    /// The events are ordered by <see cref="ITimeSeriesEvent.Time"/>, and the task completes only when a consistent
+    /// snapshot has been received. The range and the depth of the events are limited by the uplink data provider.
+    /// The request works also without a subscription, and its result is a snapshot:
+    /// use a <see cref="DXFeedSubscription"/> for the updates in real time.
+    ///
+    /// <p>If the data is not available for a transient reason (no connection to the uplink, etc.),
+    /// the task completes when the issue is resolved, which may take arbitrarily long:
+    /// use the <paramref name="token"/> to limit the wait. If the data is permanently not available
+    /// (not supported), the task fails with <see cref="JavaException"/>.</p>
+    ///
+    /// <p>The task is completed by a thread of the executor of the <see cref="DXEndpoint"/> of this feed.
+    /// With an endpoint built with an <see cref="Native.Executors.InPlaceExecutor"/>
+    /// (<see cref="DXEndpoint.Builder.WithExecutor"/>), the task completes only while that executor runs its tasks
+    /// (<see cref="Native.Executors.InPlaceExecutor.ProcessAllPendingTasks"/>): an executor that is never run leaves
+    /// the task pending. A cancellation of the <paramref name="token"/> ends it at once nonetheless.
+    /// The close of the endpoint cancels the request: the task fails with <see cref="JavaException"/>.</p>
     /// </summary>
     /// <param name="symbol">The symbol.</param>
     /// <param name="from">The time, inclusive, to request events from <see cref="ITimeSeriesEvent.Time"/>.</param>
-    /// <param name="to">The time, inclusive, to request events from <see cref="ITimeSeriesEvent.Time"/>.
+    /// <param name="to">The time, inclusive, to request events to <see cref="ITimeSeriesEvent.Time"/>.
     /// Use long.MaxValue to retrieve events without an upper limit on time.</param>
-    /// <param name="token">The cancellation token.</param>
+    /// <param name="token">
+    /// The cancellation token. Its cancellation cancels the request and ends the task as cancelled at once.
+    /// </param>
     /// <typeparam name="T">The event type.</typeparam>
-    /// <returns>The task for the result of the request.</returns>
-    public async Task<IEnumerable<T>> GetTimeSeriesAsync<T>(object symbol, long from, long to, CancellationToken token = default)
+    /// <returns>
+    /// The task for the result of the request. It fails with <see cref="OperationCanceledException"/> when the
+    /// <paramref name="token"/> is cancelled (also when it is already cancelled; then no request is made), and with
+    /// <see cref="JavaException"/> when the request fails.
+    /// </returns>
+    public async Task<IEnumerable<T>> GetTimeSeriesAsync<T>(
+        object symbol,
+        long from,
+        long to,
+        CancellationToken token = default)
         where T : ITimeSeriesEvent
     {
         token.ThrowIfCancellationRequested();
-        using var nativePromise =
-            _feedNative.GetTimeSeriesPromise(EventCodeAttribute.GetEventCode(typeof(T)), symbol, from, to);
-        try
-        {
-            while (!nativePromise.IsDone())
-            {
-                await Task.Delay(100, token);
-            }
-
-            nativePromise.ThrowIfJavaExceptionExists();
-            return nativePromise.Results().OfType<T>();
-        }
-        catch (OperationCanceledException)
-        {
-            nativePromise.Cancel();
-            throw;
-        }
+        return await _feedNative.GetTimeSeriesAsync<T>(symbol, from, to, token).ConfigureAwait(false);
     }
 
     /// <summary>
