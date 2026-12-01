@@ -100,17 +100,11 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     private readonly List<ChangeListenerHandle> _addingChangeListeners = new();
 
     /// <summary>
-    /// The feeds that this subscription is attached to and that hold it in their set of attached subscriptions.
-    /// Guarded by <see cref="_stateLock"/>.
+    /// The feeds that this subscription is attached to and that hold it in their set of attached subscriptions: the
+    /// record of the attachments, which is changed before the native attach or detach (see
+    /// <see cref="FollowRecordNatively"/>). Guarded by <see cref="_stateLock"/>.
     /// </summary>
     private readonly List<DXFeed> _feeds = new();
-
-    /// <summary>
-    /// Serializes attaching and detaching, the native call together with the update of <see cref="_feeds"/>, so that
-    /// the feeds hold this subscription exactly when it is attached to them natively. A thread inside a callback does
-    /// not take it (see <see cref="EnterAttachLock"/>).
-    /// </summary>
-    private readonly object _attachLock = new();
 
     /// <summary>
     /// List of event listeners.
@@ -710,73 +704,35 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
         });
 
     /// <summary>
-    /// Attaches this subscription to the feed natively and records the attachment. Does nothing on a closed
-    /// subscription.
+    /// Attaches this subscription to the feed: records the attachment, then attaches natively. Does nothing if this
+    /// subscription is closed, the attachment is recorded already or the endpoint of the feed is closed.
     /// </summary>
+    /// <remarks>
+    /// No lock is held during the native call, so a thread inside a callback, which may hold the native lock of a
+    /// subscription, can call it without a deadlock. The record is the intended state and the native state follows it:
+    /// see <see cref="FollowRecordNatively"/>.
+    /// </remarks>
     /// <param name="feed">The feed.</param>
     internal void AttachTo(DXFeed feed)
     {
-        var serialized = EnterAttachLock();
-        try
+        if (!TryRecordAttachment(feed))
         {
-            if (!TryEnterNative(true))
-            {
-                return;
-            }
-
-            try
-            {
-                feed.GetNative().AttachSubscription(_subscriptionNative);
-            }
-            finally
-            {
-                ExitNative();
-            }
-
-            RecordAttachment(feed);
+            return;
         }
-        finally
-        {
-            ExitAttachLock(serialized);
-        }
+
+        FollowRecordNatively(feed, true, false);
     }
 
     /// <summary>
-    /// Detaches this subscription from the feed natively, unless it is closed, and removes the attachment.
+    /// Detaches this subscription from the feed: removes the record of the attachment, then detaches natively unless
+    /// this subscription is closed (a closed subscription is detached from every feed natively).
     /// </summary>
     /// <param name="feed">The feed.</param>
     /// <param name="clear">Whether to clear the data that the feed has delivered (detach-and-clear).</param>
     internal void DetachFrom(DXFeed feed, bool clear)
     {
-        var serialized = EnterAttachLock();
-        try
-        {
-            // A closed subscription is detached from every feed natively.
-            if (TryEnterNative(true))
-            {
-                try
-                {
-                    if (clear)
-                    {
-                        feed.GetNative().DetachSubscriptionAndClear(_subscriptionNative);
-                    }
-                    else
-                    {
-                        feed.GetNative().DetachSubscription(_subscriptionNative);
-                    }
-                }
-                finally
-                {
-                    ExitNative();
-                }
-            }
-
-            RemoveFeed(feed);
-        }
-        finally
-        {
-            ExitAttachLock(serialized);
-        }
+        RemoveFeed(feed);
+        FollowRecordNatively(feed, false, clear);
     }
 
     /// <summary>
@@ -785,18 +741,8 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// subscription is closed, the attachment is recorded already or the endpoint of the feed is closed.
     /// </summary>
     /// <param name="feed">The feed.</param>
-    internal void RecordAttachment(DXFeed feed)
-    {
-        lock (_stateLock)
-        {
-            if (_closed || _feeds.Contains(feed) || !feed.TryHoldSubscription(this))
-            {
-                return;
-            }
-
-            _feeds.Add(feed);
-        }
-    }
+    internal void RecordAttachment(DXFeed feed) =>
+        TryRecordAttachment(feed);
 
     /// <summary>
     /// Removes the record of the attachment to the feed: the feed no longer holds this subscription.
@@ -896,31 +842,103 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     }
 
     /// <summary>
-    /// Takes <see cref="_attachLock"/>, unless the current thread is inside a callback. A change handler runs while
-    /// the native library holds the lock of the subscription, which a native attach or detach on another thread waits
-    /// for; so a callback does not wait for the lock, and its attach or detach is not serialized with the others.
+    /// Adds the record of the attachment to the feed, unless this subscription is closed, the attachment is recorded
+    /// already or the endpoint of the feed is closed.
     /// </summary>
-    /// <returns>Whether the lock was taken; pass it to <see cref="ExitAttachLock"/>.</returns>
-    private bool EnterAttachLock()
+    /// <param name="feed">The feed.</param>
+    /// <returns>Whether the record was added.</returns>
+    private bool TryRecordAttachment(DXFeed feed)
     {
-        if (_callbackDepthOfThread != 0)
+        lock (_stateLock)
         {
-            return false;
-        }
+            if (_closed || _feeds.Contains(feed) || !feed.TryHoldSubscription(this))
+            {
+                return false;
+            }
 
-        Monitor.Enter(_attachLock);
-        return true;
+            _feeds.Add(feed);
+            return true;
+        }
     }
 
     /// <summary>
-    /// Releases <see cref="_attachLock"/> if <see cref="EnterAttachLock"/> took it.
+    /// Returns whether the attachment to the feed is recorded: this subscription is open and the feed holds it.
     /// </summary>
-    /// <param name="taken">The result of <see cref="EnterAttachLock"/>.</param>
-    private void ExitAttachLock(bool taken)
+    /// <param name="feed">The feed.</param>
+    /// <returns><c>true</c> if the attachment is recorded.</returns>
+    private bool IsAttachmentRecorded(DXFeed feed)
     {
-        if (taken)
+        lock (_stateLock)
         {
-            Monitor.Exit(_attachLock);
+            return !_closed && _feeds.Contains(feed) && feed.HoldsSubscription(this);
+        }
+    }
+
+    /// <summary>
+    /// Attaches this subscription to the feed natively or detaches it, then repeats the opposite native call while the
+    /// record of the attachment, changed meanwhile by another thread, says otherwise.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="AttachTo"/> and <see cref="DetachFrom"/> change the record first, under <see cref="_stateLock"/>,
+    /// and then call this method with no lock held. Concurrent calls may run their native calls in any order, but
+    /// each of them checks the record after its native call, so the thread whose native call is the last one finds
+    /// the record matching it; and a change of the record after that check is followed by a native call of the
+    /// thread that made it. So when the calls end, the native attachment matches the record: the feed holds this
+    /// subscription exactly when it is attached natively. A concurrent attach may still attach natively for a moment
+    /// after a detach that removed its record has returned; it then undoes that itself.
+    /// </para>
+    /// <para>
+    /// A closed subscription makes no native call: its native close detaches it from every feed, and
+    /// <see cref="Close"/> removes its records. If the first native attach fails, the record is removed.
+    /// </para>
+    /// </remarks>
+    /// <param name="feed">The feed.</param>
+    /// <param name="attach">Whether to attach natively first; otherwise detach.</param>
+    /// <param name="clear">Whether the first detach clears the data that the feed has delivered.</param>
+    private void FollowRecordNatively(DXFeed feed, bool attach, bool clear)
+    {
+        var first = true;
+        while (TryEnterNative(true))
+        {
+            try
+            {
+                if (attach)
+                {
+                    feed.GetNative().AttachSubscription(_subscriptionNative);
+                }
+                else if (clear)
+                {
+                    feed.GetNative().DetachSubscriptionAndClear(_subscriptionNative);
+                }
+                else
+                {
+                    feed.GetNative().DetachSubscription(_subscriptionNative);
+                }
+            }
+            catch
+            {
+                if (first && attach)
+                {
+                    RemoveFeed(feed);
+                }
+
+                throw;
+            }
+            finally
+            {
+                ExitNative();
+            }
+
+            var recorded = IsAttachmentRecorded(feed);
+            if (recorded == attach)
+            {
+                return;
+            }
+
+            attach = recorded;
+            clear = false;
+            first = false;
         }
     }
 

@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
@@ -343,17 +344,28 @@ public class DXFeedAttachSubscriptionTest
         using var start = new Barrier(2);
         var attachedAtEnd = 0;
         var detachedAtEnd = 0;
+        var watch = Stopwatch.StartNew();
 
-        for (var i = 0; i < RaceIterations; ++i)
+        // A swept delay of one side or the other lets either call win the race.
+        for (var i = 0; i < RaceIterations || attachedAtEnd == 0 || detachedAtEnd == 0; ++i)
         {
+            Assert.That(
+                watch.Elapsed,
+                Is.LessThan(TimeSpan.FromSeconds(30)),
+                $"Not every order seen in {i} iterations: {attachedAtEnd} attached, {detachedAtEnd} detached");
+            var delay = (i / 2 % 25) * 40;
+            var attachDelay = i % 2 == 0 ? delay : 0;
+            var detachDelay = i % 2 == 0 ? 0 : delay;
             var attach = Task.Run(() =>
             {
                 start.SignalAndWait(Timeout);
+                Thread.SpinWait(attachDelay);
                 feed.AttachSubscription(sub);
             });
             var detach = Task.Run(() =>
             {
                 start.SignalAndWait(Timeout);
+                Thread.SpinWait(detachDelay);
                 feed.DetachSubscription(sub);
             });
             Assert.That(Task.WaitAll(new[] { attach, detach }, Timeout), Is.True);
@@ -370,12 +382,6 @@ public class DXFeedAttachSubscriptionTest
                 ++detachedAtEnd;
             }
         }
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(attachedAtEnd, Is.GreaterThan(0), "Detach never ran before Attach");
-            Assert.That(detachedAtEnd, Is.GreaterThan(0), "Attach never ran before Detach");
-        });
     }
 
     [Test]
@@ -435,6 +441,307 @@ public class DXFeedAttachSubscriptionTest
         });
     }
 
+    [Test]
+    public void AttachAndDetachFromAnEventListener()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var other = new DXFeedSubscription(typeof(Quote));
+        other.AddSymbols("B");
+        using var trigger = feed.CreateSubscription(typeof(Quote));
+        var callback = new CallbackAction();
+        trigger.AddEventListener(_ => callback.Run());
+        trigger.AddSymbols("A");
+
+        callback.RunOn(() => endpoint.GetPublisher().PublishEvents(NewQuote("A", 1)), () => other.Attach(feed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(other), Is.True);
+            Assert.That(IsSubscribed(feed, "B"), Is.True);
+        });
+
+        callback.RunOn(
+            () => endpoint.GetPublisher().PublishEvents(NewQuote("A", 2)),
+            () => feed.DetachSubscription(other));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(other), Is.False);
+            Assert.That(IsSubscribed(feed, "B"), Is.False);
+        });
+
+        // The listener detaches its own subscription.
+        callback.RunOn(() => endpoint.GetPublisher().PublishEvents(NewQuote("A", 3)), () => trigger.Detach(feed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(trigger), Is.False);
+            Assert.That(IsSubscribed(feed, "A"), Is.False);
+        });
+    }
+
+    [Test]
+    public void AttachAndDetachFromAChangeHandler()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var other = new DXFeedSubscription(typeof(Quote));
+        other.AddSymbols("B");
+        using var trigger = new DXFeedSubscription(typeof(Quote));
+        var callback = new CallbackAction();
+        trigger.SymbolsAdded += (_, _) => callback.Run();
+        trigger.SymbolsRemoved += (_, _) => callback.Run();
+
+        // The SDK raises the change events on the thread that changes the symbols, under its lock of the subscription.
+        callback.RunOn(() => trigger.AddSymbols("S1"), () => feed.AttachSubscription(other));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(other), Is.True);
+            Assert.That(IsSubscribed(feed, "B"), Is.True);
+        });
+
+        callback.RunOn(() => trigger.RemoveSymbols("S1"), () => other.Detach(feed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(other), Is.False);
+            Assert.That(IsSubscribed(feed, "B"), Is.False);
+        });
+
+        // The handler attaches and detaches its own subscription.
+        callback.RunOn(() => trigger.AddSymbols("A"), () => trigger.Attach(feed));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(trigger), Is.True);
+            Assert.That(IsSubscribed(feed, "A"), Is.True);
+        });
+
+        callback.RunOn(() => trigger.AddSymbols("C"), () => feed.DetachSubscription(trigger));
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(trigger), Is.False);
+            Assert.That(IsSubscribed(feed, "A"), Is.False);
+            Assert.That(trigger.GetSymbols(), Is.EquivalentTo(new[] { "A", "C" }));
+        });
+    }
+
+    [Test]
+    public void AttachAndDetachFromACallbackRacingWithAnotherThreadKeepTheFeedConsistent()
+    {
+        // A change handler of one subscription attaches or detaches another one while a thread outside any callback
+        // does the opposite. Whatever the order, the feed holds the subscription exactly when it is attached natively,
+        // and nothing deadlocks.
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var sub = new DXFeedSubscription(typeof(Quote));
+        sub.AddSymbols("A");
+        using var trigger = new DXFeedSubscription(typeof(Quote));
+        Action? inCallback = null;
+        trigger.SymbolsAdded += (_, _) => Volatile.Read(ref inCallback)?.Invoke();
+        using var start = new Barrier(2);
+
+        // A reader of the set of the feed contends for its lock and so widens the window between a native call and
+        // the update of the set.
+        var stop = 0;
+        var reader = Task.Run(() =>
+        {
+            while (Volatile.Read(ref stop) == 0)
+            {
+                _ = feed.HoldsSubscription(sub);
+            }
+        });
+        var i = 0;
+        try
+        {
+            // Indexed by [attach from the callback, held at the end]. The race is rare: many iterations are needed to
+            // catch it, but each takes longer on .NET Framework, so the time is limited too.
+            var outcomes = new int[2, 2];
+            var watch = Stopwatch.StartNew();
+            for (; !AllSeen(outcomes) || (i < 10000 && watch.Elapsed < TimeSpan.FromSeconds(5)); ++i)
+            {
+                Assert.That(
+                    watch.Elapsed,
+                    Is.LessThan(TimeSpan.FromSeconds(30)),
+                    $"Not every order seen in {i} iterations");
+                var attachInCallback = i % 2 == 0;
+                if (attachInCallback)
+                {
+                    feed.AttachSubscription(sub);
+                }
+                else
+                {
+                    feed.DetachSubscription(sub);
+                }
+
+                Volatile.Write(ref inCallback, attachInCallback ? () => sub.Attach(feed) : () => sub.Detach(feed));
+                var symbol = "S" + i;
+                var delay = (i / 2 % 64) * 16;
+                var callbackThread = Task.Run(() =>
+                {
+                    start.SignalAndWait(Timeout);
+                    trigger.AddSymbols(symbol);
+                });
+                var otherThread = Task.Run(() =>
+                {
+                    start.SignalAndWait(Timeout);
+                    Thread.SpinWait(delay);
+                    if (attachInCallback)
+                    {
+                        sub.Detach(feed);
+                    }
+                    else
+                    {
+                        sub.Attach(feed);
+                    }
+                });
+                Assert.That(
+                    Task.WaitAll(new[] { callbackThread, otherThread }, Timeout),
+                    Is.True,
+                    $"Iteration {i}: deadlock");
+                Volatile.Write(ref inCallback, null);
+                trigger.RemoveSymbols(symbol);
+
+                var held = feed.HoldsSubscription(sub);
+                Assert.That(IsSubscribed(feed, "A"), Is.EqualTo(held), $"Iteration {i}: native and managed differ");
+                ++outcomes[attachInCallback ? 1 : 0, held ? 1 : 0];
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref stop, 1);
+            reader.Wait(Timeout);
+        }
+
+        TestContext.Progress.WriteLine($"Callback race: {i} iterations");
+    }
+
+    [Test]
+    public void DetachSubscriptionAndClearWaitsForTheListenerCallInProgressUnlikeDetachSubscription(
+        [Values(false, true)] bool clear)
+    {
+        // Clearing publishes the empty events after the processing in progress, so it waits for the listener call in
+        // progress on another thread; the plain detach does not. This tells the two apart even where no empty events
+        // reach the listeners, as with a local hub.
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var sub = new DXFeedSubscription(typeof(Quote));
+        sub.AddEventListener(_ =>
+        {
+            entered.Set();
+            release.Wait(Timeout);
+        });
+        sub.AddSymbols("A");
+        feed.AttachSubscription(sub);
+        endpoint.GetPublisher().PublishEvents(NewQuote("A", 1));
+        Assert.That(entered.Wait(Timeout), Is.True, "No quote");
+
+        var detach = Task.Run(() =>
+        {
+            if (clear)
+            {
+                feed.DetachSubscriptionAndClear(sub);
+            }
+            else
+            {
+                feed.DetachSubscription(sub);
+            }
+        });
+        var endedDuringTheCall = detach.Wait(clear ? TimeSpan.FromMilliseconds(500) : Timeout);
+        release.Set();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(detach.Wait(Timeout), Is.True);
+            Assert.That(endedDuringTheCall, Is.EqualTo(!clear));
+            Assert.That(feed.HoldsSubscription(sub), Is.False);
+            Assert.That(sub.GetSymbols(), Is.EquivalentTo(new[] { "A" }));
+        });
+    }
+
+    [Test]
+    public void FeedTellsSubscriptionsApartByReference()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var first = new AlwaysEqualSubscription("A");
+        using var second = new AlwaysEqualSubscription("B");
+        Assert.That(first, Is.EqualTo(second), "Equals must not tell them apart");
+
+        feed.AttachSubscription(first);
+        second.Attach(feed);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(first), Is.True);
+            Assert.That(feed.HoldsSubscription(second), Is.True);
+            Assert.That(IsSubscribed(feed, "B"), Is.True);
+        });
+
+        feed.DetachSubscription(first);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(feed.HoldsSubscription(first), Is.False);
+            Assert.That(feed.HoldsSubscription(second), Is.True);
+            Assert.That(IsSubscribed(feed, "A"), Is.False);
+            Assert.That(IsSubscribed(feed, "B"), Is.True);
+        });
+    }
+
+    [Test]
+    public void EndpointCloseRacingWithAttachAndDetachLeavesTheFeedEmpty()
+    {
+        using var start = new Barrier(2);
+        for (var i = 0; i < 100; ++i)
+        {
+            using var endpoint = DXEndpoint.Create(LocalHub);
+            var feed = endpoint.GetFeed();
+            using var sub = new DXFeedSubscription(typeof(Quote));
+            sub.AddSymbols("A");
+            var closed = 0;
+            var attachAndDetach = Task.Run(() =>
+            {
+                start.SignalAndWait(Timeout);
+                for (var n = 0; n < 10000 && Volatile.Read(ref closed) == 0; ++n)
+                {
+                    feed.AttachSubscription(sub);
+                    sub.Detach(feed);
+                    sub.Attach(feed);
+                }
+            });
+            var delay = (i % 25) * 400;
+            var close = Task.Run(() =>
+            {
+                start.SignalAndWait(Timeout);
+                Thread.SpinWait(delay);
+                endpoint.Close();
+                Volatile.Write(ref closed, 1);
+            });
+
+            // A failed task throws here.
+            Assert.That(Task.WaitAll(new[] { attachAndDetach, close }, Timeout), Is.True, $"Iteration {i}: deadlock");
+            Assert.Multiple(() =>
+            {
+                Assert.That(feed.HoldsSubscription(sub), Is.False, $"Iteration {i}: the closed feed holds it");
+                Assert.DoesNotThrow(() => feed.AttachSubscription(sub));
+                Assert.That(feed.HoldsSubscription(sub), Is.False, $"Iteration {i}: attached after the close");
+                Assert.DoesNotThrow(() => feed.DetachSubscription(sub));
+            });
+        }
+    }
+
+    private static bool AllSeen(int[,] outcomes)
+    {
+        foreach (var count in outcomes)
+        {
+            if (count == 0)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static Quote NewQuote(string symbol, double bid) =>
         new(symbol) { BidPrice = bid };
 
@@ -479,6 +786,88 @@ public class DXFeedAttachSubscriptionTest
         }
 
         return !weak.IsAlive;
+    }
+
+    private sealed class AlwaysEqualSubscription : DXFeedSubscription
+    {
+        public AlwaysEqualSubscription(string symbol)
+            : base(typeof(Quote)) =>
+            AddSymbols(symbol);
+
+        public override bool Equals(object? obj) =>
+            obj is AlwaysEqualSubscription;
+
+        public override int GetHashCode() =>
+            0;
+    }
+
+    /// <summary>
+    /// An action that a listener or a handler runs once, on the thread of the callback.
+    /// </summary>
+    private sealed class CallbackAction
+    {
+        private readonly object _lock = new();
+        private Action? _action;
+        private Exception? _error;
+        private bool _done;
+
+        /// <summary>
+        /// Sets the action, triggers the callback and waits until the callback runs the action.
+        /// </summary>
+        public void RunOn(Action trigger, Action action)
+        {
+            lock (_lock)
+            {
+                _action = action;
+                _error = null;
+                _done = false;
+            }
+
+            trigger();
+            var deadline = DateTime.UtcNow + Timeout;
+            lock (_lock)
+            {
+                while (!_done)
+                {
+                    var left = deadline - DateTime.UtcNow;
+                    Assert.That(left > TimeSpan.Zero && Monitor.Wait(_lock, left), Is.True, "The callback did not run");
+                }
+
+                Assert.That(_error, Is.Null, "The action failed");
+            }
+        }
+
+        public void Run()
+        {
+            Action? action;
+            lock (_lock)
+            {
+                action = _action;
+                _action = null;
+            }
+
+            if (action == null)
+            {
+                return;
+            }
+
+            Exception? error = null;
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                error = e;
+            }
+
+            lock (_lock)
+            {
+                _error = error;
+                _done = true;
+                Monitor.PulseAll(_lock);
+            }
+        }
     }
 
     private sealed class QuoteSubscription : DXFeedSubscription

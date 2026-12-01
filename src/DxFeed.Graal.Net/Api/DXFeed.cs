@@ -518,7 +518,8 @@ public class DXFeed
     /// Attaching a subscription that is already attached to this feed, or a closed one, does nothing; so does
     /// attaching to the feed of a closed endpoint. <see cref="DXFeedSubscription.Close"/> detaches the subscription
     /// from every feed. The method is thread-safe: concurrent calls of it, <see cref="DetachSubscription"/> and
-    /// <see cref="DXFeedSubscription.Close"/> never leave the feed holding a subscription that is not attached.
+    /// <see cref="DXFeedSubscription.Close"/> never leave the feed holding a subscription that is not attached, also
+    /// when they are called from listeners and handlers of subscriptions.
     /// </remarks>
     /// <param name="subscription">
     /// The subscription, for example one created by the constructor of <see cref="DXFeedSubscription"/>.
