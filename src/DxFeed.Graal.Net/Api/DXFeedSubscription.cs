@@ -8,6 +8,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.ExceptionServices;
+using System.Threading;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
@@ -20,8 +22,11 @@ namespace DxFeed.Graal.Net.Api;
 /// Subscription for a set of symbols and event types.
 /// This class is a wrapper for <see cref="SubscriptionNative"/>.
 /// For more details see <a href="https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeedSubscription.html">Javadoc</a>.
+/// <br/>
+/// The events <see cref="SymbolsAdded"/>, <see cref="SymbolsRemoved"/>, <see cref="SubscriptionClosed"/> and
+/// <see cref="ConfigurationChanged"/> report the changes of the subscription, as the
+/// <c>ObservableSubscriptionChangeListener</c> of the Java API does.
 /// </summary>
-// ToDO Add a state change notification.
 public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
 {
     /// <summary>
@@ -33,6 +38,13 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// The maximum events' batch limit for single notification in <see cref="DXFeedEventListener"/>.
     /// </summary>
     public const int MaxBatchLimit = int.MaxValue;
+
+    /// <summary>
+    /// The number of callbacks (event listeners and change handlers) of all subscriptions on the current thread.
+    /// A thread inside a callback neither waits for other callbacks nor releases a native listener.
+    /// </summary>
+    [ThreadStatic]
+    private static int _callbackDepthOfThread;
 
     /// <summary>
     /// Subscription native wrapper.
@@ -55,9 +67,52 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     private readonly object _listenersLock = new();
 
     /// <summary>
+    /// Lock for the lifecycle state, the change listeners and the feeds. It is never held across a native call:
+    /// the SDK calls the change listeners under its subscription lock. <see cref="Close"/> waits on it for the
+    /// callbacks in progress.
+    /// </summary>
+    private readonly object _stateLock = new();
+
+    /// <summary>
+    /// The native change listeners of the handlers of the change events, in the order they were added.
+    /// </summary>
+    private readonly List<ChangeListenerHandle> _changeListeners = new();
+
+    /// <summary>
+    /// The feeds that hold this subscription in their set of attached subscriptions.
+    /// </summary>
+    private readonly List<DXFeed> _feeds = new();
+
+    /// <summary>
     /// List of event listeners.
     /// </summary>
     private volatile ImmutableList<DXFeedEventListener> _listeners = ImmutableList.Create<DXFeedEventListener>();
+
+    /// <summary>
+    /// Whether <see cref="Close"/> has started: no callback starts after it, except the
+    /// <see cref="SubscriptionClosed"/> notifications of the native close, and nothing can be added.
+    /// </summary>
+    private bool _closed;
+
+    /// <summary>
+    /// Whether <see cref="Close"/> is in the native close, which raises <see cref="SubscriptionClosed"/>.
+    /// </summary>
+    private bool _raisingClosed;
+
+    /// <summary>
+    /// Whether <see cref="Dispose"/> has requested the release of the native subscription.
+    /// </summary>
+    private bool _disposeRequested;
+
+    /// <summary>
+    /// The number of calls in progress that use the native subscription handle and must end before its release.
+    /// </summary>
+    private int _nativeUsers;
+
+    /// <summary>
+    /// The number of callbacks of this subscription in progress on all threads.
+    /// </summary>
+    private int _callbacksInFlight;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DXFeedSubscription"/> class with specified feed native
@@ -70,6 +125,86 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         _subscriptionNative = subscriptionNative;
         _eventTypeSet = eventTypesSet;
         _eventListenerFunc = EventListenerFuncWrapper;
+    }
+
+    /// <summary>
+    /// Occurs when symbols are added to this subscription.
+    /// A handler first receives the symbols that the subscription already has, if any, on the thread that adds the
+    /// handler, before <c>+=</c> returns; then it receives every later addition, with no gap and no duplicate.
+    /// The sender is this subscription; <see cref="SymbolsChangedEventArgs.Symbols"/> holds the added symbols.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The handlers are invoked synchronously on the thread that changes the subscription, while the native library
+    /// holds the lock of the subscription, so the notifications of one subscription never run at the same time.
+    /// Do not block in a handler and do not wait in it for another thread that changes this subscription:
+    /// a handler may change the subscription itself or remove itself.
+    /// </para>
+    /// <para>
+    /// An exception thrown by a handler is written to <see cref="Console.Error"/> and does not stop other handlers.
+    /// Adding a handler to a closed subscription does nothing. Adding the same handler twice invokes it twice;
+    /// <c>-=</c> removes one of them, and a removed handler is never invoked again. No handler is invoked after
+    /// <see cref="Close"/> returns.
+    /// </para>
+    /// <para>
+    /// A handler is referenced by the native library until it is removed or the subscription is closed,
+    /// so a subscription with handlers is not garbage-collected before that.
+    /// </para>
+    /// </remarks>
+    public event EventHandler<SymbolsChangedEventArgs>? SymbolsAdded
+    {
+        add => AddChangeHandler(ChangeListenerKind.SymbolsAdded, value);
+        remove => RemoveChangeHandler(ChangeListenerKind.SymbolsAdded, value);
+    }
+
+    /// <summary>
+    /// Occurs when symbols are removed from this subscription, including by <see cref="Clear"/> and
+    /// <see cref="SetSymbols(IEnumerable{object})"/>.
+    /// The sender is this subscription; <see cref="SymbolsChangedEventArgs.Symbols"/> holds the removed symbols.
+    /// </summary>
+    /// <remarks>
+    /// The handlers are invoked as those of <see cref="SymbolsAdded"/>: synchronously on the thread that changes the
+    /// subscription, under the lock of the subscription. Do not block in a handler. An exception thrown by a handler
+    /// is written to <see cref="Console.Error"/>. No handler is invoked after <see cref="Close"/> returns. A handler
+    /// is referenced until it is removed or the subscription is closed.
+    /// </remarks>
+    public event EventHandler<SymbolsChangedEventArgs>? SymbolsRemoved
+    {
+        add => AddChangeHandler(ChangeListenerKind.SymbolsRemoved, value);
+        remove => RemoveChangeHandler(ChangeListenerKind.SymbolsRemoved, value);
+    }
+
+    /// <summary>
+    /// Occurs once when this subscription is closed by <see cref="Close"/> or <see cref="Dispose"/>.
+    /// The sender is this subscription.
+    /// </summary>
+    /// <remarks>
+    /// The handlers are invoked synchronously on the thread that closes the subscription, before <see cref="Close"/>
+    /// returns; then the handlers of all change events are removed. Removing a handler does not invoke it, and a
+    /// handler added to a closed subscription is never invoked. The finalizer of a subscription that was not closed
+    /// does not raise it. An exception thrown by a handler is written to <see cref="Console.Error"/>. A handler is
+    /// referenced until it is removed or the subscription is closed.
+    /// </remarks>
+    public event EventHandler? SubscriptionClosed
+    {
+        add => AddChangeHandler(ChangeListenerKind.SubscriptionClosed, value);
+        remove => RemoveChangeHandler(ChangeListenerKind.SubscriptionClosed, value);
+    }
+
+    /// <summary>
+    /// Occurs when a non-functional setting of this subscription changes, such as <see cref="AggregationPeriod"/>.
+    /// Setting the current value again does not raise it. The sender is this subscription.
+    /// </summary>
+    /// <remarks>
+    /// The handlers are invoked synchronously on the thread that changes the setting, under the lock of the
+    /// subscription. Do not block in a handler. An exception thrown by a handler is written to
+    /// <see cref="Console.Error"/>. No handler is invoked after <see cref="Close"/> returns. A handler is referenced
+    /// until it is removed or the subscription is closed.
+    /// </remarks>
+    public event EventHandler? ConfigurationChanged
+    {
+        add => AddChangeHandler(ChangeListenerKind.ConfigurationChanged, value);
+        remove => RemoveChangeHandler(ChangeListenerKind.ConfigurationChanged, value);
     }
 
     /// <summary>
@@ -88,8 +223,25 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     public int EventsBatchLimit { get => GetEventsBatchLimit(); set => SetEventsBatchLimit(value); }
 
     /// <inheritdoc/>
-    public bool IsClosed =>
-        _subscriptionNative.IsClosed();
+    public bool IsClosed
+    {
+        get
+        {
+            if (!TryEnterNative(true))
+            {
+                return true;
+            }
+
+            try
+            {
+                return _subscriptionNative.IsClosed();
+            }
+            finally
+            {
+                ExitNative();
+            }
+        }
+    }
 
     /// <inheritdoc/>
     public ISet<Type> GetEventTypes() =>
@@ -109,14 +261,26 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     // ToDo Add method overload to pass IDXFeedEventListener.
     public void AddEventListener(DXFeedEventListener listener)
     {
-        lock (_listenersLock)
+        if (!TryEnterNative(true))
         {
-            if (_listeners.IsEmpty)
-            {
-                _subscriptionNative.SetEventListener(_eventListenerFunc);
-            }
+            return;
+        }
 
-            _listeners = _listeners.Add(listener);
+        try
+        {
+            lock (_listenersLock)
+            {
+                if (_listeners.IsEmpty)
+                {
+                    _subscriptionNative.SetEventListener(_eventListenerFunc);
+                }
+
+                _listeners = _listeners.Add(listener);
+            }
+        }
+        finally
+        {
+            ExitNative();
         }
     }
 
@@ -127,13 +291,25 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     // ToDo Add method overload to pass IDXFeedEventListener.
     public void RemoveEventListener(DXFeedEventListener listener)
     {
-        lock (_listenersLock)
+        // A closed subscription delivers no events: its native listener is released with the subscription.
+        var useNative = TryEnterNative(true);
+        try
         {
-            _listeners = _listeners.Remove(listener);
-
-            if (_listeners.IsEmpty)
+            lock (_listenersLock)
             {
-                _subscriptionNative.ClearEventListener();
+                _listeners = _listeners.Remove(listener);
+
+                if (_listeners.IsEmpty && useNative)
+                {
+                    _subscriptionNative.ClearEventListener();
+                }
+            }
+        }
+        finally
+        {
+            if (useNative)
+            {
+                ExitNative();
             }
         }
     }
@@ -220,11 +396,83 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         _subscriptionNative.Clear();
 
     /// <summary>
-    /// Closes this subscription and makes it <i>permanently</i> detached.
+    /// Closes this subscription and makes it <i>permanently</i> detached: this is the end of its life.
     /// </summary>
-    // ToDo Should notify the close. If it is attached to the feed, the feed should detach it.
-    public void Close() =>
-        _subscriptionNative.Close();
+    /// <remarks>
+    /// <para>
+    /// The first call closes the subscription natively, removes it from the feed that created it, raises
+    /// <see cref="SubscriptionClosed"/> once and then removes the handlers of all change events. Later calls, also
+    /// concurrent ones, do nothing. The method is thread-safe.
+    /// </para>
+    /// <para>
+    /// After the first call returns, no <see cref="DXFeedEventListener"/> and no handler of a change event of this
+    /// subscription is invoked: the events that arrive later are dropped, and the method waits for the calls of the
+    /// listeners and handlers in progress on other threads. Called from a listener or a handler (of any
+    /// subscription), it does not wait, so it cannot deadlock; the calls in progress on other threads may then end
+    /// after it returns.
+    /// </para>
+    /// <para>
+    /// On a closed subscription, adding a listener or a handler does nothing.
+    /// </para>
+    /// </remarks>
+    public void Close()
+    {
+        lock (_stateLock)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            _closed = true;
+            _raisingClosed = true;
+
+            // Dispose() releases the native subscription only after this native close.
+            ++_nativeUsers;
+        }
+
+        Exception? error = null;
+        try
+        {
+            // The SDK raises SubscriptionClosed through the active change listeners on this thread.
+            _subscriptionNative.Close();
+        }
+        catch (Exception e)
+        {
+            error = e;
+        }
+
+        List<ChangeListenerHandle> changeListeners;
+        List<DXFeed> feeds;
+        lock (_stateLock)
+        {
+            _raisingClosed = false;
+            changeListeners = new List<ChangeListenerHandle>(_changeListeners);
+            _changeListeners.Clear();
+            feeds = new List<DXFeed>(_feeds);
+            _feeds.Clear();
+        }
+
+        ExitNative();
+
+        foreach (var listener in changeListeners)
+        {
+            listener.Deactivate();
+        }
+
+        foreach (var feed in feeds)
+        {
+            feed.RemoveAttachedSubscription(this);
+        }
+
+        WaitForCallbacksOnOtherThreads();
+        ReleaseChangeListenersOutsideCallbacks(changeListeners);
+
+        if (error != null)
+        {
+            ExceptionDispatchInfo.Capture(error).Throw();
+        }
+    }
 
     /// <summary>
     /// Returns maximum number of events in the single notification of <see cref="DXFeedEventListener"/>.
@@ -244,14 +492,335 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         _subscriptionNative.SetEventsBatchLimit(eventsBatchLimit);
 
     /// <summary>
-    /// Releases all resources used by the current instance of the <see cref="DXFeedSubscription"/> class.
+    /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not
+    /// closed, and then releases its native resources. Later calls, also concurrent ones, do nothing.
     /// </summary>
-    // ToDo Must use Close().
-    public void Dispose() =>
-        _subscriptionNative.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            Close();
+        }
+        finally
+        {
+            bool release;
+            lock (_stateLock)
+            {
+                release = !_disposeRequested && _nativeUsers == 0;
+                _disposeRequested = true;
+            }
+
+            // Otherwise the last call that uses the native subscription releases it (ExitNative).
+            if (release)
+            {
+                _subscriptionNative.Dispose();
+            }
+        }
+    }
 
     internal SubscriptionNative GetNative() =>
         _subscriptionNative;
+
+    /// <summary>
+    /// Records that the feed holds this subscription in its set of attached subscriptions, so that
+    /// <see cref="Close"/> removes it from there.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    /// <returns><c>false</c> if this subscription is closed: the feed must not hold it.</returns>
+    internal bool TryAddFeed(DXFeed feed)
+    {
+        lock (_stateLock)
+        {
+            if (_closed)
+            {
+                return false;
+            }
+
+            _feeds.Add(feed);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Releases the native change listeners. On a thread inside a callback, it passes them to the thread pool, so that
+    /// a listener is never released inside its own callback and the thread does not wait for other callbacks.
+    /// </summary>
+    /// <param name="changeListeners">The listeners, taken out of <see cref="_changeListeners"/> and deactivated.</param>
+    private static void ReleaseChangeListenersOutsideCallbacks(List<ChangeListenerHandle> changeListeners)
+    {
+        if (changeListeners.Count == 0)
+        {
+            return;
+        }
+
+        if (_callbackDepthOfThread == 0)
+        {
+            ReleaseChangeListeners(changeListeners);
+            return;
+        }
+
+        ThreadPool.QueueUserWorkItem(_ => ReleaseChangeListeners(changeListeners));
+    }
+
+    /// <summary>
+    /// Releases the native change listeners. Must be called without <see cref="_stateLock"/>.
+    /// </summary>
+    /// <param name="changeListeners">The listeners.</param>
+    private static void ReleaseChangeListeners(List<ChangeListenerHandle> changeListeners)
+    {
+        foreach (var listener in changeListeners)
+        {
+            try
+            {
+                listener.ReleaseAndFree();
+            }
+            catch (Exception e)
+            {
+                // ToDo Add log entry.
+                Console.Error.WriteLine($"Exception when a subscription change listener is released: {e}");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Starts a call that uses the native subscription handle: the handle is not released before
+    /// <see cref="ExitNative"/>.
+    /// </summary>
+    /// <param name="requireOpen">Whether the call must not start on a closed subscription.</param>
+    /// <returns><c>false</c> if the call must not start; then do not call <see cref="ExitNative"/>.</returns>
+    private bool TryEnterNative(bool requireOpen)
+    {
+        lock (_stateLock)
+        {
+            if (_disposeRequested || (requireOpen && _closed))
+            {
+                return false;
+            }
+
+            ++_nativeUsers;
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Ends a call started by <see cref="TryEnterNative"/>. The last one after <see cref="Dispose"/> releases the
+    /// native subscription.
+    /// </summary>
+    private void ExitNative()
+    {
+        bool release;
+        lock (_stateLock)
+        {
+            release = --_nativeUsers == 0 && _disposeRequested;
+        }
+
+        if (release)
+        {
+            _subscriptionNative.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Starts a callback of a listener or a handler.
+    /// </summary>
+    /// <param name="kind">The kind of the change event, or <c>null</c> for an event listener.</param>
+    /// <returns>
+    /// <c>false</c> if the callback must be dropped: the subscription is closed (except the
+    /// <see cref="SubscriptionClosed"/> notifications of its native close); then do not call
+    /// <see cref="ExitCallback"/>.
+    /// </returns>
+    private bool TryEnterCallback(ChangeListenerKind? kind)
+    {
+        lock (_stateLock)
+        {
+            var allowed = kind == ChangeListenerKind.SubscriptionClosed ? _raisingClosed : !_closed;
+            if (!allowed)
+            {
+                return false;
+            }
+
+            ++_callbacksInFlight;
+        }
+
+        ++_callbackDepthOfThread;
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a callback started by <see cref="TryEnterCallback"/>.
+    /// </summary>
+    private void ExitCallback()
+    {
+        --_callbackDepthOfThread;
+        lock (_stateLock)
+        {
+            if (--_callbacksInFlight == 0)
+            {
+                Monitor.PulseAll(_stateLock);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Waits for the callbacks of this subscription in progress, unless the current thread is inside a callback.
+    /// Called after <see cref="_closed"/> is set, so no callback starts meanwhile.
+    /// </summary>
+    private void WaitForCallbacksOnOtherThreads()
+    {
+        if (_callbackDepthOfThread != 0)
+        {
+            return;
+        }
+
+        lock (_stateLock)
+        {
+            while (_callbacksInFlight > 0)
+            {
+                Monitor.Wait(_stateLock);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds a handler of a change event: creates its native listener and adds it to the subscription.
+    /// The SDK notifies the listener of the existing symbols during the native call, before it is recorded.
+    /// Does nothing on a closed subscription.
+    /// </summary>
+    /// <param name="kind">The kind of the event.</param>
+    /// <param name="handler">The handler; <c>null</c> is ignored.</param>
+    private void AddChangeHandler(ChangeListenerKind kind, Delegate? handler)
+    {
+        if (handler == null || !TryEnterNative(true))
+        {
+            return;
+        }
+
+        try
+        {
+            var listener = ChangeListenerHandle.Create(kind, handler, CreateNotify(kind, handler));
+            try
+            {
+                _subscriptionNative.AddChangeListener(listener);
+            }
+            catch (Exception)
+            {
+                listener.Deactivate();
+                ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
+                throw;
+            }
+
+            lock (_stateLock)
+            {
+                if (!_closed)
+                {
+                    _changeListeners.Add(listener);
+                    return;
+                }
+            }
+
+            // Close() ran during the native call: it did not take this listener, so release it here.
+            listener.Deactivate();
+            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
+        }
+        finally
+        {
+            ExitNative();
+        }
+    }
+
+    /// <summary>
+    /// Removes the most recently added listener of the handler of a change event. The listener is deactivated before
+    /// its native removal, so the <c>subscriptionClosed</c> notification of the removal does not reach the handler.
+    /// </summary>
+    /// <param name="kind">The kind of the event.</param>
+    /// <param name="handler">The handler; <c>null</c> is ignored.</param>
+    private void RemoveChangeHandler(ChangeListenerKind kind, Delegate? handler)
+    {
+        if (handler == null)
+        {
+            return;
+        }
+
+        ChangeListenerHandle? listener = null;
+        lock (_stateLock)
+        {
+            for (var i = _changeListeners.Count - 1; i >= 0; --i)
+            {
+                var candidate = _changeListeners[i];
+                if (candidate.Kind == kind && candidate.Handler.Equals(handler))
+                {
+                    listener = candidate;
+                    _changeListeners.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+
+        if (listener == null)
+        {
+            return;
+        }
+
+        listener.Deactivate();
+        var useNative = TryEnterNative(true);
+        try
+        {
+            if (useNative)
+            {
+                _subscriptionNative.RemoveChangeListener(listener);
+            }
+        }
+        finally
+        {
+            if (useNative)
+            {
+                ExitNative();
+            }
+
+            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
+        }
+    }
+
+    /// <summary>
+    /// Creates the function that a native change listener calls to invoke the handler with this subscription as the
+    /// sender.
+    /// </summary>
+    /// <param name="kind">The kind of the event.</param>
+    /// <param name="handler">The handler of the event.</param>
+    /// <returns>The function.</returns>
+    private Action<ISet<object>?> CreateNotify(ChangeListenerKind kind, Delegate handler)
+    {
+        Action<ISet<object>?> invoke;
+        switch (kind)
+        {
+            case ChangeListenerKind.SymbolsAdded:
+            case ChangeListenerKind.SymbolsRemoved:
+                var symbolsHandler = (EventHandler<SymbolsChangedEventArgs>)handler;
+                invoke = symbols => symbolsHandler(this, new SymbolsChangedEventArgs(symbols!));
+                break;
+            default:
+                var eventHandler = (EventHandler)handler;
+                invoke = _ => eventHandler(this, EventArgs.Empty);
+                break;
+        }
+
+        return symbols =>
+        {
+            if (!TryEnterCallback(kind))
+            {
+                return;
+            }
+
+            try
+            {
+                invoke(symbols);
+            }
+            finally
+            {
+                ExitCallback();
+            }
+        };
+    }
 
     /// <summary>
     /// Wrapper function over native event listener calls.
@@ -261,6 +830,12 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <param name="userData">The pointer to user data.</param>
     private unsafe void EventListenerFuncWrapper(nint thread, ListNative<EventTypeNative>* events, nint userData)
     {
+        // A batch that arrives after Close() is dropped.
+        if (!TryEnterCallback(null))
+        {
+            return;
+        }
+
         try
         {
             var eventList = EventMapper.FromNative(events);
@@ -274,6 +849,10 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
         {
             // ToDo Add log entry.
             Console.Error.WriteLine($"Exception in {nameof(GetType)} event listener: {e}");
+        }
+        finally
+        {
+            ExitCallback();
         }
     }
 }
