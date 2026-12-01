@@ -38,6 +38,23 @@ internal sealed unsafe class FeedNative
     public SubscriptionNative CreateSubscription(IEnumerable<EventCodeNative> eventCodes) =>
         new(FeedImport.CreateSubscription(GetCurrentThread(), _feedHandle, eventCodes));
 
+    /// <summary>
+    /// Creates a time series subscription attached to this feed (<c>dxfg_v4_DXFeed_createTimeSeriesSubscription</c>).
+    /// </summary>
+    /// <param name="eventCode">The time series event type.</param>
+    /// <returns>The subscription.</returns>
+    public SubscriptionNative CreateTimeSeriesSubscription(EventCodeNative eventCode) =>
+        new(FeedImport.CreateTimeSeriesSubscription(GetCurrentThread(), _feedHandle, eventCode));
+
+    /// <summary>
+    /// Creates a time series subscription attached to this feed
+    /// (<c>dxfg_v4_DXFeed_createTimeSeriesSubscriptionWithEventTypes</c>).
+    /// </summary>
+    /// <param name="eventCodes">The time series event types; must not be empty.</param>
+    /// <returns>The subscription.</returns>
+    public SubscriptionNative CreateTimeSeriesSubscription(IEnumerable<EventCodeNative> eventCodes) =>
+        new(FeedImport.CreateTimeSeriesSubscription(GetCurrentThread(), _feedHandle, eventCodes));
+
     public void AttachSubscription(SubscriptionNative subscriptionNative) =>
         FeedImport.AttachSubscription(GetCurrentThread(), _feedHandle, subscriptionNative.GetHandle());
 
@@ -221,6 +238,36 @@ internal sealed unsafe class FeedNative
             }
         }
 
+        // A dxfg_v4_time_series_subscription_t starts with its dxfg_v4_subscription_t, so the handle of a time series
+        // subscription is used as a SubscriptionHandle.
+        public static SubscriptionHandle* CreateTimeSeriesSubscription(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode)
+        {
+            SafeCall(NativeCreateTimeSeriesSubscription(thread, feedHandle, eventCode, out var subHandle));
+            return subHandle;
+        }
+
+        public static SubscriptionHandle* CreateTimeSeriesSubscription(
+            nint thread,
+            FeedHandle* feedHandle,
+            IEnumerable<EventCodeNative> eventCodes)
+        {
+            var codes = ListNative<EventCodeNative>.Create(eventCodes);
+            try
+            {
+                SafeCall(NativeCreateTimeSeriesSubscription(thread, feedHandle, codes, out var subHandle));
+                return subHandle;
+            }
+            finally
+            {
+                ListNative<EventCodeNative>.Release(codes);
+            }
+        }
+
+        // The v4 functions take the legacy handles as is: dxfg_v4_feed_t and dxfg_v4_subscription_t are typedefs of
+        // them. Attaching an attached subscription and detaching one that is not attached do nothing.
         public static void AttachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -364,7 +411,29 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_attachSubscription")]
+            EntryPoint = "dxfg_v4_DXFeed_createTimeSeriesSubscription")]
+        private static extern int NativeCreateTimeSeriesSubscription(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            out SubscriptionHandle* subHandle);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_createTimeSeriesSubscriptionWithEventTypes")]
+        private static extern int NativeCreateTimeSeriesSubscription(
+            nint thread,
+            FeedHandle* feedHandle,
+            ListNative<EventCodeNative>* eventCodes,
+            out SubscriptionHandle* subHandle);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_attachSubscription")]
         private static extern int NativeAttachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -374,7 +443,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_detachSubscription")]
+            EntryPoint = "dxfg_v4_DXFeed_detachSubscription")]
         private static extern int NativeDetachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -384,7 +453,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_detachSubscriptionAndClear")]
+            EntryPoint = "dxfg_v4_DXFeed_detachSubscriptionAndClear")]
         private static extern int NativeDetachSubscriptionAndClear(
             nint thread,
             FeedHandle* feedHandle,

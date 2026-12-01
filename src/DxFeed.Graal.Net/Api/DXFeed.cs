@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DxFeed.Graal.Net.Api.Osub;
@@ -14,7 +15,6 @@ using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Feed;
-using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Api;
 
@@ -32,10 +32,23 @@ public class DXFeed
     private readonly FeedNative _feedNative;
 
     /// <summary>
-    /// The subscriptions created by this feed and not closed yet; <see cref="DXFeedSubscription.Close"/> removes a
-    /// subscription from here.
+    /// The subscriptions attached to this feed, which the feed keeps alive as the Java feed does. A subscription
+    /// leaves the set when it is detached or closed (<see cref="DXFeedSubscription.Close"/>), and all leave it when
+    /// the endpoint closes. Guarded by <see cref="_attachedLock"/>; compared by reference, since a class derived from
+    /// <see cref="DXFeedSubscription"/> may override <see cref="object.Equals(object)"/>.
     /// </summary>
-    private readonly ConcurrentSet<DXFeedSubscription> _attachedSubscription = new();
+    private readonly HashSet<DXFeedSubscription> _attachedSubscription = new(ReferenceComparer.Instance);
+
+    /// <summary>
+    /// The lock of <see cref="_attachedSubscription"/> and <see cref="_closed"/>. It is taken under the state lock of a
+    /// subscription, never the other way round.
+    /// </summary>
+    private readonly object _attachedLock = new();
+
+    /// <summary>
+    /// Whether the endpoint of this feed is closed: the feed holds no subscription any more.
+    /// </summary>
+    private bool _closed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DXFeed"/> class with specified feed native.
@@ -67,12 +80,7 @@ public class DXFeed
     {
         var eventCodes = EventCodeAttribute.GetEventCodes(eventTypes);
         DXFeedSubscription sub = new(_feedNative.CreateSubscription(eventCodes), new HashSet<Type>(eventTypes));
-        _attachedSubscription.Add(sub);
-        if (!sub.TryAddFeed(this))
-        {
-            _attachedSubscription.Remove(sub);
-        }
-
+        sub.RecordAttachment(this);
         return sub;
     }
 
@@ -89,6 +97,54 @@ public class DXFeed
     /// </exception>
     public DXFeedSubscription CreateSubscription(IEnumerable<Type> eventTypes) =>
         CreateSubscription(eventTypes.ToArray());
+
+    /// <summary>
+    /// Creates a new time series subscription for the event types that is <i>attached</i> to this feed, as the Java
+    /// <c>DXFeed.createTimeSeriesSubscription</c> does. Its <see cref="DXFeedTimeSeriesSubscription.FromTime"/> is
+    /// <see cref="long.MaxValue"/>: it receives no events until the time is set.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// </param>
+    /// <returns>The created subscription.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is not a time series event type.
+    /// </exception>
+    public DXFeedTimeSeriesSubscription CreateTimeSeriesSubscription(params Type[] eventTypes) =>
+        CreateTimeSeriesSubscription((IEnumerable<Type>)eventTypes);
+
+    /// <summary>
+    /// Creates a new time series subscription for the event types that is <i>attached</i> to this feed; see
+    /// <see cref="CreateTimeSeriesSubscription(Type[])"/>.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// </param>
+    /// <returns>The created subscription.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is not a time series event type.
+    /// </exception>
+    public DXFeedTimeSeriesSubscription CreateTimeSeriesSubscription(IEnumerable<Type> eventTypes)
+    {
+        var eventTypeSet = DXFeedSubscription.ToEventTypeSet(eventTypes, nameof(eventTypes));
+        foreach (var eventType in eventTypeSet)
+        {
+            if (!typeof(ITimeSeriesEvent).IsAssignableFrom(eventType))
+            {
+                throw new ArgumentException($"{eventType} is not a time series event type.", nameof(eventTypes));
+            }
+        }
+
+        var eventCodes = EventCodeAttribute.GetEventCodes(eventTypeSet.ToArray()).ToList();
+        var native = eventCodes.Count == 1
+            ? _feedNative.CreateTimeSeriesSubscription(eventCodes[0])
+            : _feedNative.CreateTimeSeriesSubscription(eventCodes);
+        DXFeedTimeSeriesSubscription sub = new(native, eventTypeSet);
+        sub.RecordAttachment(this);
+        return sub;
+    }
 
     /// <summary>
     /// Returns the last event for the specified event instance.
@@ -454,19 +510,157 @@ public class DXFeed
     }
 
     /// <summary>
+    /// Attaches the subscription to this feed: from now on the feed delivers its events to the subscription, and
+    /// keeps it alive until it is detached or closed or the endpoint of this feed closes. A subscription may be
+    /// attached to several feeds.
+    /// </summary>
+    /// <remarks>
+    /// Attaching a subscription that is already attached to this feed, or a closed one, does nothing; so does
+    /// attaching to the feed of a closed endpoint. <see cref="DXFeedSubscription.Close"/> detaches the subscription
+    /// from every feed. The method is thread-safe: concurrent calls of it, <see cref="DetachSubscription"/> and
+    /// <see cref="DXFeedSubscription.Close"/> never leave the feed holding a subscription that is not attached, also
+    /// when they are called from listeners and handlers of subscriptions.
+    /// </remarks>
+    /// <param name="subscription">
+    /// The subscription, for example one created by the constructor of <see cref="DXFeedSubscription"/>.
+    /// </param>
+    /// <exception cref="ArgumentNullException">If <paramref name="subscription"/> is <c>null</c>.</exception>
+    public void AttachSubscription(DXFeedSubscription subscription)
+    {
+        if (subscription == null)
+        {
+            throw new ArgumentNullException(nameof(subscription));
+        }
+
+        subscription.AttachTo(this);
+    }
+
+    /// <summary>
+    /// Detaches the subscription from this feed: the feed no longer delivers its events to the subscription and no
+    /// longer keeps it alive. The subscription keeps its symbols, listeners and the events it has received, and can be
+    /// attached again.
+    /// </summary>
+    /// <remarks>
+    /// Detaching a subscription that is not attached to this feed, or a closed one, does nothing.
+    /// The method is thread-safe.
+    /// </remarks>
+    /// <param name="subscription">The subscription.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="subscription"/> is <c>null</c>.</exception>
+    public void DetachSubscription(DXFeedSubscription subscription)
+    {
+        if (subscription == null)
+        {
+            throw new ArgumentNullException(nameof(subscription));
+        }
+
+        subscription.DetachFrom(this, false);
+    }
+
+    /// <summary>
+    /// Detaches the subscription from this feed as <see cref="DetachSubscription"/> does, and also asks the feed to
+    /// clear the data that it has delivered to the subscription. The subscription keeps its symbols and listeners and
+    /// can be attached again.
+    /// </summary>
+    /// <remarks>
+    /// The Java API documents the clearing as publishing empty events, which have only their symbol set; whether the
+    /// listeners receive any depends on the endpoint and its data, and with a local hub endpoint they receive none,
+    /// so do not rely on them. Despite its name, the method does not remove the symbols of the subscription.
+    /// Detaching a subscription that is not attached to this feed, or a closed one, does nothing.
+    /// The method is thread-safe.
+    /// </remarks>
+    /// <param name="subscription">The subscription.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="subscription"/> is <c>null</c>.</exception>
+    public void DetachSubscriptionAndClear(DXFeedSubscription subscription)
+    {
+        if (subscription == null)
+        {
+            throw new ArgumentNullException(nameof(subscription));
+        }
+
+        subscription.DetachFrom(this, true);
+    }
+
+    /// <summary>
     /// Gets underlying "feed native wrapper".
     /// </summary>
     /// <returns>Returns the feed native associated with this feed.</returns>
     internal FeedNative GetNative() =>
         _feedNative;
 
-    internal void Close() =>
-        _attachedSubscription.Clear();
+    /// <summary>
+    /// Releases the attached subscriptions when the endpoint closes; the feed holds none after it.
+    /// </summary>
+    internal void Close()
+    {
+        List<DXFeedSubscription> released;
+        lock (_attachedLock)
+        {
+            _closed = true;
+            released = new List<DXFeedSubscription>(_attachedSubscription);
+            _attachedSubscription.Clear();
+        }
+
+        foreach (var subscription in released)
+        {
+            subscription.RemoveFeed(this);
+        }
+    }
 
     /// <summary>
-    /// Removes a closed subscription from the set of attached subscriptions.
+    /// Returns whether this feed holds the subscription in its set of attached subscriptions.
     /// </summary>
     /// <param name="subscription">The subscription.</param>
-    internal void RemoveAttachedSubscription(DXFeedSubscription subscription) =>
-        _attachedSubscription.Remove(subscription);
+    /// <returns><c>true</c> if the feed holds it.</returns>
+    internal bool HoldsSubscription(DXFeedSubscription subscription)
+    {
+        lock (_attachedLock)
+        {
+            return _attachedSubscription.Contains(subscription);
+        }
+    }
+
+    /// <summary>
+    /// Adds the subscription to the set of attached subscriptions, unless the endpoint of this feed is closed.
+    /// </summary>
+    /// <param name="subscription">The subscription.</param>
+    /// <returns><c>false</c> if the endpoint is closed: the feed does not hold the subscription.</returns>
+    internal bool TryHoldSubscription(DXFeedSubscription subscription)
+    {
+        lock (_attachedLock)
+        {
+            if (_closed)
+            {
+                return false;
+            }
+
+            _attachedSubscription.Add(subscription);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Removes a detached or closed subscription from the set of attached subscriptions.
+    /// </summary>
+    /// <param name="subscription">The subscription.</param>
+    internal void RemoveAttachedSubscription(DXFeedSubscription subscription)
+    {
+        lock (_attachedLock)
+        {
+            _attachedSubscription.Remove(subscription);
+        }
+    }
+
+    /// <summary>
+    /// Compares subscriptions by reference.
+    /// </summary>
+    private sealed class ReferenceComparer : IEqualityComparer<DXFeedSubscription>
+    {
+        public static readonly ReferenceComparer Instance = new();
+
+        public bool Equals(DXFeedSubscription? x, DXFeedSubscription? y) =>
+            ReferenceEquals(x, y);
+
+        public int GetHashCode(DXFeedSubscription obj) =>
+            RuntimeHelpers.GetHashCode(obj);
+    }
 }

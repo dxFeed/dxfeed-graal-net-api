@@ -33,9 +33,20 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     ~SubscriptionNative() =>
         ReleaseUnmanagedResources();
 
+    /// <summary>
+    /// Creates a subscription that is not attached to any feed (<c>dxfg_v4_DXFeedSubscription_new</c>).
+    /// </summary>
+    /// <param name="eventCode">The event type.</param>
+    /// <returns>The subscription.</returns>
     public static SubscriptionNative CreateSubscription(EventCodeNative eventCode) =>
         new(SubscriptionImport.New(GetCurrentThread(), eventCode));
 
+    /// <summary>
+    /// Creates a subscription that is not attached to any feed
+    /// (<c>dxfg_v4_DXFeedSubscription_newWithEventTypes</c>).
+    /// </summary>
+    /// <param name="eventCodes">The event types; must not be empty.</param>
+    /// <returns>The subscription.</returns>
     public static SubscriptionNative CreateSubscription(IEnumerable<EventCodeNative> eventCodes) =>
         new(SubscriptionImport.New(GetCurrentThread(), eventCodes));
 
@@ -128,6 +139,21 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     public void SetAggregationPeriod(TimeSpan aggregationPeriod) =>
         SubscriptionImport.SetAggregationPeriod(GetCurrentThread(), _subHandle, aggregationPeriod);
 
+    /// <summary>
+    /// Returns the from-time of a time series subscription
+    /// (<c>dxfg_v4_DXFeedTimeSeriesSubscription_getFromTime</c>).
+    /// </summary>
+    /// <returns>The time in milliseconds since the Unix epoch.</returns>
+    public long GetFromTime() =>
+        SubscriptionImport.GetFromTime(GetCurrentThread(), _subHandle);
+
+    /// <summary>
+    /// Sets the from-time of a time series subscription (<c>dxfg_v4_DXFeedTimeSeriesSubscription_setFromTime</c>).
+    /// </summary>
+    /// <param name="fromTime">The time in milliseconds since the Unix epoch.</param>
+    public void SetFromTime(long fromTime) =>
+        SubscriptionImport.SetFromTime(GetCurrentThread(), _subHandle, fromTime);
+
     public void Clear() =>
         SubscriptionImport.Clear(GetCurrentThread(), _subHandle);
 
@@ -193,15 +219,19 @@ internal sealed unsafe class SubscriptionNative : IDisposable
 
     private static class SubscriptionImport
     {
-        public static SubscriptionHandle* New(nint thread, EventCodeNative eventCode) =>
-            ErrorCheck.SafeCall(NativeSubscriptionNew(thread, eventCode));
+        public static SubscriptionHandle* New(nint thread, EventCodeNative eventCode)
+        {
+            ErrorCheck.SafeCall(NativeSubscriptionNew(thread, eventCode, out var subHandle));
+            return subHandle;
+        }
 
         public static SubscriptionHandle* New(nint thread, IEnumerable<EventCodeNative> eventCodes)
         {
             var codes = ListNative<EventCodeNative>.Create(eventCodes);
             try
             {
-                return ErrorCheck.SafeCall(NativeSubscriptionNew(thread, codes));
+                ErrorCheck.SafeCall(NativeSubscriptionNew(thread, codes, out var subHandle));
+                return subHandle;
             }
             finally
             {
@@ -277,6 +307,16 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ErrorCheck.SafeCall(
                 NativeSetAggregationPeriod(thread, subHandle, (long)aggregationPeriod.TotalMilliseconds));
 
+        // The handle of a time series subscription is also its dxfg_v4_time_series_subscription_t.
+        public static long GetFromTime(nint thread, SubscriptionHandle* subHandle)
+        {
+            ErrorCheck.SafeCall(NativeGetFromTime(thread, subHandle, out var fromTime));
+            return fromTime;
+        }
+
+        public static void SetFromTime(nint thread, SubscriptionHandle* subHandle, long fromTime) =>
+            ErrorCheck.SafeCall(NativeSetFromTime(thread, subHandle, fromTime));
+
         public static void Clear(nint thread, SubscriptionHandle* subHandle) =>
             ErrorCheck.SafeCall(NativeClear(thread, subHandle));
 
@@ -299,19 +339,21 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_new")]
-        private static extern SubscriptionHandle* NativeSubscriptionNew(
+            EntryPoint = "dxfg_v4_DXFeedSubscription_new")]
+        private static extern int NativeSubscriptionNew(
             nint thread,
-            EventCodeNative eventCode);
+            EventCodeNative eventCode,
+            out SubscriptionHandle* subHandle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_new2")]
-        private static extern SubscriptionHandle* NativeSubscriptionNew(
+            EntryPoint = "dxfg_v4_DXFeedSubscription_newWithEventTypes")]
+        private static extern int NativeSubscriptionNew(
             nint thread,
-            ListNative<EventCodeNative>* eventCodes);
+            ListNative<EventCodeNative>* eventCodes,
+            out SubscriptionHandle* subHandle);
 
         [DllImport(
             ImportInfo.DllName,
@@ -434,6 +476,26 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             SubscriptionHandle* subHandle,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
             object[] value);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedTimeSeriesSubscription_getFromTime")]
+        private static extern int NativeGetFromTime(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            out long fromTime);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedTimeSeriesSubscription_setFromTime")]
+        private static extern int NativeSetFromTime(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            long fromTime);
 
         [DllImport(
             ImportInfo.DllName,

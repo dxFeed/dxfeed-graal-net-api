@@ -11,6 +11,7 @@ using System.Linq;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 using DxFeed.Graal.Net.Api.Osub;
+using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Native.Interop;
@@ -26,8 +27,21 @@ namespace DxFeed.Graal.Net.Api;
 /// The events <see cref="SymbolsAdded"/>, <see cref="SymbolsRemoved"/>, <see cref="SubscriptionClosed"/> and
 /// <see cref="ConfigurationChanged"/> report the changes of the subscription, as the
 /// <c>ObservableSubscriptionChangeListener</c> of the Java API does.
+/// <br/>
+/// A subscription created by <see cref="DXFeed.CreateSubscription(Type[])"/> is attached to that feed; one created by
+/// a constructor of this class is attached to none until <see cref="Attach"/> or
+/// <see cref="DXFeed.AttachSubscription"/>. A subscription may be attached to several feeds, and each feed keeps it
+/// alive until it is detached or closed.
+/// <br/>
+/// <see cref="DXFeedTimeSeriesSubscription"/>, created by <see cref="DXFeed.CreateTimeSeriesSubscription(Type[])"/>,
+/// extends this class for time series events.
 /// </summary>
-public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
+/// <remarks>
+/// The class is not sealed, as in the Java API. A derived class can add its own members and use the public members of
+/// this class, for example to add symbols in its constructor, but it cannot change how the subscription works: no
+/// member of this class is virtual. Its instances are compared by reference.
+/// </remarks>
+public class DXFeedSubscription : IObservableSubscription, IDisposable
 {
     /// <summary>
     /// The optimal events' batch limit for single notification in <see cref="DXFeedEventListener"/>.
@@ -86,7 +100,9 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     private readonly List<ChangeListenerHandle> _addingChangeListeners = new();
 
     /// <summary>
-    /// The feeds that hold this subscription in their set of attached subscriptions.
+    /// The feeds that this subscription is attached to and that hold it in their set of attached subscriptions: the
+    /// record of the attachments, which is changed before the native attach or detach (see
+    /// <see cref="FollowRecordNatively"/>). Guarded by <see cref="_stateLock"/>.
     /// </summary>
     private readonly List<DXFeed> _feeds = new();
 
@@ -120,6 +136,44 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// The number of callbacks of this subscription in progress on all threads.
     /// </summary>
     private int _callbacksInFlight;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DXFeedSubscription"/> class for the given event types, which is
+    /// <i>detached</i>: it receives no events until it is attached to a feed with <see cref="Attach"/> or
+    /// <see cref="DXFeed.AttachSubscription"/>. Its event types cannot be changed later.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// Repeated types count once.
+    /// </param>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type without
+    /// <see cref="EventCodeAttribute"/>.
+    /// </exception>
+    public DXFeedSubscription(params Type[] eventTypes)
+        : this((IEnumerable<Type>)eventTypes)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DXFeedSubscription"/> class for the given event types, which is
+    /// <i>detached</i>: it receives no events until it is attached to a feed with <see cref="Attach"/> or
+    /// <see cref="DXFeed.AttachSubscription"/>. Its event types cannot be changed later.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// Repeated types count once.
+    /// </param>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type without
+    /// <see cref="EventCodeAttribute"/>.
+    /// </exception>
+    public DXFeedSubscription(IEnumerable<Type> eventTypes)
+        : this(CreateDetachedNative(eventTypes, out var eventTypeSet), eventTypeSet)
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DXFeedSubscription"/> class with specified feed native
@@ -407,9 +461,9 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The first call closes the subscription natively, removes it from the feed that created it, raises
-    /// <see cref="SubscriptionClosed"/> once and then removes the handlers of all change events. Later calls, also
-    /// concurrent ones, do nothing. The method is thread-safe.
+    /// The first call closes the subscription natively, which detaches it from every feed, raises
+    /// <see cref="SubscriptionClosed"/> once, then removes the handlers of all change events, and the feeds no longer
+    /// keep it alive. Later calls, also concurrent ones, do nothing. The method is thread-safe.
     /// </para>
     /// <para>
     /// After the first call returns, no <see cref="DXFeedEventListener"/> and no handler of a change event of this
@@ -422,7 +476,7 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
     /// calls may then still end after it returns. No call starts after it returns.
     /// </para>
     /// <para>
-    /// On a closed subscription, adding a listener or a handler does nothing.
+    /// On a closed subscription, adding a listener or a handler and attaching it to a feed do nothing.
     /// </para>
     /// </remarks>
     public void Close()
@@ -533,30 +587,189 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
             {
                 _subscriptionNative.Dispose();
             }
+
+            GC.SuppressFinalize(this);
         }
+    }
+
+    /// <summary>
+    /// Attaches this subscription to the feed, as <see cref="DXFeed.AttachSubscription"/> does: from now on the feed
+    /// delivers its events to this subscription and keeps it alive until it is detached or closed.
+    /// Attaching to a feed that this subscription is attached to, or attaching a closed subscription, does nothing.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="feed"/> is <c>null</c>.</exception>
+    public void Attach(DXFeed feed)
+    {
+        if (feed == null)
+        {
+            throw new ArgumentNullException(nameof(feed));
+        }
+
+        feed.AttachSubscription(this);
+    }
+
+    /// <summary>
+    /// Detaches this subscription from the feed, as <see cref="DXFeed.DetachSubscription"/> does. The subscription
+    /// keeps its symbols and listeners. Detaching from a feed that this subscription is not attached to does nothing.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="feed"/> is <c>null</c>.</exception>
+    public void Detach(DXFeed feed)
+    {
+        if (feed == null)
+        {
+            throw new ArgumentNullException(nameof(feed));
+        }
+
+        feed.DetachSubscription(this);
+    }
+
+    /// <summary>
+    /// Validates event types and collects them in a set.
+    /// </summary>
+    /// <param name="eventTypes">The event types.</param>
+    /// <param name="paramName">The name of the parameter for the exceptions.</param>
+    /// <returns>The set of the event types; not empty.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If it is empty or holds <c>null</c>.</exception>
+    internal static ISet<Type> ToEventTypeSet(IEnumerable<Type>? eventTypes, string paramName)
+    {
+        if (eventTypes == null)
+        {
+            throw new ArgumentNullException(paramName);
+        }
+
+        var eventTypeSet = new HashSet<Type>();
+        foreach (var eventType in eventTypes)
+        {
+            if (eventType == null)
+            {
+                throw new ArgumentException("The event types must not contain null.", paramName);
+            }
+
+            eventTypeSet.Add(eventType);
+        }
+
+        if (eventTypeSet.Count == 0)
+        {
+            throw new ArgumentException("At least one event type is required.", paramName);
+        }
+
+        return eventTypeSet;
     }
 
     internal SubscriptionNative GetNative() =>
         _subscriptionNative;
 
     /// <summary>
-    /// Records that the feed holds this subscription in its set of attached subscriptions, so that
-    /// <see cref="Close"/> removes it from there.
+    /// Calls the native subscription, which is not released during the call.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <returns>The result of the call.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    internal T UseNative<T>(Func<SubscriptionNative, T> call)
+    {
+        var entered = TryEnterNative(false);
+#if NET7_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(!entered, this);
+#else
+        if (!entered)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+#endif
+
+        try
+        {
+            return call(_subscriptionNative);
+        }
+        finally
+        {
+            ExitNative();
+        }
+    }
+
+    /// <summary>
+    /// Calls the native subscription, which is not released during the call.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    internal void UseNative(Action<SubscriptionNative> call) =>
+        UseNative<object?>(native =>
+        {
+            call(native);
+            return null;
+        });
+
+    /// <summary>
+    /// Attaches this subscription to the feed: records the attachment, then attaches natively. Does nothing if this
+    /// subscription is closed, the attachment is recorded already or the endpoint of the feed is closed.
+    /// </summary>
+    /// <remarks>
+    /// No lock is held during the native call, so a thread inside a callback, which may hold the native lock of a
+    /// subscription, can call it without a deadlock. The record is the intended state and the native state follows it:
+    /// see <see cref="FollowRecordNatively"/>.
+    /// </remarks>
+    /// <param name="feed">The feed.</param>
+    internal void AttachTo(DXFeed feed)
+    {
+        if (!TryRecordAttachment(feed))
+        {
+            return;
+        }
+
+        FollowRecordNatively(feed, true, false);
+    }
+
+    /// <summary>
+    /// Detaches this subscription from the feed: removes the record of the attachment, then detaches natively unless
+    /// this subscription is closed (a closed subscription is detached from every feed natively).
     /// </summary>
     /// <param name="feed">The feed.</param>
-    /// <returns><c>false</c> if this subscription is closed: the feed must not hold it.</returns>
-    internal bool TryAddFeed(DXFeed feed)
+    /// <param name="clear">Whether to clear the data that the feed has delivered (detach-and-clear).</param>
+    internal void DetachFrom(DXFeed feed, bool clear)
+    {
+        RemoveFeed(feed);
+        FollowRecordNatively(feed, false, clear);
+    }
+
+    /// <summary>
+    /// Records that this subscription is attached to the feed: the feed holds it in its set of attached
+    /// subscriptions until it is detached or <see cref="Close"/> removes it from there. Does nothing if this
+    /// subscription is closed, the attachment is recorded already or the endpoint of the feed is closed.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    internal void RecordAttachment(DXFeed feed) =>
+        TryRecordAttachment(feed);
+
+    /// <summary>
+    /// Removes the record of the attachment to the feed: the feed no longer holds this subscription.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    internal void RemoveFeed(DXFeed feed)
     {
         lock (_stateLock)
         {
-            if (_closed)
-            {
-                return false;
-            }
-
-            _feeds.Add(feed);
-            return true;
+            _feeds.Remove(feed);
+            feed.RemoveAttachedSubscription(this);
         }
+    }
+
+    /// <summary>
+    /// Creates the native subscription of a detached subscription.
+    /// </summary>
+    /// <param name="eventTypes">The event types.</param>
+    /// <param name="eventTypeSet">The set of the event types.</param>
+    /// <returns>The native subscription.</returns>
+    private static SubscriptionNative CreateDetachedNative(IEnumerable<Type>? eventTypes, out ISet<Type> eventTypeSet)
+    {
+        eventTypeSet = ToEventTypeSet(eventTypes, nameof(eventTypes));
+        var eventCodes = EventCodeAttribute.GetEventCodes(eventTypeSet.ToArray()).ToList();
+        return eventCodes.Count == 1
+            ? SubscriptionNative.CreateSubscription(eventCodes[0])
+            : SubscriptionNative.CreateSubscription(eventCodes);
     }
 
     /// <summary>
@@ -626,6 +839,107 @@ public sealed class DXFeedSubscription : IObservableSubscription, IDisposable
 
         listeners.RemoveAt(index);
         return true;
+    }
+
+    /// <summary>
+    /// Adds the record of the attachment to the feed, unless this subscription is closed, the attachment is recorded
+    /// already or the endpoint of the feed is closed.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    /// <returns>Whether the record was added.</returns>
+    private bool TryRecordAttachment(DXFeed feed)
+    {
+        lock (_stateLock)
+        {
+            if (_closed || _feeds.Contains(feed) || !feed.TryHoldSubscription(this))
+            {
+                return false;
+            }
+
+            _feeds.Add(feed);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Returns whether the attachment to the feed is recorded: this subscription is open and the feed holds it.
+    /// </summary>
+    /// <param name="feed">The feed.</param>
+    /// <returns><c>true</c> if the attachment is recorded.</returns>
+    private bool IsAttachmentRecorded(DXFeed feed)
+    {
+        lock (_stateLock)
+        {
+            return !_closed && _feeds.Contains(feed) && feed.HoldsSubscription(this);
+        }
+    }
+
+    /// <summary>
+    /// Attaches this subscription to the feed natively or detaches it, then repeats the opposite native call while the
+    /// record of the attachment, changed meanwhile by another thread, says otherwise.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <see cref="AttachTo"/> and <see cref="DetachFrom"/> change the record first, under <see cref="_stateLock"/>,
+    /// and then call this method with no lock held. Concurrent calls may run their native calls in any order, but
+    /// each of them checks the record after its native call, so the thread whose native call is the last one finds
+    /// the record matching it; and a change of the record after that check is followed by a native call of the
+    /// thread that made it. So when the calls end, the native attachment matches the record: the feed holds this
+    /// subscription exactly when it is attached natively. A concurrent attach may still attach natively for a moment
+    /// after a detach that removed its record has returned; it then undoes that itself.
+    /// </para>
+    /// <para>
+    /// A closed subscription makes no native call: its native close detaches it from every feed, and
+    /// <see cref="Close"/> removes its records. If the first native attach fails, the record is removed.
+    /// </para>
+    /// </remarks>
+    /// <param name="feed">The feed.</param>
+    /// <param name="attach">Whether to attach natively first; otherwise detach.</param>
+    /// <param name="clear">Whether the first detach clears the data that the feed has delivered.</param>
+    private void FollowRecordNatively(DXFeed feed, bool attach, bool clear)
+    {
+        var first = true;
+        while (TryEnterNative(true))
+        {
+            try
+            {
+                if (attach)
+                {
+                    feed.GetNative().AttachSubscription(_subscriptionNative);
+                }
+                else if (clear)
+                {
+                    feed.GetNative().DetachSubscriptionAndClear(_subscriptionNative);
+                }
+                else
+                {
+                    feed.GetNative().DetachSubscription(_subscriptionNative);
+                }
+            }
+            catch
+            {
+                if (first && attach)
+                {
+                    RemoveFeed(feed);
+                }
+
+                throw;
+            }
+            finally
+            {
+                ExitNative();
+            }
+
+            var recorded = IsAttachmentRecorded(feed);
+            if (recorded == attach)
+            {
+                return;
+            }
+
+            attach = recorded;
+            clear = false;
+            first = false;
+        }
     }
 
     /// <summary>
