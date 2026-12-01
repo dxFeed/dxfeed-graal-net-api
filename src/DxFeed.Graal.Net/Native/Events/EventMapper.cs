@@ -80,6 +80,61 @@ internal static class EventMapper
     public static unsafe IEventType FromNative(EventTypeNative* eventTypeNative) =>
         GetEventMapperByEventCode(eventTypeNative->EventCode).FromNative(eventTypeNative);
 
+    /// <summary>
+    /// Creates a managed event from a native event that the SDK returned, then releases the native event
+    /// (also when the conversion fails).
+    /// </summary>
+    /// <param name="thread">The isolate thread of the calling thread.</param>
+    /// <param name="eventTypeNative">The native event; must not be <c>null</c>.</param>
+    /// <typeparam name="T">The type of the event.</typeparam>
+    /// <returns>The created event.</returns>
+    /// <exception cref="InvalidCastException">If the event is not a <typeparamref name="T"/>.</exception>
+    public static unsafe T TakeEvent<T>(nint thread, EventTypeNative* eventTypeNative)
+        where T : IEventType
+    {
+        try
+        {
+            return (T)FromNative(eventTypeNative);
+        }
+        finally
+        {
+            EventTypeNative.Release(thread, eventTypeNative);
+        }
+    }
+
+    /// <summary>
+    /// Creates a list of managed events from a native list of events that the SDK returned, then releases the native
+    /// list with its events (also when the conversion fails).
+    /// </summary>
+    /// <param name="thread">The isolate thread of the calling thread.</param>
+    /// <param name="list">The native list; <c>null</c> gives an empty list.</param>
+    /// <typeparam name="T">The type of the events.</typeparam>
+    /// <returns>The new list of the events, in the order of the native list.</returns>
+    /// <exception cref="InvalidCastException">If an event is not a <typeparamref name="T"/>.</exception>
+    public static unsafe List<T> TakeList<T>(nint thread, ListNative<EventTypeNative>* list)
+        where T : IEventType
+    {
+        if (list == null)
+        {
+            return new List<T>();
+        }
+
+        try
+        {
+            var result = new List<T>(list->Size);
+            for (var i = 0; i < list->Size; ++i)
+            {
+                result.Add((T)FromNative(list->Elements[i]));
+            }
+
+            return result;
+        }
+        finally
+        {
+            EventTypeNative.ReleaseList(thread, list);
+        }
+    }
+
     public static unsafe IEventType FillFromNative(EventTypeNative* eventTypeNative, IEventType eventType) =>
         GetEventMapperByEventCode(eventTypeNative->EventCode).FillFromNative(eventTypeNative, eventType);
 

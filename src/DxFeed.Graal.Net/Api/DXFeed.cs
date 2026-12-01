@@ -11,6 +11,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Events.Market;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Utils;
 
@@ -166,6 +168,93 @@ public class DXFeed
     public TE? GetLasEventIfSubscribed<TE>(object symbol)
         where TE : ILastingEvent =>
         _feedNative.GetLastEventIfSubscribed<TE>(symbol);
+
+    /// <summary>
+    /// Returns the indexed events for the specified event type, symbol and source
+    /// if there is a subscription for them.
+    /// This method works only for event types that implement <see cref="IIndexedEvent"/> interface.
+    /// This method <b>does not</b> make any remote calls to the uplink data provider.
+    /// It just retrieves the last received events from the local cache of this feed.
+    /// The events are stored in the cache only if there is some
+    /// attached <see cref="DXFeedSubscription"/> that is subscribed to the corresponding event type, symbol and source
+    /// (an <see cref="IndexedEventSubscriptionSymbol{T}"/> with this symbol and source, or the symbol itself for the
+    /// default source). The subscription can also be permanently defined using <see cref="DXEndpoint"/> properties.
+    /// <see cref="WildcardSymbol.All"/> subscription does not count for that purpose.
+    ///
+    /// <p>The events are ordered by <see cref="IIndexedEvent.Index"/>, and their
+    /// <see cref="IIndexedEvent.EventFlags"/> are always zero. The list is not a consistent snapshot.</p>
+    ///
+    /// <p>If there is no subscription, or there is a subscription but the events have not arrived yet,
+    /// this method returns an empty list: the two cases cannot be told apart by the result.</p>
+    ///
+    /// <p>Note, that this method does not work when <see cref="DXEndpoint"/> was created with
+    /// <see cref="DXEndpoint.Role.StreamFeed"/> role (always returns an empty list).</p>
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <param name="source">The source of the events, for example <see cref="OrderSource.NTV"/>.</param>
+    /// <typeparam name="TE">The event type.</typeparam>
+    /// <returns>A new list of the events; empty if there is no subscription or no data.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="source"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <typeparamref name="TE"/> has no <see cref="EventCodeAttribute"/>.
+    /// </exception>
+    /// <exception cref="JavaException">
+    /// If the request fails, for example when <paramref name="symbol"/> is <c>null</c>.
+    /// </exception>
+    public IList<TE> GetIndexedEventsIfSubscribed<TE>(object symbol, IndexedEventSource source)
+        where TE : IIndexedEvent
+    {
+        if (source == null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        return _feedNative.GetIndexedEventsIfSubscribed<TE>(symbol, source);
+    }
+
+    /// <summary>
+    /// Returns the time series events for the specified event type, symbol and a range of time
+    /// if there is a subscription for them.
+    /// This method works only for event types that implement <see cref="ITimeSeriesEvent"/> interface.
+    /// This method <b>does not</b> make any remote calls to the uplink data provider.
+    /// It just retrieves the last received events from the local cache of this feed.
+    /// The events are stored in the cache only if there is some
+    /// attached <see cref="DXFeedSubscription"/> that is subscribed to the corresponding event type and symbol
+    /// (with a <see cref="TimeSeriesSubscriptionSymbol{T}"/>) from a time that is not later than
+    /// <paramref name="fromTime"/>. The subscription can also be permanently defined using
+    /// <see cref="DXEndpoint"/> properties.
+    /// <see cref="WildcardSymbol.All"/> subscription does not count for that purpose.
+    ///
+    /// <p>The events are ordered by <see cref="ITimeSeriesEvent.Time"/>, and their
+    /// <see cref="IIndexedEvent.EventFlags"/> are always zero. The list is not a consistent snapshot:
+    /// use <see cref="GetTimeSeriesAsync{T}"/> to request one.</p>
+    ///
+    /// <p>If there is no subscription, or there is a subscription but the events have not arrived yet,
+    /// this method returns an empty list: the two cases cannot be told apart by the result.</p>
+    ///
+    /// <p>Note, that this method does not work when <see cref="DXEndpoint"/> was created with
+    /// <see cref="DXEndpoint.Role.StreamFeed"/> role (always returns an empty list).</p>
+    /// </summary>
+    /// <param name="symbol">The symbol, without the <see cref="TimeSeriesSubscriptionSymbol{T}"/> wrapper.</param>
+    /// <param name="fromTime">
+    /// The time, inclusive, to return events from, in milliseconds since Unix epoch
+    /// (see <see cref="ITimeSeriesEvent.Time"/>).
+    /// </param>
+    /// <param name="toTime">
+    /// The time, inclusive, to return events to, in milliseconds since Unix epoch.
+    /// Use <see cref="long.MaxValue"/> to return events without an upper limit on time.
+    /// </param>
+    /// <typeparam name="TE">The event type.</typeparam>
+    /// <returns>A new list of the events; empty if there is no subscription or no data.</returns>
+    /// <exception cref="ArgumentException">
+    /// If <typeparamref name="TE"/> has no <see cref="EventCodeAttribute"/>.
+    /// </exception>
+    /// <exception cref="JavaException">
+    /// If the request fails, for example when <paramref name="symbol"/> is <c>null</c>.
+    /// </exception>
+    public IList<TE> GetTimeSeriesIfSubscribed<TE>(object symbol, long fromTime, long toTime)
+        where TE : ITimeSeriesEvent =>
+        _feedNative.GetTimeSeriesIfSubscribed<TE>(symbol, fromTime, toTime);
 
     /// <summary>
     /// Requests the last event for the specified event type and symbol.

@@ -97,6 +97,39 @@ internal sealed unsafe class FeedNative
         }
     }
 
+    public IList<T> GetIndexedEventsIfSubscribed<T>(object symbol, IndexedEventSource source)
+        where T : IIndexedEvent
+    {
+        var thread = GetCurrentThread();
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetIndexedEventsIfSubscribed(
+            thread,
+            _feedHandle,
+            eventCode,
+            symbol,
+            source.Name,
+            out var list);
+        SafeCall(status);
+        return EventMapper.TakeList<T>(thread, list);
+    }
+
+    public IList<T> GetTimeSeriesIfSubscribed<T>(object symbol, long fromTime, long toTime)
+        where T : ITimeSeriesEvent
+    {
+        var thread = GetCurrentThread();
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetTimeSeriesIfSubscribed(
+            thread,
+            _feedHandle,
+            eventCode,
+            symbol,
+            fromTime,
+            toTime,
+            out var list);
+        SafeCall(status);
+        return EventMapper.TakeList<T>(thread, list);
+    }
+
     public PromiseNative GetLastEventPromise(EventCodeNative eventCode, object symbol) =>
         FeedImport.GetLastEventPromise(GetCurrentThread(), _feedHandle, eventCode, symbol);
 
@@ -168,6 +201,39 @@ internal sealed unsafe class FeedNative
             EventCodeNative eventCodes,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
             object symbol);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_DXFeed_getIndexedEventsIfSubscribed")]
+        public static extern int GetIndexedEventsIfSubscribed(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            string source,
+            out ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getTimeSeriesIfSubscribed")]
+        public static extern int GetTimeSeriesIfSubscribed(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            long fromTime,
+            long toTime,
+            out ListNative<EventTypeNative>* events);
 
         [DllImport(
             ImportInfo.DllName,

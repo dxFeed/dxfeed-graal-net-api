@@ -60,6 +60,39 @@ internal static class ErrorCheck
     }
 
     /// <summary>
+    /// Verifies the status of a <c>dxfg_v4_*</c> native function call made with the given isolate thread, and
+    /// returns the result the function wrote to its <c>out</c> parameter.
+    /// Throws <see cref="JavaException"/> if error occured.
+    /// For the code that runs in a callback of the SDK: it makes its calls with the thread the callback received.
+    /// </summary>
+    /// <param name="thread">The isolate thread the native function was called with.</param>
+    /// <param name="status">The status returned by the native function (negative on error).</param>
+    /// <param name="result">The value the native function wrote to its <c>out</c> parameter.</param>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <returns>The <paramref name="result"/> if no error occurred.</returns>
+    /// <exception cref="JavaException">If the native call resulted in an error.</exception>
+    public static T SafeCallOnThread<T>(nint thread, int status, T result)
+    {
+        if (status < 0)
+        {
+            JavaExceptionHandle.ThrowIfJavaThreadExceptionExists(thread);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Verifies the status of a <c>dxfg_v4_*</c> native function call made with the given isolate thread.
+    /// Throws <see cref="JavaException"/> if error occured.
+    /// For the code that runs in a callback of the SDK: it makes its calls with the thread the callback received.
+    /// </summary>
+    /// <param name="thread">The isolate thread the native function was called with.</param>
+    /// <param name="status">The status returned by the native function (negative on error).</param>
+    /// <exception cref="JavaException">If the native call resulted in an error.</exception>
+    public static void SafeCallOnThread(nint thread, int status) =>
+        SafeCallOnThread(thread, status, 0);
+
+    /// <summary>
     /// Verifies the result of a native function call that returns a <see cref="long"/>.
     /// Throws <see cref="JavaException"/> if error occured.
     /// If no error is detected, the original result is returned.

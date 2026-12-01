@@ -40,6 +40,51 @@ internal sealed class JavaExceptionHandle : JavaHandle
         exceptionHandle.ThrowException();
     }
 
+    /// <summary>
+    /// Checks for the existence of a Java exception on the given isolate thread
+    /// and throws a <see cref="JavaException"/> if one is found.
+    /// For the code that runs in a callback of the SDK and makes its calls with the thread the callback received.
+    /// </summary>
+    /// <param name="thread">The isolate thread of the calling thread.</param>
+    /// <exception cref="JavaException">If a Java exception is present on the thread.</exception>
+    public static void ThrowIfJavaThreadExceptionExists(nint thread)
+    {
+        if (Import.GetAndClearThreadExceptionV4(thread, out var exception) < 0)
+        {
+            throw new JavaException("Failed to get the exception of the thread", null, null);
+        }
+
+        var javaException = TakeException(thread, exception);
+        if (javaException != null)
+        {
+            throw javaException;
+        }
+    }
+
+    /// <summary>
+    /// Converts a native exception (<c>dxfg_exception_t</c>) to a <see cref="JavaException"/> and releases it.
+    /// </summary>
+    /// <param name="thread">The isolate thread of the calling thread.</param>
+    /// <param name="exception">The native exception; <c>0</c> gives <c>null</c>.</param>
+    /// <returns>The exception, or <c>null</c> if <paramref name="exception"/> is <c>0</c>.</returns>
+    public static JavaException? TakeException(nint thread, nint exception)
+    {
+        if (exception == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return ToJavaException(exception);
+        }
+        finally
+        {
+            // The release does not fail (see dxfg_v4_Exception_release).
+            _ = Import.ReleaseV4(thread, exception);
+        }
+    }
+
     public void ThrowException()
     {
         if (IsInvalid)
@@ -47,13 +92,18 @@ internal sealed class JavaExceptionHandle : JavaHandle
             return;
         }
 
-        var exceptionInfo = Marshal.PtrToStructure<JavaExceptionInfo>(handle);
-        throw new JavaException(exceptionInfo.Message, exceptionInfo.ClassName, exceptionInfo.StackTrace);
+        throw ToJavaException(handle);
     }
 
     /// <inheritdoc/>
     protected override void Release() =>
         Import.Release(CurrentThread, handle);
+
+    private static JavaException ToJavaException(nint exception)
+    {
+        var exceptionInfo = Marshal.PtrToStructure<JavaExceptionInfo>(exception);
+        return new JavaException(exceptionInfo.Message, exceptionInfo.ClassName, exceptionInfo.StackTrace);
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private record struct JavaExceptionInfo(
@@ -78,5 +128,17 @@ internal sealed class JavaExceptionHandle : JavaHandle
             CallingConvention = CallingConvention.Cdecl,
             EntryPoint = "dxfg_get_and_clear_thread_exception_t")]
         public static extern JavaExceptionHandle GetAndClearThreadException(nint thread);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            EntryPoint = "dxfg_v4_Exception_release")]
+        public static extern int ReleaseV4(nint thread, nint exception);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            EntryPoint = "dxfg_v4_get_and_clear_thread_exception")]
+        public static extern int GetAndClearThreadExceptionV4(nint thread, out nint exception);
     }
 }
