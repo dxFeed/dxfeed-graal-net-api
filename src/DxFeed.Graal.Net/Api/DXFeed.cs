@@ -29,6 +29,10 @@ public class DXFeed
     /// </summary>
     private readonly FeedNative _feedNative;
 
+    /// <summary>
+    /// The subscriptions created by this feed and not closed yet; <see cref="DXFeedSubscription.Close"/> removes a
+    /// subscription from here.
+    /// </summary>
     private readonly ConcurrentSet<DXFeedSubscription> _attachedSubscription = new();
 
     /// <summary>
@@ -62,6 +66,11 @@ public class DXFeed
         var eventCodes = EventCodeAttribute.GetEventCodes(eventTypes);
         DXFeedSubscription sub = new(_feedNative.CreateSubscription(eventCodes), new HashSet<Type>(eventTypes));
         _attachedSubscription.Add(sub);
+        if (!sub.TryAddFeed(this))
+        {
+            _attachedSubscription.Remove(sub);
+        }
+
         return sub;
     }
 
@@ -237,4 +246,11 @@ public class DXFeed
 
     internal void Close() =>
         _attachedSubscription.Clear();
+
+    /// <summary>
+    /// Removes a closed subscription from the set of attached subscriptions.
+    /// </summary>
+    /// <param name="subscription">The subscription.</param>
+    internal void RemoveAttachedSubscription(DXFeedSubscription subscription) =>
+        _attachedSubscription.Remove(subscription);
 }

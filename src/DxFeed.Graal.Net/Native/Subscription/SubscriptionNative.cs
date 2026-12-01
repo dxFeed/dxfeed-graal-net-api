@@ -75,6 +75,23 @@ internal sealed unsafe class SubscriptionNative : IDisposable
         }
     }
 
+    /// <summary>
+    /// Adds the change listener. If the subscription is open and has symbols, the listener is notified of them
+    /// (its <c>symbolsAdded</c> callback) on the calling thread before this method returns.
+    /// Adding to a closed subscription does nothing.
+    /// </summary>
+    /// <param name="listener">The change listener.</param>
+    public void AddChangeListener(ChangeListenerHandle listener) =>
+        SubscriptionImport.AddChangeListener(GetCurrentThread(), _subHandle, listener);
+
+    /// <summary>
+    /// Removes the change listener. If it was added, it is notified of the removal (its <c>subscriptionClosed</c>
+    /// callback) on the calling thread before this method returns.
+    /// </summary>
+    /// <param name="listener">The change listener.</param>
+    public void RemoveChangeListener(ChangeListenerHandle listener) =>
+        SubscriptionImport.RemoveChangeListener(GetCurrentThread(), _subHandle, listener);
+
     public void AddSymbols(params object[] symbols)
     {
         if (symbols.Length == 1)
@@ -216,6 +233,18 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             EventListenerHandle* eventListenerHandle) =>
             ErrorCheck.SafeCall(NativeRemoveEventListener(thread, subHandle, eventListenerHandle));
 
+        public static void AddChangeListener(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            ChangeListenerHandle listener) =>
+            ErrorCheck.SafeCall(NativeAddChangeListener(thread, subHandle, listener));
+
+        public static void RemoveChangeListener(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            ChangeListenerHandle listener) =>
+            ErrorCheck.SafeCall(NativeRemoveChangeListener(thread, subHandle, listener));
+
         public static void AddSymbol(nint thread, SubscriptionHandle* subHandle, object symbol) =>
             ErrorCheck.SafeCall(NativeAddSymbol(thread, subHandle, symbol));
 
@@ -340,6 +369,27 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             nint thread,
             SubscriptionHandle* subHandle,
             EventListenerHandle* listenerHandle);
+
+        // The v4 functions take the legacy subscription handle as is: dxfg_v4_subscription_t is a typedef of it.
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_addChangeListener")]
+        private static extern int NativeAddChangeListener(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            ChangeListenerHandle listener);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_removeChangeListener")]
+        private static extern int NativeRemoveChangeListener(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            ChangeListenerHandle listener);
 
         [DllImport(
             ImportInfo.DllName,

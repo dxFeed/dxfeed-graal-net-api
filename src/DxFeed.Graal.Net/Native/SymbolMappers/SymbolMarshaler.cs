@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
@@ -49,6 +50,35 @@ internal sealed class SymbolMarshaler : AbstractMarshaler
 
     public static ICustomMarshaler GetInstance(string cookie) =>
         Instance.Value;
+
+    /// <summary>
+    /// Copies the symbols of a native symbol list (<c>dxfg_symbol_list</c>) to a new managed set.
+    /// The list is not released: use it for a list that belongs to the SDK, such as the list passed to a
+    /// subscription change listener, which the SDK frees after the callback returns.
+    /// A decorated symbol (for example, the symbol of a time-series subscription) is copied with its decoration.
+    /// </summary>
+    /// <param name="symbolList">The pointer to the native symbol list; may be zero.</param>
+    /// <returns>The set of the copied symbols; empty if the pointer is zero.</returns>
+    public static unsafe ISet<object> CopyListToManaged(IntPtr symbolList)
+    {
+        var result = new HashSet<object>();
+        if (symbolList == IntPtr.Zero)
+        {
+            return result;
+        }
+
+        var list = (ListNative<SymbolNative>*)symbolList;
+        for (var i = 0; i < list->Size; ++i)
+        {
+            var element = (IntPtr)list->Elements[i];
+            if (element != IntPtr.Zero)
+            {
+                result.Add(CreateAndFillManaged(element));
+            }
+        }
+
+        return result;
+    }
 
     public override object? ConvertNativeToManaged(IntPtr native)
     {

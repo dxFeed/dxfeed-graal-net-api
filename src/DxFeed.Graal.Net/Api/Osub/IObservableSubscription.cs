@@ -9,8 +9,6 @@ using System.Collections.Generic;
 
 namespace DxFeed.Graal.Net.Api.Osub;
 
-// ToDo Add ObservableSubscriptionChangeListener.
-
 /// <summary>
 /// Observable set of subscription symbols for the specific event type.
 /// <br/>
@@ -38,6 +36,4 @@ public interface IObservableSubscription
     /// <param name="eventType">The event type.</param>
     /// <returns>Returns <c>true</c> if this subscription contains the corresponding event type.</returns>
     bool IsContainsEventType(Type eventType);
-
-    // ToDo Add methods for add/remove ObservableSubscriptionChangeListener.
 }
