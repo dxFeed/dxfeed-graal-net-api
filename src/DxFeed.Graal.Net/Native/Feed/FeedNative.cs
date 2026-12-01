@@ -221,6 +221,8 @@ internal sealed unsafe class FeedNative
             }
         }
 
+        // The v4 functions take the legacy handles as is: dxfg_v4_feed_t and dxfg_v4_subscription_t are typedefs of
+        // them. Attaching an attached subscription and detaching one that is not attached do nothing.
         public static void AttachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -364,7 +366,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_attachSubscription")]
+            EntryPoint = "dxfg_v4_DXFeed_attachSubscription")]
         private static extern int NativeAttachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -374,7 +376,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_detachSubscription")]
+            EntryPoint = "dxfg_v4_DXFeed_detachSubscription")]
         private static extern int NativeDetachSubscription(
             nint thread,
             FeedHandle* feedHandle,
@@ -384,7 +386,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_detachSubscriptionAndClear")]
+            EntryPoint = "dxfg_v4_DXFeed_detachSubscriptionAndClear")]
         private static extern int NativeDetachSubscriptionAndClear(
             nint thread,
             FeedHandle* feedHandle,

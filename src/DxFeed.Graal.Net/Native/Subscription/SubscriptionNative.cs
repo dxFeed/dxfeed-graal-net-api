@@ -33,9 +33,20 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     ~SubscriptionNative() =>
         ReleaseUnmanagedResources();
 
+    /// <summary>
+    /// Creates a subscription that is not attached to any feed (<c>dxfg_v4_DXFeedSubscription_new</c>).
+    /// </summary>
+    /// <param name="eventCode">The event type.</param>
+    /// <returns>The subscription.</returns>
     public static SubscriptionNative CreateSubscription(EventCodeNative eventCode) =>
         new(SubscriptionImport.New(GetCurrentThread(), eventCode));
 
+    /// <summary>
+    /// Creates a subscription that is not attached to any feed
+    /// (<c>dxfg_v4_DXFeedSubscription_newWithEventTypes</c>).
+    /// </summary>
+    /// <param name="eventCodes">The event types; must not be empty.</param>
+    /// <returns>The subscription.</returns>
     public static SubscriptionNative CreateSubscription(IEnumerable<EventCodeNative> eventCodes) =>
         new(SubscriptionImport.New(GetCurrentThread(), eventCodes));
 
@@ -193,15 +204,19 @@ internal sealed unsafe class SubscriptionNative : IDisposable
 
     private static class SubscriptionImport
     {
-        public static SubscriptionHandle* New(nint thread, EventCodeNative eventCode) =>
-            ErrorCheck.SafeCall(NativeSubscriptionNew(thread, eventCode));
+        public static SubscriptionHandle* New(nint thread, EventCodeNative eventCode)
+        {
+            ErrorCheck.SafeCall(NativeSubscriptionNew(thread, eventCode, out var subHandle));
+            return subHandle;
+        }
 
         public static SubscriptionHandle* New(nint thread, IEnumerable<EventCodeNative> eventCodes)
         {
             var codes = ListNative<EventCodeNative>.Create(eventCodes);
             try
             {
-                return ErrorCheck.SafeCall(NativeSubscriptionNew(thread, codes));
+                ErrorCheck.SafeCall(NativeSubscriptionNew(thread, codes, out var subHandle));
+                return subHandle;
             }
             finally
             {
@@ -299,19 +314,21 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_new")]
-        private static extern SubscriptionHandle* NativeSubscriptionNew(
+            EntryPoint = "dxfg_v4_DXFeedSubscription_new")]
+        private static extern int NativeSubscriptionNew(
             nint thread,
-            EventCodeNative eventCode);
+            EventCodeNative eventCode,
+            out SubscriptionHandle* subHandle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_new2")]
-        private static extern SubscriptionHandle* NativeSubscriptionNew(
+            EntryPoint = "dxfg_v4_DXFeedSubscription_newWithEventTypes")]
+        private static extern int NativeSubscriptionNew(
             nint thread,
-            ListNative<EventCodeNative>* eventCodes);
+            ListNative<EventCodeNative>* eventCodes,
+            out SubscriptionHandle* subHandle);
 
         [DllImport(
             ImportInfo.DllName,
