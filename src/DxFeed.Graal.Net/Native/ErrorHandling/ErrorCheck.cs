@@ -39,6 +39,27 @@ internal static class ErrorCheck
     }
 
     /// <summary>
+    /// Verifies the status of a <c>dxfg_v4_*</c> native function call that writes its result to an <c>out</c>
+    /// parameter. Throws <see cref="JavaException"/> if error occured.
+    /// If no error is detected, the result written by the function is returned.
+    /// </summary>
+    /// <param name="status">The status returned by the native function (negative on error).</param>
+    /// <param name="result">The value the native function wrote to its <c>out</c> parameter.</param>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <returns>The <paramref name="result"/> if no error occurred.</returns>
+    /// <exception cref="JavaException">If the native call resulted in an error.</exception>
+    /// <remarks>
+    /// The arguments are evaluated in order, so <c>SafeCall(Native(..., out var x), x)</c> passes the value written
+    /// by the call. The method checks for the presence of an exception in the same thread from which it was called,
+    /// as <see cref="SafeCall(int)"/> does.
+    /// </remarks>
+    public static T SafeCall<T>(int status, T result)
+    {
+        SafeCall(status);
+        return result;
+    }
+
+    /// <summary>
     /// Verifies the result of a native function call that returns a <see cref="long"/>.
     /// Throws <see cref="JavaException"/> if error occured.
     /// If no error is detected, the original result is returned.
