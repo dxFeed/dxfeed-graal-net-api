@@ -1,17 +1,17 @@
 name: "CI"
 
-# A pull request and the main branch are built and tested; a tag also makes the release (see HOW_TO_RELEASE.md).
+# A pull request and the main branch are built and tested; release.yml calls this workflow for a release tag.
 on:
   push:
     branches: [ main ]
-    tags: [ '*' ]
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels its previous run; the runs of main and of tags are never cancelled.
+# A new push to a pull request cancels its previous run; the runs of main and of releases are never cancelled.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -68,131 +68,3 @@ jobs:
       # The tests of scripts/release.py, including the check of release-notes/*.md (one item of the top level each).
       - name: Test release.py
         run: python3 -m unittest discover -s scripts/tests -v
-
-  release:
-    needs: [build_and_test, release_scripts]
-    if: (startsWith(github.event.ref, 'refs/tags/'))
-    name: Release
-    runs-on: macos-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # The tag vX.Y.Z[-rcN|-draftN] made by scripts/release.py (see HOW_TO_RELEASE.md): the notes of the GitHub release
-      # are the section of the version in ReleaseNotes.md (a draft: the unreleased items and release-notes/*.md).
-      - name: Release Notes
-        id: notes
-        shell: bash
-        env:
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -eu
-          python3 scripts/release.py "$TAG" --notes > "$RUNNER_TEMP/release-notes.md"
-          cat "$RUNNER_TEMP/release-notes.md"
-          case "$TAG" in
-            *-draft*) echo "draft=true" >> "$GITHUB_OUTPUT"; echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-            *-*) echo "draft=false" >> "$GITHUB_OUTPUT"; echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
-            *) echo "draft=false" >> "$GITHUB_OUTPUT"; echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
-          esac
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-
-      - name: Write signing key
-        shell: bash
-        env:
-          SNK_BASE64: ${{ secrets.DXFEED_SNK_BASE64 }}
-        run: |
-          if [ -z "$SNK_BASE64" ]; then
-            echo "DXFEED_SNK_BASE64 is not set; skip writing DxFeed.snk (unsigned build)."
-            exit 0
-          fi
-          printf '%s' "$SNK_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/DxFeed.snk"
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: |
-            6.0.x
-            7.0.x
-            8.0.x
-            9.0.x
-
-      - name: Publish
-        run: |
-          dotnet tool install -g dotnet-script
-          dotnet script publish.csx
-        shell: bash
-
-      - name: Upload
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          body_path: ${{ runner.temp }}/release-notes.md
-          draft: ${{ steps.notes.outputs.draft }}
-          prerelease: ${{ steps.notes.outputs.prerelease }}
-          files: |
-            artifacts/Publish/DxFeed.Graal.Net.Tools/*.zip
-            artifacts/Publish/Samples/*.zip
-          token: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Pack NuGet
-        run: dotnet pack src/DxFeed.Graal.Net -c Release --property:PackageOutputPath=${{ github.workspace }}/artifacts/Packages
-
-      # A draft is a trial run: its package keeps the version of the last release and is not published.
-      - name: Upload NuGet
-        if: steps.notes.outputs.draft != 'true'
-        run: |
-          dotnet nuget push artifacts/Packages/DxFeed.Graal.Net.${{ steps.notes.outputs.version }}.nupkg \
-          --source https://api.nuget.org/v3/index.json \
-          --api-key ${{ secrets.NUGET_KEY }} \
-          --skip-duplicate
-        shell: bash
-
-  build_and_upload_docs:
-    needs: release
-    # Only a release: not a pre-release (vX.Y.Z-rcN) or a draft (vX.Y.Z-draftN).
-    if: (startsWith(github.event.ref, 'refs/tags/') && !contains(github.ref_name, '-'))
-    name: Build & Upload Docs
-    runs-on: windows-latest
-    timeout-minutes: 45
-    permissions:
-      contents: write
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: |
-            8.0.x
-
-      - name: Restore Dependencies
-        run: dotnet restore
-
-      - name: Build Project
-        run: dotnet build -c Release --no-restore
-
-      - name: Install DocFX
-        run: dotnet tool install -g docfx --version 2.81.0
-
-      - name: Prepare Tag
-        id: prepare_tag
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          echo "DEPLOY_TAG_NAME=deploy-${TAG_NAME}" >> "${GITHUB_OUTPUT}"
-
-      - name: Build Doc
-        run: ./build_doc.cmd
-
-      - name: Upload Doc
-        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: artifacts/Documentation
-          tag_name: ${{ steps.prepare_tag.outputs.DEPLOY_TAG_NAME }}
-          commit_message: 'deploy: ${{ github.ref_name }}'
-          allow_empty_commit: true

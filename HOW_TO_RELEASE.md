@@ -3,9 +3,21 @@
 ## Release
 
 A release is the commit `vX.Y.Z` with the version and the heading of `ReleaseNotes.md`, and the tag `vX.Y.Z` on it.
-The tag starts the release jobs of the `CI` workflow (`.github/workflows/build.yml`): they build and publish the tools
-and the samples to the GitHub release, publish the NuGet package `DxFeed.Graal.Net` and the documentation. The text of
-the GitHub release is the section of the version in `ReleaseNotes.md` (the job fails at the start if there is none).
+The tag starts the `Release` workflow (`.github/workflows/release.yml`):
+
+1. the notes: the section of the version in `ReleaseNotes.md` (the workflow fails at the start if there is none);
+2. the build and the tests of the `CI` workflow on the tagged commit;
+3. the tools and the samples (self-contained zips of win-x64, linux-x64, osx-x64 and osx-arm64) and the NuGet package
+   `DxFeed.Graal.Net`;
+4. the GitHub release with the notes, these files, `SHA256SUMS` and the build provenance attestation
+   (`gh attestation verify <file> --repo dxFeed/dxfeed-graal-net-api`);
+5. the package on nuget.org, by Trusted Publishing (no stored API key: the policy of the nuget.org owner `dxFeed` trusts
+   this repository and `release.yml`; the repository secret `NUGET_USER` is the nuget.org profile name of the user who
+   created the policy);
+6. the documentation on GitHub Pages (https://dxfeed.github.io/dxfeed-graal-net-api/), deployed by the workflow.
+
+A failed job can be rerun from the run page of the workflow: the GitHub release is updated and nuget.org skips a
+package that is already published.
 
 `scripts/release.py` (Python 3: `python3 scripts/release.py ...`, `py -3` on Windows) prepares the release:
 
