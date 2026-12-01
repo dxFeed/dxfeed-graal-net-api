@@ -99,6 +99,54 @@ public class DXFeed
         CreateSubscription(eventTypes.ToArray());
 
     /// <summary>
+    /// Creates a new time series subscription for the event types that is <i>attached</i> to this feed, as the Java
+    /// <c>DXFeed.createTimeSeriesSubscription</c> does. Its <see cref="DXFeedTimeSeriesSubscription.FromTime"/> is
+    /// <see cref="long.MaxValue"/>: it receives no events until the time is set.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// </param>
+    /// <returns>The created subscription.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is not a time series event type.
+    /// </exception>
+    public DXFeedTimeSeriesSubscription CreateTimeSeriesSubscription(params Type[] eventTypes) =>
+        CreateTimeSeriesSubscription((IEnumerable<Type>)eventTypes);
+
+    /// <summary>
+    /// Creates a new time series subscription for the event types that is <i>attached</i> to this feed; see
+    /// <see cref="CreateTimeSeriesSubscription(Type[])"/>.
+    /// </summary>
+    /// <param name="eventTypes">
+    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// </param>
+    /// <returns>The created subscription.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is not a time series event type.
+    /// </exception>
+    public DXFeedTimeSeriesSubscription CreateTimeSeriesSubscription(IEnumerable<Type> eventTypes)
+    {
+        var eventTypeSet = DXFeedSubscription.ToEventTypeSet(eventTypes, nameof(eventTypes));
+        foreach (var eventType in eventTypeSet)
+        {
+            if (!typeof(ITimeSeriesEvent).IsAssignableFrom(eventType))
+            {
+                throw new ArgumentException($"{eventType} is not a time series event type.", nameof(eventTypes));
+            }
+        }
+
+        var eventCodes = EventCodeAttribute.GetEventCodes(eventTypeSet.ToArray()).ToList();
+        var native = eventCodes.Count == 1
+            ? _feedNative.CreateTimeSeriesSubscription(eventCodes[0])
+            : _feedNative.CreateTimeSeriesSubscription(eventCodes);
+        DXFeedTimeSeriesSubscription sub = new(native, eventTypeSet);
+        sub.RecordAttachment(this);
+        return sub;
+    }
+
+    /// <summary>
     /// Returns the last event for the specified event instance.
     /// This method works only for event types that implement <see cref="ILastingEvent"/> marker interface.
     /// This method <b>does not</b> make any remote calls to the uplink data provider.

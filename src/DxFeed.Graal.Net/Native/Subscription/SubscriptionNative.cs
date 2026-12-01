@@ -139,6 +139,21 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     public void SetAggregationPeriod(TimeSpan aggregationPeriod) =>
         SubscriptionImport.SetAggregationPeriod(GetCurrentThread(), _subHandle, aggregationPeriod);
 
+    /// <summary>
+    /// Returns the from-time of a time series subscription
+    /// (<c>dxfg_v4_DXFeedTimeSeriesSubscription_getFromTime</c>).
+    /// </summary>
+    /// <returns>The time in milliseconds since the Unix epoch.</returns>
+    public long GetFromTime() =>
+        SubscriptionImport.GetFromTime(GetCurrentThread(), _subHandle);
+
+    /// <summary>
+    /// Sets the from-time of a time series subscription (<c>dxfg_v4_DXFeedTimeSeriesSubscription_setFromTime</c>).
+    /// </summary>
+    /// <param name="fromTime">The time in milliseconds since the Unix epoch.</param>
+    public void SetFromTime(long fromTime) =>
+        SubscriptionImport.SetFromTime(GetCurrentThread(), _subHandle, fromTime);
+
     public void Clear() =>
         SubscriptionImport.Clear(GetCurrentThread(), _subHandle);
 
@@ -291,6 +306,16 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             TimeSpan aggregationPeriod) =>
             ErrorCheck.SafeCall(
                 NativeSetAggregationPeriod(thread, subHandle, (long)aggregationPeriod.TotalMilliseconds));
+
+        // The handle of a time series subscription is also its dxfg_v4_time_series_subscription_t.
+        public static long GetFromTime(nint thread, SubscriptionHandle* subHandle)
+        {
+            ErrorCheck.SafeCall(NativeGetFromTime(thread, subHandle, out var fromTime));
+            return fromTime;
+        }
+
+        public static void SetFromTime(nint thread, SubscriptionHandle* subHandle, long fromTime) =>
+            ErrorCheck.SafeCall(NativeSetFromTime(thread, subHandle, fromTime));
 
         public static void Clear(nint thread, SubscriptionHandle* subHandle) =>
             ErrorCheck.SafeCall(NativeClear(thread, subHandle));
@@ -451,6 +476,26 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             SubscriptionHandle* subHandle,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
             object[] value);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedTimeSeriesSubscription_getFromTime")]
+        private static extern int NativeGetFromTime(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            out long fromTime);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeedTimeSeriesSubscription_setFromTime")]
+        private static extern int NativeSetFromTime(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            long fromTime);
 
         [DllImport(
             ImportInfo.DllName,

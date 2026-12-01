@@ -32,6 +32,9 @@ namespace DxFeed.Graal.Net.Api;
 /// a constructor of this class is attached to none until <see cref="Attach"/> or
 /// <see cref="DXFeed.AttachSubscription"/>. A subscription may be attached to several feeds, and each feed keeps it
 /// alive until it is detached or closed.
+/// <br/>
+/// <see cref="DXFeedTimeSeriesSubscription"/>, created by <see cref="DXFeed.CreateTimeSeriesSubscription(Type[])"/>,
+/// extends this class for time series events.
 /// </summary>
 /// <remarks>
 /// The class is not sealed, as in the Java API. A derived class can add its own members and use the public members of
@@ -664,6 +667,47 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
 
     internal SubscriptionNative GetNative() =>
         _subscriptionNative;
+
+    /// <summary>
+    /// Calls the native subscription, which is not released during the call.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <typeparam name="T">The type of the result.</typeparam>
+    /// <returns>The result of the call.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    internal T UseNative<T>(Func<SubscriptionNative, T> call)
+    {
+        var entered = TryEnterNative(false);
+#if NET7_0_OR_GREATER
+        ObjectDisposedException.ThrowIf(!entered, this);
+#else
+        if (!entered)
+        {
+            throw new ObjectDisposedException(GetType().FullName);
+        }
+#endif
+
+        try
+        {
+            return call(_subscriptionNative);
+        }
+        finally
+        {
+            ExitNative();
+        }
+    }
+
+    /// <summary>
+    /// Calls the native subscription, which is not released during the call.
+    /// </summary>
+    /// <param name="call">The call.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    internal void UseNative(Action<SubscriptionNative> call) =>
+        UseNative<object?>(native =>
+        {
+            call(native);
+            return null;
+        });
 
     /// <summary>
     /// Attaches this subscription to the feed natively and records the attachment. Does nothing on a closed
