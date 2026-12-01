@@ -39,8 +39,8 @@ the [Overview](#overview) section.<br>
 - [Tools](#tools)
 - [Samples](#samples)
 - [Current State](#current-state)
-- [Dependencies](DEPENDENCIES.md)
-- [3rd Party Licenses](THIRD_PARTY_LICENSES.md)
+- [Dependencies](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/DEPENDENCIES.md)
+- [3rd Party Licenses](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/THIRD_PARTY_LICENSES.md)
 
 ## Overview
 
@@ -80,14 +80,14 @@ ready to answer any questions and help with the transition.
 
 | # | Sample                                                                                                                            | Old Version                                                                                                                           | New Version                                                       |
 |:-:|:----------------------------------------------------------------------------------------------------------------------------------|:--------------------------------------------------------------------------------------------------------------------------------------|:------------------------------------------------------------------|
-| 1 | How to get Instrument Profiles                                                                                                    | [dxf_ipf_connect_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_ipf_connect_sample)                         | [IpfSample](samples/IPF/IpfSample)                                |
-| 2 | How to get live updates for Instrument Profiles                                                                                   | [dxf_instrument_profile_live_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_instrument_profile_live_sample) | [IpfLiveSample](samples/IPF/IpfLiveSample)                        |
-| 3 | How to subscribe to `Order`, `SpreadOrder`, `Candle`, `TimeAndSale`, `Greeks`, `Series` snapshots                                 | [dxf_snapshot_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_snapshot_sample)                               | *Q4’2024*, please see [TBD](#future-development) section          |
-| 4 | How to subscribe to depth of market                                                                                               | [dxf_price_level_book_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_price_level_book_sample)               | [PriceLevelBookSample](samples/UI/PriceLevelBookSample)           |
-| 5 | How to receive snapshots of `TimeAndSale`, `Candle`, `Series`, `Greeks` events on a given time interval without live subscription | [dxf_simple_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_simple_data_retrieving_sample)   | [FetchDailyCandlesSample](samples/Candle/FetchDailyCandlesSample) |
-| 6 | How to subscribe to order snapshot with incremental updates                                                                       | [dxf_inc_order_snapshot_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_inc_order_snapshot_sample)           | [IncOrderSnapshotSample](samples/Model/IncOrderSnapshotSample)    |
-| 7 | How to retrieve `Candle` data from the candle web service                                                                         | [dxf_candle_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_candle_data_retrieving_sample)   | [CandleDataSample](samples/Candle/CandleDataSample)               |                                                                                         |
-| 8 | How to retrieve `TimeAndSale` data from the candle web service                                                                    | [dxf_tns_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_tns_data_retrieving_sample)         | [CandleDataSample](samples/Candle/CandleDataSample)               |                                                                                         |
+| 1 | How to get Instrument Profiles                                                                                                    | [dxf_ipf_connect_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_ipf_connect_sample)                         | [IpfSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfSample)                                |
+| 2 | How to get live updates for Instrument Profiles                                                                                   | [dxf_instrument_profile_live_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_instrument_profile_live_sample) | [IpfLiveSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfLiveSample)                        |
+| 3 | How to subscribe to `Order`, `SpreadOrder`, `Candle`, `TimeAndSale`, `Greeks`, `Series` snapshots                                 | [dxf_snapshot_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_snapshot_sample)                               | *Q4’2024*, please see TBD section          |
+| 4 | How to subscribe to depth of market                                                                                               | [dxf_price_level_book_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_price_level_book_sample)               | [PriceLevelBookSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/PriceLevelBookSample)           |
+| 5 | How to receive snapshots of `TimeAndSale`, `Candle`, `Series`, `Greeks` events on a given time interval without live subscription | [dxf_simple_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_simple_data_retrieving_sample)   | [FetchDailyCandlesSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/FetchDailyCandlesSample) |
+| 6 | How to subscribe to order snapshot with incremental updates                                                                       | [dxf_inc_order_snapshot_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_inc_order_snapshot_sample)           | [IncOrderSnapshotSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/IncOrderSnapshotSample)    |
+| 7 | How to retrieve `Candle` data from the candle web service                                                                         | [dxf_candle_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_candle_data_retrieving_sample)   | [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)               |                                                                                         |
+| 8 | How to retrieve `TimeAndSale` data from the candle web service                                                                    | [dxf_tns_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_tns_data_retrieving_sample)         | [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)               |                                                                                         |
 
 ### Implementation Details
 
@@ -399,77 +399,77 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 
 ### API
 
-- [x] [AuthSample](samples/API/AuthSample)
+- [x] [AuthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/AuthSample)
   demonstrates how to connect to an endpoint that requires an authentication token,
   subscribe to market data events, and handle periodic token updates
-- [x] [ConnectSample](samples/API/ConnectSample)
+- [x] [ConnectSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/ConnectSample)
   demonstrates how to connect to the endpoint and subscribe to various market events
-- [x] [PrintQuoteEventsSample](samples/API/PrintQuoteEventsSample)
+- [x] [PrintQuoteEventsSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PrintQuoteEventsSample)
   demonstrates how to subscribe to the `Quote` event, using a `DxFeed` instance singleton
   and `dxfeed.system.properties` file
-- [x] [QuoteAndTradeSample](samples/API/QuoteAndTradeSample)
+- [x] [QuoteAndTradeSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/QuoteAndTradeSample)
   demonstrates how to create multiple event listeners and subscribe to `Quote` and `Trade` events
-- [x] [ReconnectSample](samples/API/ReconnectSample)
+- [x] [ReconnectSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/ReconnectSample)
   demonstrates how to connect to an endpoint, subscribe to market data events, handle reconnections
   and re-subscribing
 
 ### Candle
 
-- [x] [CandleSample](samples/Candle/CandleSample)
+- [x] [CandleSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleSample)
   demonstrates how to subscribe to `Candle` events
-- [x] [CandleDataSample](samples/Candle/CandleDataSample)
+- [x] [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)
   demonstrates how to parse response from CandleData service
-- [x] [FetchDailyCandlesSample](samples/Candle/FetchDailyCandlesSample)
+- [x] [FetchDailyCandlesSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/FetchDailyCandlesSample)
   demonstrates how to fetch last N-days of candles for a specified symbol
 
 ### Console
 
-- [x] [LastEventConsoleSample](samples/Console/LastEventConsoleSample)
+- [x] [LastEventConsoleSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Console/LastEventConsoleSample)
   demonstrates how to subscribe to various market events with the dxFeed API, cache them in memory, and
   take snapshots of these events based on user input
 
 ### File
 
-- [x] [ConvertTapeFileSample](samples/File/ConvertTapeFileSample)
+- [x] [ConvertTapeFileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/ConvertTapeFileSample)
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
-- [x] [FileParserSample](samples/File/FileParserSample)
+- [x] [FileParserSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/FileParserSample)
   demonstrates how to read events from a tape file
-- [x] [WriteTapeFileSample](samples/File/WriteTapeFileSample)
+- [x] [WriteTapeFileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/WriteTapeFileSample)
   demonstrates how to write events to a tape file
 
 ### IPF
 
-- [x] [IpfSample](samples/IPF/IpfSample)
+- [x] [IpfSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfSample)
   demonstrates how to get Instrument Profiles
-- [x] [IpfLiveSample](samples/IPF/IpfLiveSample)
+- [x] [IpfLiveSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfLiveSample)
   demonstrates how to get live updates for Instrument Profiles
-- [x] [OptionChainSample](samples/IPF/OptionChainSample)
+- [x] [OptionChainSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/OptionChainSample)
   demonstrates how to build option chains, and prints quotes for nearby option strikes
 
 ### Model
 
-- [x] [IncOrderSnapshotSample](samples/Model/IncOrderSnapshotSample)
+- [x] [IncOrderSnapshotSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/IncOrderSnapshotSample)
   demonstrates how to subscribe to the Order event and handle snapshots and updates
-- [x] [MultipleMarketDepthSample](samples/Model/MultipleMarketDepthSample)
+- [x] [MultipleMarketDepthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/MultipleMarketDepthSample)
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
 
 ### Schedule
 
-- [x] [ScheduleSample](samples/Schedule/ScheduleSample)
+- [x] [ScheduleSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Schedule/ScheduleSample)
   demonstrates how to get various scheduling information for instruments
 
 ### UI
 
-- [x] [MarketDepthModelSample](samples/UI/MarketDepthModelSample)
+- [x] [MarketDepthModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/MarketDepthModelSample)
   demonstrates how to draw a Market Depth using Avalonia UI
-- [x] [CandleChartSample](samples/UI/CandleChartSample)
+- [x] [CandleChartSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/CandleChartSample)
   demonstrates how to draw a Candlestick Chart using Avalonia UI
-- [x] [PriceLevelBookSample](samples/UI/PriceLevelBookSample)
+- [x] [PriceLevelBookSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/PriceLevelBookSample)
   demonstrates how to compile a price level book (market by price) that aggregates individual orders
   (market by order)
 
 ### ORCS API (PriceLevelService)
-- [x] [PriceLevelServiceClientSample](samples/PriceLevelService/PriceLevelServiceClientSample)
+- [x] [PriceLevelServiceClientSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/PriceLevelService/PriceLevelServiceClientSample)
   shows how to use ORCS API by PriceLevelService.
 
 ## Current State
@@ -483,15 +483,15 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 - [x] [STREAM_FEED](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXEndpoint.Role.html#fields)
   is similar to `Feed` and also connects to the remote data feed provider but is designed for bulk data parsing from
   files
-  ([DxFeedFileParser](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/DxFeedFileParser/Program.cs))
+  ([DxFeedFileParser](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/File/FileParserSample/Program.cs))
 
 - [x] [PUBLISHER](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXEndpoint.Role.html#fields)
   connects to the remote publisher hub (also known as multiplexor) or creates a publisher on the local host
-  ([WriteTapeFile](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/WriteTapeFile/Program.cs))
+  ([WriteTapeFile](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/File/WriteTapeFileSample/Program.cs))
 
 - [x] [STREAM_PUBLISHER](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXEndpoint.Role.html#fields)
   is similar to `Publisher` and also connects to the remote publisher hub, but is designed for bulk data publishing
-  ([ConvertTapeFile](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/ConvertTapeFile/Program.cs))
+  ([ConvertTapeFile](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/samples/File/ConvertTapeFileSample/Program.cs))
 
 - [x] [LOCAL_HUB](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXEndpoint.Role.html#fields)
   is a local hub without the ability to establish network connections. Events published via `Publisher` are delivered to
