@@ -1,57 +1,35 @@
-* [MDAPI-523] [.NET] Migrate to Graal Native SDK 3.16.0
-  - Graal Native SDK version has been updated to 3.16.0
-    (changes since 3.2.10: https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/main/ReleaseNotes.md).
-  - TLS certificates: the native library now trusts the root CAs of JDK 25.0.5 instead of those of JDK 22
-    (unless the application sets `javax.net.ssl.trustStore`), so it no longer trusts the roots that the JDK has removed
-    or distrusted since then (CVE-2026-91403, CVE-2026-114820; see v3.15.0 in the Graal Native SDK release notes).
-  - Minimum macOS versions: 11 on x64 and 14 on Arm64 (required by the Graal Native SDK since 3.7.0).
-  - Added `DXEndpoint.Builder.WithExecutor`. `DXEndpoint.Executor` is obsolete
-    and will be removed in the next major version.
-  - The native library can optionally be replaced with the Oracle GraalVM builds `DxFeed.Graal.Native.Oracle`
-    and `DxFeed.Graal.Native.Oracle.G1` of the same version; their pages on nuget.org show how.
-
-## Version 3.0.1
-
+## v3.0.1
 * Fix fob prop for dxlink scheme
 
-## Version 3.0.0
-
+## v3.0.0
 * [MDAPI-396] Strong-Named Build for DxFeed.Graal.Net
 
-## Version 2.8.1
-
+## v2.8.1
 * [MDAPI-383] Migration of NuGet packages from JFrog to NuGet.org
 
-## Version 2.8.0
-
+## v2.8.0
 * [MDAPI-313] [.NET] Implement ORCS API.
 * [MDAPI-312] [.NET] Implement DXFeedSubscription::get|setAggregationPeriod, get|setEventsBatchLimit methods
 * Added `TradeId` field for events: `Trade`, `TradeETH` and `TimeAndSale`.
 * Graal Native SDK version has been updated to 3.2.0.
 
-## Version 2.7.1
-
+## v2.7.1
 * [MDAPI-273] [.NET] Attempt to execute managed code after the .NET runtime thread state has been destroyed
 
-## Version 2.7.0
-
+## v2.7.0
 * [MDAPI-171] [.NET] Optimize OptionChainsBuilder for performance in .NET compared to Java
 
-## Version 2.6.0
-
+## v2.6.0
 * [MDAPI-96] [.NET] Retrieve latest events from feed
 
-## Version 2.5.2
-
+## v2.5.2
 * [MDAPI-165] [.NET] DxFeed.Graal.Net.Schedules.GetNextSession does not return null if no session exists
 
-## Version 2.5.1
-
+## v2.5.1
 * [MDAPI-124] [.NET] Remove the ability to pass multiple sources for PriceLeveBookSample
   - To work with multiple sources, the MarketDepthModel should be used.
 
-## Version 2.5.0
-
+## v2.5.0
 * [MDAPI-121] [.NET] Publish samples with the release
 * [MDAPI-123] [.NET] Add the ability to set Java System Properties
   - Now any Java Properties can be set either through setting environment variables
@@ -81,18 +59,15 @@
 
 * [MDAPI-116] [.NET] Add PriceLevelBookSample
 
-## Version 2.4.1
-
+## v2.4.1
 * [MDAPI-120] [.NET] Current target does not support the CPU features that are required by the image
 
-## Version 2.4.0
-
+## v2.4.0
 * [MDAPI-118] [.NET] IndexedTxModel does not work with Regional and Composite sources
 * [MDAPI-112] [.NET] Add LastEventsConsole API sample
 * [MDAPI-42] [.NET] Implement OptionChain
 
-## Version 2.3.0
-
+## v2.3.0
 * [MDAPI-115] [.NET] Add IncOrderSnapshot sample
 * [MDAPI-81] [.NET] Add MultipleMarketDepth sample
 * [MDAPI-93] [.NET] Add DxFeedMarketDepth sample
@@ -102,27 +77,22 @@
 * [MDAPI-92] [.NET] Implement MarketDepthModel
 * [MDAPI-66] [.NET] Failed to build solution on Visual Studio 2022
 
-## Version 2.2.0
-
+## v2.2.0
 * [MDAPI-25] [.NET] [IPF] Implement custom fields in InstrumentProfile
 * [MDAPI-22] [.NET] CandleWebService API sample
 
-## Version 2.1.0
-
+## v2.1.0
 * [MDAPI-21] [Java] [SDK] NoSuchMethodError exception when creating a monitoring endpoint
 * [MDAPI-19] [.NET] [IPF] Allow set Bearer token for authentication
 
-## Version 2.0.2
-
+## v2.0.2
 * Feature: Add DxFeedReconnectSample
 * Fix: Schedule memory leak
 
-## Version 2.0.1
-
+## v2.0.1
 * Fix: Exception when closing an app under .NET Framework
 
-## Version 2.0.0
-
+## v2.0.0
 * Build all samples into one directory to reduce the size on disk
 * Keep only self-contained builds for DxFeed.Graal.Net.Tools
 * Add compatibility with netstandard 2.0
@@ -135,12 +105,10 @@
 * Bump StyleCop.Analyzers
 * Fix CodeQL workflow
 
-## Version 1.3.1
-
+## v1.3.1
 * Fix receiving Greeks and TheoPrice via dxLink
 
-## Version 1.3.0
-
+## v1.3.0
 * Bump GraalVM to JDK 22.0.1
 * Add OtcMarketsOrder and #pink source
 * Add Schedule
@@ -149,53 +117,43 @@
 * Add TimeFormat, TimePeriod and SymbolParser
 * Add GetSymbols and SetSymbols for DXFeedSubscription
 
-## Version 1.2.1
-
+## v1.2.1
 * Improve TimeSeriesEventAsync public API
 
-## Version 1.2.0
-
+## v1.2.0
 * Add TimeSeriesEventAsync
 
-## Version 1.1.0
-
+## v1.1.0
 * Add qds-tools
 * Add force-stream options for tools
 * Fix sample for dxLink in Readme
 
-## Version 1.0.0
-
+## v1.0.0
 * Reduce memory consumption
 * Improve performance
 * Fix token-based authorization in dxLink
 * Bump DxFeed.Graal.Native.SDK
 
-## Version 0.8.0
-
+## v0.8.0
 * Update README.MD
 * Add dependencies and third party license
 * Fix DocFX template
 
-## Version 0.7.0
-
+## v0.7.0
 * Change lifetime management for objects created by GraalVM
 * Add builds for net7.0 and net8.0
 
-## Version 0.6.0
-
+## v0.6.0
 * Bump DxFeed.Graal.Native.SDK
 * Add IpfConnection
 
-## Version 0.5.0
-
+## v0.5.0
 * Add InstrumentProfileReader
 
-## Version 0.4.0
-
+## v0.4.0
 * Fix: Readme and docs
 
-## Version 0.3.0
-
+## v0.3.0
 * Feature: Add Help Tool
 * Feature: Add Help articles
 * Feature: Add LatencyTest tool
@@ -203,15 +161,13 @@
 * Feature: Add Candle Sample
 * Fix: Update readme
 
-## Version 0.2.1
-
+## v0.2.1
 * Feature: Add CodeQL analysis CI/CD step
 * Feature: Add DocFX generation
 * Fix: Update readme
 * Feature: Add docs (available at https://dxfeed.github.io/dxfeed-graal-net-api/)
 
-## Version 0.2.0
-
+## v0.2.0
 * Feature: Bump DxFeed.Graal.Native version to 0.3.3
 * Feature: Bump QD version to 3.316
 * Refactor: Rework event mappers (now we can convert to/from native)
@@ -233,8 +189,7 @@
 * Feature: Add DXFeedSample sample
 * BREAKING_CHANGES: Rename DxFeed.Instance method to DxFeed.GetInstance, for more consistency
 
-## Version 0.1.0
-
+## v0.1.0
 * Feature: Add new events type (Candle, Profile, Summary, Greeks, Series, TheoPrice, Underlying)
 * Fix: Implement safe dispose for the DxEdnpoint
 * Fix: Complete to-do tasks in the Utils namespace

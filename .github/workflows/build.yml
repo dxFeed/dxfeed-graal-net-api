@@ -44,8 +44,20 @@ jobs:
       - name: Pack Project
         run: dotnet pack src/DxFeed.Graal.Net -c Release
 
+  release_scripts:
+    name: Release Scripts & Notes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The tests of scripts/release.py, including the check of release-notes/*.md (one item of the top level each).
+      - name: Test release.py
+        run: python3 -m unittest discover -s scripts/tests -v
+
   release:
-    needs: build_and_test
+    needs: [build_and_test, release_scripts]
     if: (startsWith(github.event.ref, 'refs/tags/'))
     name: Release
     runs-on: macos-latest
@@ -53,6 +65,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      # The tag vX.Y.Z[-rcN|-draftN] made by scripts/release.py (see HOW_TO_RELEASE.md): the notes of the GitHub release
+      # are the section of the version in ReleaseNotes.md (a draft: the unreleased items and release-notes/*.md).
+      - name: Release Notes
+        id: notes
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          python3 scripts/release.py "$TAG" --notes > "$RUNNER_TEMP/release-notes.md"
+          cat "$RUNNER_TEMP/release-notes.md"
+          case "$TAG" in
+            *-draft*) echo "draft=true" >> "$GITHUB_OUTPUT"; echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+            *-*) echo "draft=false" >> "$GITHUB_OUTPUT"; echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "draft=false" >> "$GITHUB_OUTPUT"; echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
       - name: Write signing key
         shell: bash
@@ -83,7 +113,9 @@ jobs:
       - name: Upload
         uses: softprops/action-gh-release@v1
         with:
-          generate_release_notes: true
+          body_path: ${{ runner.temp }}/release-notes.md
+          draft: ${{ steps.notes.outputs.draft }}
+          prerelease: ${{ steps.notes.outputs.prerelease }}
           files: |
             artifacts/Publish/DxFeed.Graal.Net.Tools/*.zip
             artifacts/Publish/Samples/*.zip
@@ -92,9 +124,11 @@ jobs:
       - name: Pack NuGet
         run: dotnet pack src/DxFeed.Graal.Net -c Release --property:PackageOutputPath=${{ github.workspace }}/artifacts/Packages
 
+      # A draft is a trial run: its package keeps the version of the last release and is not published.
       - name: Upload NuGet
+        if: steps.notes.outputs.draft != 'true'
         run: |
-          dotnet nuget push artifacts/Packages/DxFeed.Graal.Net.${{ github.ref_name }}.nupkg \
+          dotnet nuget push artifacts/Packages/DxFeed.Graal.Net.${{ steps.notes.outputs.version }}.nupkg \
           --source https://api.nuget.org/v3/index.json \
           --api-key ${{ secrets.NUGET_KEY }} \
           --skip-duplicate
@@ -102,7 +136,8 @@ jobs:
 
   build_and_upload_docs:
     needs: release
-    if: (startsWith(github.event.ref, 'refs/tags/'))
+    # Only a release: not a pre-release (vX.Y.Z-rcN) or a draft (vX.Y.Z-draftN).
+    if: (startsWith(github.event.ref, 'refs/tags/') && !contains(github.ref_name, '-'))
     name: Build & Upload Docs
     runs-on: windows-latest
     permissions:

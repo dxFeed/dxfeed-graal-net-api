@@ -1,0 +1,76 @@
+# How To Release
+
+## Release
+
+A release is the commit `vX.Y.Z` with the version and the heading of `ReleaseNotes.md`, and the tag `vX.Y.Z` on it.
+The tag starts the release jobs of the `CI` workflow (`.github/workflows/build.yml`): they build and publish the tools
+and the samples to the GitHub release, publish the NuGet package `DxFeed.Graal.Net` and the documentation. The text of
+the GitHub release is the section of the version in `ReleaseNotes.md` (the job fails at the start if there is none).
+
+`scripts/release.py` (Python 3: `python3 scripts/release.py ...`, `py -3` on Windows) prepares the release:
+
+- sets the version in `version.txt`, `Directory.Build.props` (`Version`; `AssemblyVersion` and `FileVersion` without
+  the pre-release part) and the NuGet badge of `README.md`;
+- moves the unreleased items of `release-notes/*.md` to `ReleaseNotes.md` and puts the heading of the version above
+  them;
+- commits `vX.Y.Z` and tags it.
+
+Run it on `main` with a clean working tree. The tags of the releases up to `3.0.1` have no `v`; from `v3.1.0` on, all
+tags are `vX.Y.Z`, as in the other dxFeed Graal APIs. `v3.1.0` is an example below.
+
+### In one command
+
+See what would change (nothing is changed):
+
+```shell
+python3 scripts/release.py v3.1.0 --dry-run
+```
+
+Release: the commit, the tag, then the branch and the tag are pushed (the tag last, it starts the release). If a push
+fails, the script prints how to push the rest or, if nothing is pushed yet, how to undo the commit and the tag:
+
+```shell
+python3 scripts/release.py v3.1.0 --push
+```
+
+### Step by step
+
+1. Prepare the release locally, without `--push`: the files are changed, committed and tagged.
+2. Check the commit (`git show`) and the notes of the release: `python3 scripts/release.py v3.1.0 --notes`.
+3. Push the branch, then the tag: `git push origin main && git push origin v3.1.0`.
+
+To undo a release that is not pushed yet: `git tag -d v3.1.0 && git reset --keep HEAD~1`.
+
+### The unreleased items
+
+A pull request with a change that users notice adds its item as `release-notes/MDAPI-NNN.md`, not to
+`ReleaseNotes.md` (see `release-notes/README.md`): one item of the top level per file, the other changes as its
+nested items. The `Release Scripts & Notes` job of every pull request checks the files.
+
+### Pre-release
+
+`vX.Y.Z-rcN` (also `alphaN`, `betaN`, `preN`) is released the same way: the GitHub release is a pre-release, the NuGet
+package `X.Y.Z-rcN` is published, the documentation is not. The next pre-release or the release of the same version
+replaces its heading in `ReleaseNotes.md`, so the items added since then join the section.
+
+### Draft
+
+`vX.Y.Z-draftN` is a trial run of the release jobs: only the tag on the current commit, no commit, no change of the
+files. The GitHub release is a draft whose notes are the unreleased items and `release-notes/*.md`; the NuGet package
+and the documentation are not published. Remove the draft and its tag afterwards:
+
+```shell
+python3 scripts/release.py v3.1.0-draft1 --push
+python3 scripts/release.py v3.1.0-draft1 --cleanup
+```
+
+### Jira
+
+The TeamCity sync of the Native SDK repository releases the Jira version `graal-net-api vX.Y.Z` when the GitHub release
+`vX.Y.Z` is published: it resolves the tickets of the version and sends the release mail. Nothing is done by hand.
+
+### Tests of the scripts
+
+```shell
+python3 -m unittest discover -s scripts/tests
+```
