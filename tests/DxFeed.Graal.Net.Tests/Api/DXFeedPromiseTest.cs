@@ -5,6 +5,7 @@
 // </copyright>
 
 using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Native.ErrorHandling;
@@ -198,6 +199,197 @@ public class DXFeedPromiseTest
 
         Assert.That(completed + cancelled, Is.EqualTo(200));
     }
+
+    [Test]
+    public async Task GetLastEventsAsyncReturnsTheEventsInTheOrderOfTheSymbols()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var task = endpoint.GetFeed().GetLastEventsAsync<Quote>(new[] { "A", "B", "C" });
+        endpoint.GetPublisher().PublishEvents(
+            new Quote("C") { BidPrice = 3 },
+            new Quote("A") { BidPrice = 1 },
+            new Quote("B") { BidPrice = 2 });
+
+        var quotes = await WithTimeout(task);
+
+        Assert.That(quotes.Select(q => (q.EventSymbol, q.BidPrice)), Is.EqualTo(new[]
+        {
+            ("A", 1.0),
+            ("B", 2.0),
+            ("C", 3.0),
+        }));
+    }
+
+    [Test]
+    public async Task GetLastEventsAsyncReturnsAnEventPerOccurrenceOfASymbol()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var task = endpoint.GetFeed().GetLastEventsAsync<Quote>(new[] { "A", "A" });
+        endpoint.GetPublisher().PublishEvents(new Quote("A") { BidPrice = 1 });
+
+        var quotes = await WithTimeout(task);
+
+        Assert.That(quotes.Select(q => (q.EventSymbol, q.BidPrice)), Is.EqualTo(new[] { ("A", 1.0), ("A", 1.0) }));
+    }
+
+    [Test]
+    public void GetLastEventsAsyncWithoutSymbolsMakesNoRequest()
+    {
+        // With the StreamFeed role every request fails, so an empty list proves that no request was made.
+        using var endpoint = DXEndpoint.Create(StreamFeed);
+
+        var task = endpoint.GetFeed().GetLastEventsAsync<Quote>(Array.Empty<object>());
+
+        Assert.That((task.Status, task.Result), Is.EqualTo((TaskStatus.RanToCompletion, new List<Quote>())));
+    }
+
+    [Test]
+    public async Task GetLastEventsAsyncIsCancelledByTheTokenWhenASymbolIsNeverPublished()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var cancelSource = new CancellationTokenSource();
+        var task = endpoint.GetFeed().GetLastEventsAsync<Quote>(new[] { "A", "NEVER", "C" }, cancelSource.Token);
+        endpoint.GetPublisher().PublishEvents(new Quote("A"), new Quote("C"));
+
+        cancelSource.Cancel();
+
+        await AssertCancelled(task);
+    }
+
+    [Test]
+    public void GetLastEventsAsyncFailsAsAWholeAndReleasesThePromisesOnce()
+    {
+        // With the StreamFeed role every promise of the list fails: the handlers race with each other and with the
+        // awaiting side that cancels the rest. A release error or a handler exception is written to Console.Error.
+        using var endpoint = DXEndpoint.Create(StreamFeed);
+        var feed = endpoint.GetFeed();
+        var originalError = Console.Error;
+        var error = new StringWriter();
+        Console.SetError(error);
+        try
+        {
+            for (var i = 0; i < 200; ++i)
+            {
+                var task = feed.GetLastEventsAsync<Quote>(new[] { "A", "B", "C" });
+                Assert.ThrowsAsync<JavaException>(async () => await WithTimeout(task));
+            }
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        Assert.That(error.ToString(), Is.Empty);
+    }
+
+    [Test]
+    public async Task GetLastEventsAsyncSurvivesACancellationThatRacesWithThePublication()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        var publisher = endpoint.GetPublisher();
+        var originalError = Console.Error;
+        var error = new StringWriter();
+        Console.SetError(error);
+        try
+        {
+            for (var i = 0; i < 200; ++i)
+            {
+                var symbols = new[] { $"R{i}A", $"R{i}B", $"R{i}C" };
+                using var cancelSource = new CancellationTokenSource();
+                var task = feed.GetLastEventsAsync<Quote>(symbols, cancelSource.Token);
+                var publication = Task.Run(() => publisher.PublishEvents(symbols.Select(s => new Quote(s))));
+                cancelSource.Cancel();
+                await WithTimeout(publication);
+                try
+                {
+                    Assert.That((await WithTimeout(task)).Select(q => q.EventSymbol), Is.EqualTo(symbols));
+                }
+                catch (OperationCanceledException)
+                {
+                    // The cancellation came first.
+                }
+            }
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+
+        Assert.That(error.ToString(), Is.Empty);
+    }
+
+    [Test]
+    public async Task GetIndexedEventsAsyncReturnsTheSnapshot()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var task = endpoint.GetFeed().GetIndexedEventsAsync<Order>("AAPL", OrderSource.NTV);
+        endpoint.GetPublisher().PublishEvents(
+            NewOrder("AAPL", 2, 20, EventFlags.SnapshotBegin),
+            NewOrder("AAPL", 1, 10, 0),
+            NewOrder("AAPL", 0, double.NaN, EventFlags.SnapshotEnd | EventFlags.RemoveEvent));
+
+        var orders = await WithTimeout(task);
+
+        Assert.That(orders.Select(o => (o.EventSymbol, o.Index & 0xFFFFFFFF, o.Size, o.EventFlags)), Is.EqualTo(new[]
+        {
+            ("AAPL", 1L, 10.0, 0),
+            ("AAPL", 2L, 20.0, 0),
+        }));
+    }
+
+    [Test]
+    public async Task GetIndexedEventsAsyncIsCancelledByTheTokenAtOnce()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var cancelSource = new CancellationTokenSource();
+        var task = endpoint.GetFeed().GetIndexedEventsAsync<Order>("NEVER", OrderSource.NTV, cancelSource.Token);
+
+        cancelSource.Cancel();
+
+        await AssertCancelled(task);
+    }
+
+    [Test]
+    public void GetIndexedEventsAsyncFailsWhenTheRequestFails()
+    {
+        using var endpoint = DXEndpoint.Create(StreamFeed);
+
+        Assert.ThrowsAsync<JavaException>(async () =>
+            await WithTimeout(endpoint.GetFeed().GetIndexedEventsAsync<Order>("AAPL", OrderSource.NTV)));
+    }
+
+    [Test]
+    public void BulkAndIndexedRequestsCheckTheirArgumentsAndTheToken()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var cancelSource = new CancellationTokenSource();
+        cancelSource.Cancel();
+
+        Assert.Multiple(() =>
+        {
+            Assert.ThrowsAsync<ArgumentNullException>(async () => await feed.GetLastEventsAsync<Quote>(null!));
+            Assert.ThrowsAsync<ArgumentNullException>(async () =>
+                await feed.GetIndexedEventsAsync<Order>("AAPL", null!));
+            Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                await feed.GetLastEventsAsync<Quote>(new[] { "A" }, cancelSource.Token));
+            Assert.ThrowsAsync<OperationCanceledException>(async () =>
+                await feed.GetIndexedEventsAsync<Order>("AAPL", OrderSource.NTV, cancelSource.Token));
+            Assert.ThrowsAsync<JavaException>(async () =>
+                await feed.GetIndexedEventsAsync<Order>(null!, OrderSource.NTV));
+        });
+    }
+
+    private static Order NewOrder(string symbol, long index, double size, int eventFlags) =>
+        new(symbol)
+        {
+            Index = index,
+            EventSource = OrderSource.NTV,
+            Size = size,
+            OrderSide = Side.Buy,
+            EventFlags = eventFlags,
+        };
 
     private static async Task<T> WithTimeout<T>(Task<T> task)
     {

@@ -156,6 +156,35 @@ internal sealed unsafe class FeedNative
         return PromiseAwaiter.AwaitEventListAsync<T>(promise, token);
     }
 
+    public Task<T[]> GetLastEventsAsync<T>(object[] symbols, CancellationToken token)
+        where T : ILastingEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetLastEventsPromises(
+            GetCurrentThread(),
+            _feedHandle,
+            eventCode,
+            symbols,
+            out var promises);
+        SafeCall(status);
+        return PromiseAwaiter.AwaitEventsAsync<T>(promises, token);
+    }
+
+    public Task<List<T>> GetIndexedEventsAsync<T>(object symbol, IndexedEventSource source, CancellationToken token)
+        where T : IIndexedEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(T));
+        var status = FeedImport.GetIndexedEventsPromise(
+            GetCurrentThread(),
+            _feedHandle,
+            eventCode,
+            symbol,
+            source,
+            out var promise);
+        SafeCall(status);
+        return PromiseAwaiter.AwaitEventListAsync<T>(promise, token);
+    }
+
     internal FeedHandle* GetHandle() =>
         _feedHandle;
 
@@ -281,6 +310,34 @@ internal sealed unsafe class FeedNative
             EventCodeNative eventCode,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
             object symbol,
+            out nint promise);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getLastEventsPromises")]
+        public static extern int GetLastEventsPromises(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
+            object[] symbols,
+            out ListNative<JavaObjectHandle>* promises);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_getIndexedEventsPromise")]
+        public static extern int GetIndexedEventsPromise(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(IndexedEventSourceMarshaller))]
+            IndexedEventSource source,
             out nint promise);
 
         [DllImport(

@@ -182,7 +182,8 @@ public class DXFeed
     /// <see cref="WildcardSymbol.All"/> subscription does not count for that purpose.
     ///
     /// <p>The events are ordered by <see cref="IIndexedEvent.Index"/>, and their
-    /// <see cref="IIndexedEvent.EventFlags"/> are always zero. The list is not a consistent snapshot.</p>
+    /// <see cref="IIndexedEvent.EventFlags"/> are always zero. The list is not a consistent snapshot:
+    /// use <see cref="GetIndexedEventsAsync{TE}"/> to request one.</p>
     ///
     /// <p>If there is no subscription, or there is a subscription but the events have not arrived yet,
     /// this method returns an empty list: the two cases cannot be told apart by the result.</p>
@@ -339,6 +340,117 @@ public class DXFeed
     {
         token.ThrowIfCancellationRequested();
         return await _feedNative.GetTimeSeriesAsync<T>(symbol, from, to, token).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Requests the last events for the specified event type and a collection of symbols.
+    /// This method works only for event types that implement <see cref="ILastingEvent"/> marker interface.
+    /// This method requests the data from the uplink data provider in one bulk request, which is much faster
+    /// than a <see cref="GetLastEventAsync{T}"/> call per symbol, creates new events of the specified event type,
+    /// and completes the resulting task with the list of these events, one per symbol, in the order of the symbols.
+    /// The request works also without a subscription, and its result is a snapshot:
+    /// use a <see cref="DXFeedSubscription"/> for the updates in real time.
+    ///
+    /// <p>The task succeeds, fails or is cancelled as a whole: it completes when the event of every symbol has
+    /// been received, and the first failure fails the task and cancels the requests of the other symbols.
+    /// If the data is not available for a transient reason (no connection to the uplink, etc.),
+    /// the task completes when the issue is resolved, which may take arbitrarily long:
+    /// use the <paramref name="token"/> to limit the wait. If the data is permanently not available
+    /// (not supported), the task fails with <see cref="JavaException"/>.
+    /// An empty collection of symbols gives an empty list at once, without a request.</p>
+    ///
+    /// <p>The task is completed by a thread of the executor of the <see cref="DXEndpoint"/> of this feed.
+    /// With an endpoint built with an <see cref="Native.Executors.InPlaceExecutor"/>
+    /// (<see cref="DXEndpoint.Builder.WithExecutor"/>), the task completes only while that executor runs its tasks
+    /// (<see cref="Native.Executors.InPlaceExecutor.ProcessAllPendingTasks"/>): an executor that is never run leaves
+    /// the task pending. The close of the endpoint does not complete the task either (as in the C++ API).
+    /// A cancellation of the <paramref name="token"/> ends it at once nonetheless.</p>
+    /// </summary>
+    /// <param name="symbols">The collection of the symbols; a symbol may occur several times.</param>
+    /// <param name="token">
+    /// The cancellation token. Its cancellation cancels the requests and ends the task as cancelled at once.
+    /// </param>
+    /// <typeparam name="TE">The type of event.</typeparam>
+    /// <returns>
+    /// The task for a new list of the events, in the order of <paramref name="symbols"/>. It fails with
+    /// <see cref="ArgumentNullException"/> when <paramref name="symbols"/> is <c>null</c>,
+    /// with <see cref="OperationCanceledException"/> when the <paramref name="token"/> is cancelled (also when it is
+    /// already cancelled; then no request is made), and with <see cref="JavaException"/> when a request fails.
+    /// </returns>
+    public async Task<IList<TE>> GetLastEventsAsync<TE>(
+        IEnumerable<object> symbols,
+        CancellationToken token = default)
+        where TE : ILastingEvent
+    {
+        if (symbols == null)
+        {
+            throw new ArgumentNullException(nameof(symbols));
+        }
+
+        token.ThrowIfCancellationRequested();
+        var symbolArray = symbols.ToArray();
+        if (symbolArray.Length == 0)
+        {
+            return new List<TE>();
+        }
+
+        var events = await _feedNative.GetLastEventsAsync<TE>(symbolArray, token).ConfigureAwait(false);
+        return new List<TE>(events);
+    }
+
+    /// <summary>
+    /// Requests the indexed events for the specified event type, symbol and source.
+    /// This method works only for event types that implement <see cref="IIndexedEvent"/> interface.
+    /// This method requests the data from the uplink data provider,
+    /// creates a list of events of the specified event type,
+    /// and completes the resulting task with this list.
+    /// The events are ordered by <see cref="IIndexedEvent.Index"/>, and the task completes only when a consistent
+    /// snapshot has been received; the <see cref="IIndexedEvent.EventFlags"/> of the events are always zero,
+    /// so the list must not be published again with a <see cref="DXPublisher"/>.
+    /// The request works also without a subscription, and its result is a snapshot:
+    /// use a <see cref="DXFeedSubscription"/> for the updates in real time.
+    ///
+    /// <p>Use <see cref="IndexedEventSource.DEFAULT"/> for the events that have no multiple sources
+    /// (<see cref="Events.Options.Series"/>, for example) and an <see cref="OrderSource"/> for the events with multiple sources
+    /// (<see cref="Order"/>, for example). The synthetic order sources are not supported.</p>
+    ///
+    /// <p>If the data is not available for a transient reason (no subscription, no connection to the uplink, etc.),
+    /// the task completes when the issue is resolved, which may take arbitrarily long:
+    /// use the <paramref name="token"/> to limit the wait. If the data is permanently not available
+    /// (not supported), the task fails with <see cref="JavaException"/>.</p>
+    ///
+    /// <p>The task is completed by a thread of the executor of the <see cref="DXEndpoint"/> of this feed.
+    /// With an endpoint built with an <see cref="Native.Executors.InPlaceExecutor"/>
+    /// (<see cref="DXEndpoint.Builder.WithExecutor"/>), the task completes only while that executor runs its tasks
+    /// (<see cref="Native.Executors.InPlaceExecutor.ProcessAllPendingTasks"/>): an executor that is never run leaves
+    /// the task pending. The close of the endpoint does not necessarily complete the task.
+    /// A cancellation of the <paramref name="token"/> ends it at once nonetheless.</p>
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <param name="source">The source of the events, for example <see cref="OrderSource.NTV"/>.</param>
+    /// <param name="token">
+    /// The cancellation token. Its cancellation cancels the request and ends the task as cancelled at once.
+    /// </param>
+    /// <typeparam name="TE">The event type.</typeparam>
+    /// <returns>
+    /// The task for the result of the request. It fails with <see cref="ArgumentNullException"/> when
+    /// <paramref name="source"/> is <c>null</c>, with <see cref="OperationCanceledException"/> when the
+    /// <paramref name="token"/> is cancelled (also when it is already cancelled; then no request is made), and with
+    /// <see cref="JavaException"/> when the request fails.
+    /// </returns>
+    public async Task<IEnumerable<TE>> GetIndexedEventsAsync<TE>(
+        object symbol,
+        IndexedEventSource source,
+        CancellationToken token = default)
+        where TE : IIndexedEvent
+    {
+        if (source == null)
+        {
+            throw new ArgumentNullException(nameof(source));
+        }
+
+        token.ThrowIfCancellationRequested();
+        return await _feedNative.GetIndexedEventsAsync<TE>(symbol, source, token).ConfigureAwait(false);
     }
 
     /// <summary>
