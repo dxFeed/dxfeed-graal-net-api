@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Collections.Generic;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
 using Microsoft.Extensions.Caching.Memory;
@@ -19,14 +20,15 @@ namespace DxFeed.Graal.Net.Events.Market;
 /// Identifies source of <see cref="Order"/>, <see cref="AnalyticOrder"/> and <see cref="SpreadOrder"/> events.
 /// <ul>
 /// <li>
-/// <em>Synthetic</em> sources <see cref="COMPOSITE_BID"/>, <see cref="COMPOSITE_ASK"/>,
-///     <see cref="REGIONAL_BID"/> and <see cref="REGIONAL_ASK"/> are provided for convenience of a consolidated
-///     order book and are automatically generated based on the corresponding <see cref="Quote"/> events.
+/// <em>Synthetic</em> sources <see cref="COMPOSITE"/>, <see cref="COMPOSITE_BID"/>, <see cref="COMPOSITE_ASK"/>,
+///     <see cref="REGIONAL"/>, <see cref="REGIONAL_BID"/> and <see cref="REGIONAL_ASK"/> are provided for convenience
+///     of a consolidated order book and are automatically generated based on the corresponding <see cref="Quote"/>
+///     events.
 /// </li>
 /// <li>
-/// <em>Aggregate</em> sources <see cref="AGGREGATE_BID"/>  and <see cref="AGGREGATE_ASK"/>  provide
-///     futures depth (aggregated by price level) and NASDAQ Level II (top of book for each market maker).
-///     These source cannot be directly published to via dxFeed API.
+/// <em>Aggregate</em> sources <see cref="AGGREGATE"/>, <see cref="AGGREGATE_BID"/> and <see cref="AGGREGATE_ASK"/>
+///     provide futures depth (aggregated by price level) and NASDAQ Level II (top of book for each market maker).
+///     These sources cannot be directly published to via dxFeed API.
 /// </li>
 /// <li>
 /// <see cref="IsPublishable"/> sources <see cref="DEFAULT"/>, <see cref="NTV"/> and <see cref="ISE"/>
@@ -38,17 +40,26 @@ namespace DxFeed.Graal.Net.Events.Market;
 public class OrderSource : IndexedEventSource
 {
     /// <summary>
-    /// Local in-memory cache for <see cref="OrderSource"/> instances.
-    /// The cache permanently contains "builtin" order sources.
-    /// And can contain custom in limited quantity.
+    /// The "builtin" order sources by id and by name. They are added only by the static initializer of this class
+    /// and are only read after it, so the dictionary needs no lock. It is declared before the sources, so that it
+    /// exists when they are created.
+    /// </summary>
+    private static readonly Dictionary<object, OrderSource> BuiltinSources = new();
+
+    /// <summary>
+    /// Local in-memory cache for custom <see cref="OrderSource"/> instances, in limited quantity.
     /// </summary>
     private static readonly IMemoryCache CacheSource = new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 });
 
     /// <summary>
     /// Default source for publishing custom order books.
+    /// <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/> and <see cref="SpreadOrder"/>
+    /// events are <see cref="IsPublishable"/> on this source and the corresponding subscription can be observed via
+    /// <see cref="DXPublisher"/>.
     /// </summary>
     public static new readonly OrderSource DEFAULT = new(0, "DEFAULT",
-        PubOrder | PubAnalyticOrder | PubOtcMarketdOrder | PubSpreadOrder | FullOrderBook);
+        PubOrder | PubAnalyticOrder | PubOtcMarketdOrder | PubSpreadOrder | FullOrderBook | PubNuamOrder |
+        PubOrderImbalance);
 
     /// <summary>
     /// Bid side of a composite <see cref="Quote"/>.
@@ -91,9 +102,43 @@ public class OrderSource : IndexedEventSource
     public static readonly OrderSource AGGREGATE_ASK = new(6, "AGGREGATE_ASK", 0);
 
     /// <summary>
+    /// Composite <see cref="Quote"/>.
+    /// It is a <em>synthetic</em> and <em>unitary</em> source, that represents both bid and ask side.
+    /// It cannot be used with <see cref="DXFeed.GetIndexedEventsAsync{TE}"/> method and it cannot be published
+    /// directly to.
+    /// The subscription on composite <see cref="Quote"/> event is observed when this source is subscribed to.
+    /// To use this source when subscribing to all sources (e.g., when subscribing to an order without specifying
+    /// a source), instead of <see cref="COMPOSITE_ASK"/> and <see cref="COMPOSITE_BID"/>, set the system property
+    /// <c>dxscheme.unitaryOrderSource</c> to <c>true</c>.
+    /// </summary>
+    public static readonly OrderSource COMPOSITE = new(7, "COMPOSITE", 0);
+
+    /// <summary>
+    /// Regional <see cref="Quote"/>.
+    /// It is a <em>synthetic</em> and <em>unitary</em> source, that represents both bid and ask side.
+    /// It cannot be used with <see cref="DXFeed.GetIndexedEventsAsync{TE}"/> method and it cannot be published
+    /// directly to.
+    /// The subscription on regional <see cref="Quote"/> event is observed when this source is subscribed to.
+    /// To use this source when subscribing to all sources (e.g., when subscribing to an order without specifying
+    /// a source), instead of <see cref="REGIONAL_ASK"/> and <see cref="REGIONAL_BID"/>, set the system property
+    /// <c>dxscheme.unitaryOrderSource</c> to <c>true</c>.
+    /// </summary>
+    public static readonly OrderSource REGIONAL = new(8, "REGIONAL", 0);
+
+    /// <summary>
+    /// Aggregate order book (futures depth and NASDAQ Level II).
+    /// It is an <em>aggregate</em> and <em>unitary</em> source, that represents both bid and ask side.
+    /// This source cannot be directly published via dxFeed API, but otherwise it is fully operational.
+    /// To use this source when subscribing to all sources (e.g., when subscribing to an order without specifying
+    /// a source), instead of <see cref="AGGREGATE_ASK"/> and <see cref="AGGREGATE_BID"/>, set the system property
+    /// <c>dxscheme.unitaryOrderSource</c> to <c>true</c>.
+    /// </summary>
+    public static readonly OrderSource AGGREGATE = new(9, "AGGREGATE", 0);
+
+    /// <summary>
     /// NASDAQ Total View.
     /// </summary>
-    public static readonly OrderSource NTV = new("NTV", PubOrder | FullOrderBook);
+    public static readonly OrderSource NTV = new("NTV", PubOrder | FullOrderBook | PubOrderImbalance);
 
     /// <summary>
     /// NASDAQ Total View. Record for price level book.
@@ -136,6 +181,11 @@ public class OrderSource : IndexedEventSource
     public static readonly OrderSource DEX = new("DEX", PubOrder);
 
     /// <summary>
+    /// Direct-Edge EDGX Exchange. Record for price level book.
+    /// </summary>
+    public static readonly OrderSource dex = new("dex", PubOrder);
+
+    /// <summary>
     /// Bats BYX Exchange.
     /// </summary>
     public static readonly OrderSource BYX = new("BYX", PubOrder);
@@ -144,6 +194,11 @@ public class OrderSource : IndexedEventSource
     /// Bats BZX Exchange.
     /// </summary>
     public static readonly OrderSource BZX = new("BZX", PubOrder);
+
+    /// <summary>
+    /// Bats BZX Exchange. Record for price level book.
+    /// </summary>
+    public static readonly OrderSource bzx = new("bzx", PubOrder);
 
     /// <summary>
     /// Bats Europe BXE Exchange.
@@ -251,6 +306,11 @@ public class OrderSource : IndexedEventSource
     public static readonly OrderSource OCEA = new("OCEA", PubOrder);
 
     /// <summary>
+    /// Blue Ocean Technologies Alternative Trading System. Record for price level book.
+    /// </summary>
+    public static readonly OrderSource ocea = new("ocea", PubOrder);
+
+    /// <summary>
     /// Pink Sheets. Record for price level book.
     /// Pink sheets are listings for stocks that trade over-the-counter (OTC).
     /// </summary>
@@ -261,7 +321,7 @@ public class OrderSource : IndexedEventSource
     /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
     /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
     /// </summary>
-    public static readonly OrderSource ARCA = new OrderSource("ARCA", PubOrder);
+    public static readonly OrderSource ARCA = new OrderSource("ARCA", PubOrder | PubOrderImbalance);
 
     /// <summary>
     /// NYSE Arca traded securities. Record for price level book.
@@ -277,12 +337,110 @@ public class OrderSource : IndexedEventSource
     /// </summary>
     public static readonly OrderSource CEDX = new OrderSource("CEDX", PubOrder);
 
-    ///
+    /// <summary>
     /// Cboe European Derivatives. Record for price level book.
-    /// <see cref="Order"/> events are  <see cref="IsPublishable"/> on this
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
     /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
-    ///
+    /// </summary>
     public static readonly OrderSource cedx = new OrderSource("cedx", PubOrder);
+
+    /// <summary>
+    /// IG CFDs Gate.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource IGC = new("IGC", PubOrder);
+
+    /// <summary>
+    /// IG CFDs Gate. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource igc = new("igc", PubOrder);
+
+    /// <summary>
+    /// EDX Exchange.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource EDX = new("EDX", PubOrder);
+
+    /// <summary>
+    /// EDX Exchange. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource edx = new("edx", PubOrder);
+
+    /// <summary>
+    /// Nuam Exchange Gate.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource NUAM = new("NUAM", PubOrder | FullOrderBook | PubNuamOrder | PubOrderImbalance);
+
+    /// <summary>
+    /// Nuam Exchange Gate. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource nuam = new("nuam", PubOrder | PubNuamOrder);
+
+    /// <summary>
+    /// MOON ATS.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource MOON = new("MOON", PubOrder);
+
+    /// <summary>
+    /// MOON ATS. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource moon = new("moon", PubOrder);
+
+    /// <summary>
+    /// OTC Overnight.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource OTCM = new("OTCM", PubOrder);
+
+    /// <summary>
+    /// OTC Overnight. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource otcm = new("otcm", PubOrder);
+
+    /// <summary>
+    /// Bruce book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource BOSS = new("BOSS", PubOrder);
+
+    /// <summary>
+    /// Bruce book. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource boss = new("boss", PubOrder);
+
+    /// <summary>
+    /// CBOE NEO book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource NEO = new("NEO", PubOrder);
+
+    /// <summary>
+    /// CBOE NEO book. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource neo = new("neo", PubOrder);
 
     /// <summary>
     /// The binary flags representing <see cref="Order"/>.
@@ -310,15 +468,21 @@ public class OrderSource : IndexedEventSource
     private const int FullOrderBook = 0x0010;
 
     /// <summary>
+    /// The binary flags representing the <c>NuamOrder</c> event of the Java API, which the .NET API does not have yet.
+    /// It is kept so that the sources have the same flags as in Java.
+    /// </summary>
+    private const int PubNuamOrder = 0x0020;
+
+    /// <summary>
+    /// The binary flags representing the <c>OrderImbalance</c> event of the Java API, which the .NET API does not
+    /// have yet. It is kept so that the sources have the same flags as in Java.
+    /// </summary>
+    private const int PubOrderImbalance = 0x0040;
+
+    /// <summary>
     /// Set of binary flags for current <see cref="OrderSource"/>.
     /// </summary>
     private readonly int _pubFlags;
-
-    /// <summary>
-    /// Flag indicating that the order source is "builtin".
-    /// And was not created by the user.
-    /// </summary>
-    private readonly bool _isBuiltin;
 
     private OrderSource(string name, int pubFlags)
         : this(ComposeId(name), name, pubFlags)
@@ -329,7 +493,6 @@ public class OrderSource : IndexedEventSource
         : base(id, name)
     {
         _pubFlags = pubFlags;
-        _isBuiltin = true;
 
         // Below are sanity and integrity checks for special and builtin pre-defined sources.
         // They also guard against uncoordinated changes of id/name with other methods.
@@ -349,23 +512,23 @@ public class OrderSource : IndexedEventSource
             throw new ArgumentException("Unpublishable full order book order", nameof(pubFlags));
         }
 
-        if (!TryAddToCacheOrderSource(id, this))
+        if (BuiltinSources.ContainsKey(id))
         {
             throw new ArgumentException("Duplicate id", nameof(id));
         }
 
-        if (!TryAddToCacheOrderSource(name, this))
+        if (BuiltinSources.ContainsKey(name))
         {
             throw new ArgumentException("Duplicate name", nameof(name));
         }
+
+        BuiltinSources.Add(id, this);
+        BuiltinSources.Add(name, this);
     }
 
     private OrderSource(int id, string name)
-        : base(id, name)
-    {
+        : base(id, name) =>
         _pubFlags = 0;
-        _isBuiltin = false;
-    }
 
     /// <summary>
     /// Gets a value indicating whether this source supports Full Order Book.
@@ -380,7 +543,7 @@ public class OrderSource : IndexedEventSource
     /// <param name="sourceId">The source identifier.</param>
     /// <returns>Returns <c>true</c> if it is a special source identifier.</returns>
     public static bool IsSpecialSourceId(int sourceId) =>
-        sourceId is >= 1 and <= 6;
+        sourceId is >= 1 and <= 9;
 
     /// <summary>
     /// Returns order source for the specified source identifier.
@@ -508,53 +671,26 @@ public class OrderSource : IndexedEventSource
     }
 
     /// <summary>
-    /// Adds a new <see cref="OrderSource"/> instance to the cache by key.
-    /// If the added instance is "builtin" source, the cache item priority sets
-    /// to <see cref="CacheItemPriority.NeverRemove"/> the user order source
-    /// is set to <see cref="CacheItemPriority.Low"/>.
-    /// </summary>
-    /// <param name="key">The key.</param>
-    /// <param name="orderSource">The instance of <see cref="OrderSource"/>.</param>
-    private static void AddToCacheOrderSource(object key, OrderSource orderSource)
-    {
-        var cacheEntryOptions = new MemoryCacheEntryOptions()
-            .SetSize(1)
-            .SetPriority(orderSource._isBuiltin ? CacheItemPriority.NeverRemove : CacheItemPriority.Low);
-        CacheSource.Set(key, orderSource, cacheEntryOptions);
-    }
-
-    /// <summary>
-    /// Tries to add new instance of <see cref="OrderSource"/> to cache by key.
-    /// </summary>
-    /// <param name="key">The key.</param>
-    /// <param name="orderSource">The instance of <see cref="OrderSource"/>.</param>
-    /// <returns>
-    /// <c>true</c> if the key/value pair was added to the cache successfully; <c>false</c> if the key already exists.
-    /// </returns>
-    private static bool TryAddToCacheOrderSource(object key, OrderSource orderSource)
-    {
-        if (!CacheSource.TryGetValue(key, out _))
-        {
-            AddToCacheOrderSource(key, orderSource);
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Gets an <see cref="OrderSource"/> by key from cache
-    /// or creates a new instance using a value factory and places it in the cache if key not exist.
+    /// Gets a "builtin" <see cref="OrderSource"/> by key, or a custom one from the cache,
+    /// or creates a new custom instance using a value factory and places it in the cache if key not exist.
     /// </summary>
     /// <param name="key">The key.</param>
     /// <param name="valueFactory">The fabric method for create new instance <see cref="OrderSource"/>.</param>
     /// <returns>Returns <see cref="OrderSource"/>.</returns>
     private static OrderSource GetOrCreateAndCacheOrderSource(object key, Func<OrderSource> valueFactory)
     {
+        if (BuiltinSources.TryGetValue(key, out var builtin))
+        {
+            return builtin;
+        }
+
         if (!CacheSource.TryGetValue(key, out OrderSource orderSource))
         {
             orderSource = valueFactory();
-            AddToCacheOrderSource(key, orderSource);
+            var cacheEntryOptions = new MemoryCacheEntryOptions()
+                .SetSize(1)
+                .SetPriority(CacheItemPriority.Low);
+            CacheSource.Set(key, orderSource, cacheEntryOptions);
         }
 
         return orderSource!;
