@@ -26,7 +26,7 @@ internal static class PriceIncrementsNative
     public static GlossaryHandle ValueOf(string? text)
     {
         var thread = CurrentThread;
-        var textPtr = ToUtf8(text);
+        var textPtr = ToUtf8(text, nameof(text));
         try
         {
             return TakeHandle(thread, Import.ValueOf(thread, textPtr, out var handle), handle);

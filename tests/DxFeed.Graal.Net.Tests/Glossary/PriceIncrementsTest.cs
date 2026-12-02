@@ -428,6 +428,10 @@ public class PriceIncrementsTest
         AssertJavaArgument(() => PriceIncrements.Parse(text));
 
     [Test]
+    public void Parse_NulCharacter_IsRejectedNotTruncated() =>
+        GlossaryTestUtil.AssertNulRejected(() => PriceIncrements.Parse("0.01\0 junk"), "text");
+
+    [Test]
     public void FromIncrement_InvalidValues_ThrowArgumentException()
     {
         Assert.Multiple(() =>

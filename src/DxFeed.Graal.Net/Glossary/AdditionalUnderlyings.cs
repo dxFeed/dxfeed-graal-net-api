@@ -82,8 +82,8 @@ public sealed class AdditionalUnderlyings : IEquatable<AdditionalUnderlyings>
     /// <param name="text">The text, for example <c>"FIS 53; US$ 45.46"</c>; <c>null</c> or empty gives
     /// <see cref="Empty"/>. The text is kept as it is: it is neither sorted nor normalized.</param>
     /// <returns>The additional underlyings.</returns>
-    /// <exception cref="ArgumentException">If the text is malformed; the Java exception is the inner exception.
-    /// </exception>
+    /// <exception cref="ArgumentException">If the text is malformed, or contains a NUL character, which the native code
+    /// cannot take; the Java exception, if any, is the inner exception.</exception>
     public static AdditionalUnderlyings Parse(string? text) =>
         new(AdditionalUnderlyingsNative.ValueOf(text));
 
@@ -92,7 +92,8 @@ public sealed class AdditionalUnderlyings : IEquatable<AdditionalUnderlyings>
     /// </summary>
     /// <param name="map">The SPC of each symbol; <c>null</c> or empty gives <see cref="Empty"/>.</param>
     /// <returns>The additional underlyings.</returns>
-    /// <exception cref="ArgumentException">If a symbol is <c>null</c> or empty or contains a space or a semicolon,
+    /// <exception cref="ArgumentException">If a symbol is <c>null</c> or empty or contains a space, a semicolon
+    /// or a NUL character,
     /// or an SPC is not a finite number; the Java exception, if any, is the inner exception.</exception>
     public static AdditionalUnderlyings FromMap(IEnumerable<KeyValuePair<string, double>>? map) =>
         new(AdditionalUnderlyingsNative.ValueOf(map));
@@ -107,6 +108,8 @@ public sealed class AdditionalUnderlyings : IEquatable<AdditionalUnderlyings>
     /// <param name="symbol">The symbol.</param>
     /// <returns>The SPC, or <c>0</c> if the text or the symbol is <c>null</c> or empty, or the symbol is not found.
     /// </returns>
+    /// <exception cref="ArgumentException">If the text contains a NUL character, which the native code cannot take.
+    /// </exception>
     public static double GetSpc(string? text, string? symbol) =>
         AdditionalUnderlyingsNative.GetSpc(text, symbol);
 

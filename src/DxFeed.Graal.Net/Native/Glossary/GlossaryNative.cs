@@ -89,9 +89,31 @@ internal static class GlossaryNative
     /// Allocates a NUL-terminated UTF-8 copy of the string; release it with <see cref="FreeUtf8"/>.
     /// </summary>
     /// <param name="value">The string, or <c>null</c>.</param>
+    /// <param name="paramName">The name of the public parameter the string came from.</param>
     /// <returns>The pointer to the copy, or <c>0</c> for <c>null</c>.</returns>
-    public static nint ToUtf8(string? value) =>
-        Utf8StringMarshaler.StringToCoTaskMemUTF8(value);
+    /// <exception cref="ArgumentException">If the string contains a NUL character, which a C string cannot carry:
+    /// the native code would see only the part before it.</exception>
+    public static nint ToUtf8(string? value, string paramName)
+    {
+        if (HasNul(value))
+        {
+            throw new ArgumentException("The string must not contain a NUL character.", paramName);
+        }
+
+        return Utf8StringMarshaler.StringToCoTaskMemUTF8(value);
+    }
+
+    /// <summary>
+    /// Returns whether the string contains a NUL character, which a C string cannot carry.
+    /// </summary>
+    /// <param name="value">The string, or <c>null</c>.</param>
+    /// <returns><c>true</c> if the string is not <c>null</c> and contains a NUL character.</returns>
+    public static bool HasNul(string? value) =>
+#if NETCOREAPP2_1_OR_GREATER || NETSTANDARD2_1_OR_GREATER
+        value != null && value.Contains('\0');
+#else
+        value != null && value.IndexOf('\0') >= 0;
+#endif
 
     /// <summary>
     /// Frees a string allocated with <see cref="ToUtf8"/>.

@@ -32,4 +32,18 @@ internal static class GlossaryTestUtil
     public static bool OperatorEquals(AdditionalUnderlyings? left, AdditionalUnderlyings? right) => left == right;
 
     public static bool OperatorNotEquals(AdditionalUnderlyings? left, AdditionalUnderlyings? right) => left != right;
+
+    /// <summary>
+    /// Asserts that the action rejects a NUL character in the named parameter before any native call,
+    /// so the exception has no Java inner exception.
+    /// </summary>
+    public static void AssertNulRejected(TestDelegate action, string paramName)
+    {
+        var e = Assert.Throws<ArgumentException>(action);
+        Assert.Multiple(() =>
+        {
+            Assert.That(e?.ParamName, Is.EqualTo(paramName));
+            Assert.That(e?.InnerException, Is.Null);
+        });
+    }
 }

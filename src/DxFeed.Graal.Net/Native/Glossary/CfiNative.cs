@@ -27,7 +27,7 @@ internal static class CfiNative
     public static GlossaryHandle ValueOf(string? code)
     {
         var thread = CurrentThread;
-        var codePtr = ToUtf8(code);
+        var codePtr = ToUtf8(code, nameof(code));
         try
         {
             return TakeHandle(thread, Import.ValueOf(thread, codePtr, out var handle), handle);

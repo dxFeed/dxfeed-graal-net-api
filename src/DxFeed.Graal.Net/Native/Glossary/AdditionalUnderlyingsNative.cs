@@ -27,7 +27,7 @@ internal static class AdditionalUnderlyingsNative
     public static GlossaryHandle ValueOf(string? text)
     {
         var thread = CurrentThread;
-        var textPtr = ToUtf8(text);
+        var textPtr = ToUtf8(text, nameof(text));
         try
         {
             return TakeHandle(thread, Import.ValueOf(thread, textPtr, out var handle), handle);
@@ -68,7 +68,7 @@ internal static class AdditionalUnderlyingsNative
             {
                 list.Elements[filled] = new StringToDoubleMapEntryNative
                 {
-                    Key = ToUtf8(entries[filled].Key),
+                    Key = ToUtf8(entries[filled].Key, nameof(map)),
                     Value = entries[filled].Value,
                 };
             }
@@ -88,9 +88,16 @@ internal static class AdditionalUnderlyingsNative
 
     public static double GetSpc(string? text, string? symbol)
     {
+        var textPtr = ToUtf8(text, nameof(text));
+        if (HasNul(symbol))
+        {
+            // A text without a NUL character has no symbol with one.
+            FreeUtf8(textPtr);
+            return 0;
+        }
+
         var thread = CurrentThread;
-        var textPtr = ToUtf8(text);
-        var symbolPtr = ToUtf8(symbol);
+        var symbolPtr = ToUtf8(symbol, nameof(symbol));
         try
         {
             Check(thread, Import.GetSpcFromText(thread, textPtr, symbolPtr, out var spc));
@@ -138,8 +145,14 @@ internal static class AdditionalUnderlyingsNative
 
     public static double GetSpc(GlossaryHandle handle, string? symbol)
     {
+        if (HasNul(symbol))
+        {
+            // No instance has a symbol with a NUL character: every way to create one rejects it.
+            return 0;
+        }
+
         var thread = CurrentThread;
-        var symbolPtr = ToUtf8(symbol);
+        var symbolPtr = ToUtf8(symbol, nameof(symbol));
         try
         {
             Check(thread, Import.GetSpc(thread, handle, symbolPtr, out var spc));

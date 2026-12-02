@@ -62,6 +62,10 @@ public class CFITest
     }
 
     [Test]
+    public void Parse_NulCharacter_IsRejectedNotTruncated() =>
+        GlossaryTestUtil.AssertNulRejected(() => CFI.Parse("ES\0"), "code");
+
+    [Test]
     public void FromIntCode_InvalidInt_ThrowsArgumentException()
     {
         var e = Assert.Throws<ArgumentException>(() => CFI.FromIntCode(-1));

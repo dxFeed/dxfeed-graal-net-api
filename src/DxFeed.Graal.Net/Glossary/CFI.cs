@@ -149,7 +149,7 @@ public sealed class CFI : IEquatable<CFI>
     /// <c>null</c> or empty gives <see cref="Empty"/>. The code is case-sensitive.</param>
     /// <returns>The CFI.</returns>
     /// <exception cref="ArgumentException">If the code is longer than six letters or contains a character other than
-    /// an upper-case letter; the Java exception is the inner exception.</exception>
+    /// an upper-case letter; the Java exception, if any, is the inner exception.</exception>
     public static CFI Parse(string? code) =>
         new(CfiNative.ValueOf(code));
 

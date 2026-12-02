@@ -87,8 +87,9 @@ public sealed class PriceIncrements : IEquatable<PriceIncrements>
     /// <param name="text">The text, for example <c>"0.0001 1; 0.01"</c>; <c>null</c>, empty or a text of zeros
     /// gives <see cref="Empty"/>.</param>
     /// <returns>The price increments.</returns>
-    /// <exception cref="ArgumentException">If the text is malformed, an increment or a limit is not a finite number
-    /// of at least 1E-18, or the limits are not ascending; the Java exception is the inner exception.</exception>
+    /// <exception cref="ArgumentException">If the text is malformed or contains a NUL character, an increment or
+    /// a limit is not a finite number of at least 1E-18, or the limits are not ascending; the Java exception, if any,
+    /// is the inner exception.</exception>
     public static PriceIncrements Parse(string? text) =>
         new(PriceIncrementsNative.ValueOf(text));
 

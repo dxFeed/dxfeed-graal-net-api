@@ -117,6 +117,39 @@ public class AdditionalUnderlyingsTest
     }
 
     [Test]
+    public void NulCharacter_IsRejectedNotTruncated()
+    {
+        var au = AdditionalUnderlyings.Parse(Text);
+        Assert.Multiple(() =>
+        {
+            GlossaryTestUtil.AssertNulRejected(() => AdditionalUnderlyings.Parse("FIS 53\0; US$ 1"), "text");
+            GlossaryTestUtil.AssertNulRejected(() => AdditionalUnderlyings.FromMap(Map("FIS\0X", 53)), "map");
+            GlossaryTestUtil.AssertNulRejected(() => AdditionalUnderlyings.GetSpc("FIS 53\0x", "FIS"), "text");
+            Assert.That(AdditionalUnderlyings.GetSpc(Text, "FIS\0"), Is.EqualTo(0));
+            Assert.That(au.GetSpc("FIS\0"), Is.EqualTo(0));
+        });
+    }
+
+    [Test]
+    public void NonAsciiSymbols_RoundTrip()
+    {
+        const string text = "АБ 1.5; 股票 2; 😀 3";
+        var au = AdditionalUnderlyings.Parse(text);
+        var built = AdditionalUnderlyings.FromMap(au.Map);
+        Assert.Multiple(() =>
+        {
+            Assert.That(au.Text, Is.EqualTo(text));
+            Assert.That(au.Map, Is.EquivalentTo(new Dictionary<string, double>
+            {
+                ["АБ"] = 1.5, ["股票"] = 2, ["😀"] = 3,
+            }));
+            Assert.That(au.GetSpc("股票"), Is.EqualTo(2));
+            Assert.That(AdditionalUnderlyings.GetSpc(text, "😀"), Is.EqualTo(3));
+            Assert.That(built.Map, Is.EquivalentTo(au.Map));
+        });
+    }
+
+    [Test]
     public void DuplicateSymbols_FollowJava()
     {
         Assert.Multiple(() =>
