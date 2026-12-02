@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Native.Interop;
 using static DxFeed.Graal.Net.Native.Glossary.GlossaryNative;
 
 namespace DxFeed.Graal.Net.Native.Glossary;
@@ -112,13 +113,18 @@ internal static class AdditionalUnderlyingsNative
     {
         var thread = CurrentThread;
         Check(thread, Import.GetMap(thread, handle, out var list));
+        if (list == null)
+        {
+            return new Dictionary<string, double>();
+        }
+
         try
         {
-            var map = new Dictionary<string, double>(list == null ? 0 : list->Size);
-            for (var i = 0; list != null && i < list->Size; i++)
+            var map = new Dictionary<string, double>(list->Size);
+            for (var i = 0; i < list->Size; i++)
             {
                 var entry = list->Elements[i];
-                var key = Interop.Utf8StringMarshaler.PtrToStringUTF8(entry.Key) ?? string.Empty;
+                var key = Utf8StringMarshaler.PtrToStringUTF8(entry.Key) ?? string.Empty;
                 map[key] = entry.Value;
             }
 
@@ -126,10 +132,7 @@ internal static class AdditionalUnderlyingsNative
         }
         finally
         {
-            if (list != null)
-            {
-                Check(thread, Import.ReleaseMap(thread, list));
-            }
+            Check(thread, Import.ReleaseMap(thread, list));
         }
     }
 

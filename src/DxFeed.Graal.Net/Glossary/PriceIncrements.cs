@@ -186,7 +186,7 @@ public sealed class PriceIncrements : IEquatable<PriceIncrements>
     /// is not a multiple of the increment; the Java exception is the inner exception.</exception>
     public double RoundPrice(double price, RoundingMode roundingMode)
     {
-        if (!Enum.IsDefined(typeof(RoundingMode), roundingMode))
+        if (roundingMode < RoundingMode.Up || roundingMode > RoundingMode.Unnecessary)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(roundingMode),

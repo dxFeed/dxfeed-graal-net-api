@@ -6,6 +6,7 @@
 
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using DxFeed.Graal.Net.Glossary;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -366,9 +367,16 @@ public class PriceIncrementsTest
     [Test]
     public void RoundingMode_HasJavaOrdinals()
     {
-        Assert.That(
-            Enum.GetValues(typeof(RoundingMode)).Cast<RoundingMode>().Select(m => (int)m),
-            Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+        var modes = new[]
+        {
+            RoundingMode.Up, RoundingMode.Down, RoundingMode.Ceiling, RoundingMode.Floor,
+            RoundingMode.HalfUp, RoundingMode.HalfDown, RoundingMode.HalfEven, RoundingMode.Unnecessary,
+        };
+        Assert.Multiple(() =>
+        {
+            Assert.That(modes.Select(m => (int)m), Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5, 6, 7 }));
+            Assert.That(typeof(RoundingMode).GetFields(BindingFlags.Public | BindingFlags.Static), Has.Length.EqualTo(8));
+        });
     }
 
     [Test]

@@ -91,37 +91,37 @@ public sealed class CFI : IEquatable<CFI>
     /// Gets a value indicating whether the category is Equity (<c>'E'</c>).
     /// </summary>
     public bool IsEquity =>
-        Flag(ref isEquity, CfiNative.IsEquity);
+        Flag(ref isEquity, static h => CfiNative.IsEquity(h));
 
     /// <summary>
     /// Gets a value indicating whether the category is Debt Instrument (<c>'D'</c>).
     /// </summary>
     public bool IsDebtInstrument =>
-        Flag(ref isDebtInstrument, CfiNative.IsDebtInstrument);
+        Flag(ref isDebtInstrument, static h => CfiNative.IsDebtInstrument(h));
 
     /// <summary>
     /// Gets a value indicating whether the category is Entitlement (<c>'R'</c>).
     /// </summary>
     public bool IsEntitlement =>
-        Flag(ref isEntitlement, CfiNative.IsEntitlement);
+        Flag(ref isEntitlement, static h => CfiNative.IsEntitlement(h));
 
     /// <summary>
     /// Gets a value indicating whether the category is Option (<c>'O'</c>).
     /// </summary>
     public bool IsOption =>
-        Flag(ref isOption, CfiNative.IsOption);
+        Flag(ref isOption, static h => CfiNative.IsOption(h));
 
     /// <summary>
     /// Gets a value indicating whether the category is Future (<c>'F'</c>).
     /// </summary>
     public bool IsFuture =>
-        Flag(ref isFuture, CfiNative.IsFuture);
+        Flag(ref isFuture, static h => CfiNative.IsFuture(h));
 
     /// <summary>
     /// Gets a value indicating whether the category is Others/Miscellaneous (<c>'M'</c>).
     /// </summary>
     public bool IsOther =>
-        Flag(ref isOther, CfiNative.IsOther);
+        Flag(ref isOther, static h => CfiNative.IsOther(h));
 
     /// <summary>
     /// Returns whether two instances are equal.
