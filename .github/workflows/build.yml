@@ -53,6 +53,12 @@ jobs:
       - name: Test Project
         run: dotnet test --configuration Release --no-build --verbosity normal --logger:"console;verbosity=normal"
 
+      # The net8.0 build on the newest installed runtime, as an application that rolls forward runs it.
+      - name: Test net8.0 Build on the Newest Runtime
+        env:
+          DOTNET_ROLL_FORWARD: LatestMajor
+        run: dotnet test tests/DxFeed.Graal.Net.Tests --configuration Release --no-build --framework net8.0
+
       - name: Pack Project
         run: dotnet pack src/DxFeed.Graal.Net -c Release
 
