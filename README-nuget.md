@@ -20,7 +20,7 @@ the [native library build variants](https://github.com/dxFeed/dxfeed-graal-net-a
 
 ## Frameworks
 
-`netstandard2.0`, `net6.0`, `net7.0`, `net8.0`, `net9.0`
+`netstandard2.0`, `net8.0`, `net10.0`
 
 ## Installation
 

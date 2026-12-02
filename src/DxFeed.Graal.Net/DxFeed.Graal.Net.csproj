@@ -3,7 +3,9 @@
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>SYSLIB1054</NoWarn> <!-- For net7.0 and greater. SYSLIB diagnostics for P/Invoke source generation -->
+    <!-- SYSLIB1054 (use LibraryImport) of the net8.0 and net10.0 builds: the P/Invoke declarations stay DllImport,
+         the only form netstandard2.0 has. -->
+    <NoWarn>SYSLIB1054</NoWarn>
     <Deterministic>true</Deterministic>
     <DeterministicSourcePaths>true</DeterministicSourcePaths>
   </PropertyGroup>

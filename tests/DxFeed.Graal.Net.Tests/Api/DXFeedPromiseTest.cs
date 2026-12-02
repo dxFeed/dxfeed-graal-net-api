@@ -449,21 +449,20 @@ public class DXFeedPromiseTest
 
     private static async Task<T> WithTimeout<T>(Task<T> task)
     {
-        if (await Task.WhenAny(task, Task.Delay(Timeout)).ConfigureAwait(false) != task)
-        {
-            Assert.Fail("The task has not completed");
-        }
-
+        await WithTimeout((Task)task).ConfigureAwait(false);
         return await task.ConfigureAwait(false);
     }
 
     private static async Task WithTimeout(Task task)
     {
-        if (await Task.WhenAny(task, Task.Delay(Timeout)).ConfigureAwait(false) != task)
+        // The delay is cancelled once the task completes, so that no timer outlives the test.
+        using var delayCancellation = new CancellationTokenSource();
+        if (await Task.WhenAny(task, Task.Delay(Timeout, delayCancellation.Token)).ConfigureAwait(false) != task)
         {
             Assert.Fail("The task has not completed");
         }
 
+        delayCancellation.Cancel();
         await task.ConfigureAwait(false);
     }
 

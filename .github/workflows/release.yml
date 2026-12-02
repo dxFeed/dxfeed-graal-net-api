@@ -85,10 +85,9 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
-            6.0.x
-            7.0.x
             8.0.x
-            9.0.x
+            10.0.x
+            11.0.x
 
       # The self-contained tools (net8.0) and samples (net6.0) of win-x64, linux-x64, osx-x64 and osx-arm64, zipped.
       - name: Publish Tools & Samples
@@ -218,7 +217,8 @@ jobs:
         with:
           dotnet-version: |
             8.0.x
-            9.0.x
+            10.0.x
+            11.0.x
 
       - name: Restore Dependencies
         run: dotnet restore src/DxFeed.Graal.Net
