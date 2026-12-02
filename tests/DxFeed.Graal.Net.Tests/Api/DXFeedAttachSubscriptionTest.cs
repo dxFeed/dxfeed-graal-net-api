@@ -392,9 +392,14 @@ public class DXFeedAttachSubscriptionTest
         using var start = new Barrier(2);
         var heldAtClose = 0;
         var notHeldAtClose = 0;
+        var watch = Stopwatch.StartNew();
 
-        for (var i = 0; i < RaceIterations; ++i)
+        for (var i = 0; i < RaceIterations || heldAtClose == 0 || notHeldAtClose == 0; ++i)
         {
+            Assert.That(
+                watch.Elapsed,
+                Is.LessThan(TimeSpan.FromSeconds(30)),
+                $"Not every order seen in {i} iterations: {heldAtClose} after Attach, {notHeldAtClose} before Attach");
             using var sub = new DXFeedSubscription(typeof(Quote));
             sub.AddSymbols("A");
 
@@ -416,12 +421,13 @@ public class DXFeedAttachSubscriptionTest
                 start.SignalAndWait(Timeout);
                 feed.AttachSubscription(sub);
             });
-            var delay = (i % 50) * 400;
+            // A swept delay lets the attach win in some iterations: it takes longer than setting the closed flag.
+            // The delay doubles up to 2^18 spins, so some delays outlast the attach on any machine.
+            var step = i % 19;
+            var delay = step == 0 ? 0 : 1 << step;
             var close = Task.Run(() =>
             {
                 start.SignalAndWait(Timeout);
-
-                // A swept delay lets the attach win in some iterations: it takes longer than setting the closed flag.
                 Thread.SpinWait(delay);
                 sub.Close();
             });
@@ -433,12 +439,6 @@ public class DXFeedAttachSubscriptionTest
                 Assert.That(IsSubscribed(feed, "A"), Is.False, $"Iteration {i}: a closed one is attached");
             });
         }
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(heldAtClose, Is.GreaterThan(0), "Close never ran after Attach");
-            Assert.That(notHeldAtClose, Is.GreaterThan(0), "Close never ran before Attach");
-        });
     }
 
     [Test]
