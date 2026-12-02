@@ -572,7 +572,11 @@ public class DXFeedAttachSubscriptionTest
 
                 Volatile.Write(ref inCallback, attachInCallback ? () => sub.Attach(feed) : () => sub.Detach(feed));
                 var symbol = "S" + i;
-                var delay = (i / 2 % 64) * 16;
+
+                // Even pairs of iterations sweep short delays densely, where the calls overlap; odd pairs double the
+                // delay up to 2^18 spins, so on any machine the other thread also comes after the callback.
+                var pair = i / 2;
+                var delay = pair % 2 == 0 ? (pair / 2 % 64) * 16 : 1 << (pair / 2 % 19);
                 var callbackThread = Task.Run(() =>
                 {
                     start.SignalAndWait(Timeout);
