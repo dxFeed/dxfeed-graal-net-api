@@ -441,6 +441,9 @@ public sealed class DXEndpoint : IDisposable
     /// <br/>
     /// This method ensures that <see cref="DXEndpoint"/> can be safely garbage-collected
     /// when all outside references to it are lost.
+    /// <br/>
+    /// With an <see cref="InPlaceExecutor"/> this method runs the pending tasks of the executor on the calling thread
+    /// while it waits, so the listeners of this endpoint may be called on that thread.
     /// </summary>
     public void CloseAndAwaitTermination()
     {
