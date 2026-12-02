@@ -601,3 +601,13 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 - [x] [Schedule](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/schedule/Schedule.html)
   provides an API to retrieving and exploring the trading schedules of various exchanges and different financial
   instrument classes
+
+- [x] [AdditionalUnderlyings](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.AdditionalUnderlyings.html)
+  represents the additional underlyings of an option and the shares per contract (SPC) of each
+
+- [x] [CFI](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.CFI.html)
+  represents and deciphers a Classification of Financial Instruments code (ISO 10962)
+
+- [x] [PriceIncrements](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.PriceIncrements.html)
+  represents the price increments of an instrument and rounds and steps prices by them, with
+  [RoundingMode](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.RoundingMode.html)
