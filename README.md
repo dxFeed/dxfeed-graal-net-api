@@ -207,6 +207,8 @@ Is supported in the Rosetta 2 x64 emulator.
 
 * .NET compatible with .NET Standard 2.0 (not required for self-contained assemblies)
 
+These are the requirements of the library. The self-contained tools from the release have their own, see [Tools](#tools).
+
 ## Installation
 
 Add the `DxFeed.Graal.Net` package to your project using the NuGet package manager.
@@ -375,7 +377,12 @@ To familiarize with the dxLink protocol, please click [here](https://demo.dxfeed
 [Tools](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/)
 is a collection of utilities that allow you to subscribe to various market events for the specified symbols. The tools
 can be downloaded from [Release](https://github.com/dxFeed/dxfeed-graal-net-api/releases)
-(including self-contained versions, that do not require .NET installation):
+(including self-contained versions, that do not require .NET installation).
+The self-contained tools are .NET 10 applications, so they run only on the OS versions that
+[.NET 10 supports](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md), which may be newer than
+the [requirements](#requirements) of the library (on macOS, for example).
+
+The tools:
 
 * [Connect](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Connect/ConnectTool.cs)
   connects to the specified address(es) and subscribes to the specified events with the specified symbol
