@@ -7,7 +7,7 @@
     <CodeAnalysisRuleSet>$(SolutionDir)/StyleCop.xml</CodeAnalysisRuleSet>
     <OutputPath>$(SolutionDir)/artifacts/$(Configuration)/Samples/</OutputPath>
     <OutDir>$(OutputPath)</OutDir>
-    <TargetFrameworks>net6.0</TargetFrameworks>
+    <TargetFrameworks>net10.0</TargetFrameworks>
     <BuildPassReferences>false</BuildPassReferences>
     <AllowParallelCompileInReferencedProjects>false</AllowParallelCompileInReferencedProjects>
     <UseCommonOutputDir>true</UseCommonOutputDir>

@@ -32,7 +32,7 @@ sample: schedule.properties.zip  sample.ipf.zip  IBM  2011-05-26-14:15:00");
 
         UpdateScheduleDefaults(args[0]);
         var profiles = LoadInstrumentProfiles(args[1]);
-        CheckAllSchedules(profiles.Values);
+        CheckAllSchedules(profiles);
         var symbol = args[2];
         if (!profiles.TryGetValue(symbol, out var profile))
         {
@@ -84,10 +84,10 @@ sample: schedule.properties.zip  sample.ipf.zip  IBM  2011-05-26-14:15:00");
         return profiles;
     }
 
-    private static void CheckAllSchedules(ICollection<InstrumentProfile> profiles)
+    private static void CheckAllSchedules(Dictionary<string, InstrumentProfile> profiles)
     {
         var successes = 0;
-        foreach (var profile in profiles)
+        foreach (var profile in profiles.Values)
         {
             try
             {
