@@ -158,7 +158,7 @@ public class DXEndpointTest
         var resultSymbols = subscription.GetSymbols();
         Assert.That(new HashSet<object>(symbols).SetEquals(resultSymbols));
         subscription.Clear();
-        Assert.That(subscription.GetSymbols().Any(), Is.False);
+        Assert.That(subscription.GetSymbols(), Is.Empty);
         subscription.SetSymbols(symbols.ToArray());
         Assert.That(new HashSet<object>(symbols).SetEquals(resultSymbols));
         subscription.AddSymbols(symbols);

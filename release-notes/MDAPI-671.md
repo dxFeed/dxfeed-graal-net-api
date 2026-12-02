@@ -1,0 +1,5 @@
+* **\[MDAPI-671]\[.NET]** The package targets `netstandard2.0`, `net8.0` and `net10.0`; the `net6.0`, `net7.0` and
+  `net9.0` builds are removed. The public API is the same in every build.
+    * An application for .NET 6 or 7 now takes the `netstandard2.0` build, one for .NET 9 takes the `net8.0` build,
+      one for .NET 10 or later takes the `net10.0` build.
+    * The tests run on .NET Framework 4.6.2 and 4.8.1, .NET 8, 10 and 11; the repository builds with the .NET 11 SDK.
