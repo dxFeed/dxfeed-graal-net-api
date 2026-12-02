@@ -230,7 +230,7 @@ Add the `DxFeed.Graal.Net` package to your project using the NuGet package manag
 
 #### Using VSCode:
 
-1. Create a new project: `dotnet new console --framework net6.0 --use-program-main`
+1. Create a new project: `dotnet new console --framework net10.0 --use-program-main`
 2. Add the DxFeed.Graal.Net package to your project: `dotnet add package DxFeed.Graal.Net`
 3. Copy and paste the following code into the `Program.cs` file:
 

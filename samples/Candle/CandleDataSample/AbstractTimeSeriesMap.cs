@@ -38,7 +38,7 @@ internal abstract class AbstractTimeSeriesMap<T> : ClassMap<T>
             return 0;
         }
 
-        var i = text.IndexOf("=", StringComparison.Ordinal);
+        var i = text.IndexOf('=');
         var textFlags = text.Substring(i + 1).Split(',');
         var flags = 0;
         foreach (var textFlag in textFlags)
@@ -70,7 +70,7 @@ internal abstract class AbstractTimeSeriesMap<T> : ClassMap<T>
     /// Custom type converter to handle string fields, converting "\NULL" to null.
     /// </summary>
     [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by CsvHelper")]
-    protected class StringConverter : DefaultTypeConverter
+    protected sealed class StringConverter : DefaultTypeConverter
     {
         /// <summary>
         /// Converts a string field to its corresponding object representation.
@@ -87,7 +87,7 @@ internal abstract class AbstractTimeSeriesMap<T> : ClassMap<T>
     /// Custom type converter to handle event time fields, converting them to Unix time in milliseconds.
     /// </summary>
     [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by CsvHelper")]
-    protected class EventTimeConverter : DefaultTypeConverter
+    protected sealed class EventTimeConverter : DefaultTypeConverter
     {
         /// <summary>
         /// Converts a string representation of event time to Unix time in milliseconds.
@@ -104,7 +104,7 @@ internal abstract class AbstractTimeSeriesMap<T> : ClassMap<T>
     /// Custom type converter to handle fields representing both time and sequence.
     /// </summary>
     [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by CsvHelper")]
-    protected class TimeAndSequenceConverter : DefaultTypeConverter
+    protected sealed class TimeAndSequenceConverter : DefaultTypeConverter
     {
         /// <summary>
         /// Converts a string representation of time and sequence to a combined Index value.

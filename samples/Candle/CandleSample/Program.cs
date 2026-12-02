@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Samples;
 ///     This sample class demonstrates subscription to candle events.
 ///     The sample configures via command line, subscribes to candle events and prints received data.
 /// </summary>
-internal abstract class Program
+internal abstract partial class Program
 {
     private const int HostIndex = 0;
     private const int SymbolIndex = 1;
@@ -102,8 +102,7 @@ internal abstract class Program
                     continue;
                 }
 
-                const string KEY_VALUE_REGEX = @"([a-z]+)(=)([a-z]+|\d+\.?\d*)";
-                var match = Regex.Match(args[i], KEY_VALUE_REGEX, RegexOptions.IgnoreCase);
+                var match = KeyValueRegex().Match(args[i]);
 
                 if (match.Groups.Count < 4 || !match.Success)
                 {
@@ -194,4 +193,7 @@ internal abstract class Program
             }
         }
     }
+
+    [GeneratedRegex(@"([a-z]+)(=)([a-z]+|\d+\.?\d*)", RegexOptions.IgnoreCase)]
+    private static partial Regex KeyValueRegex();
 }

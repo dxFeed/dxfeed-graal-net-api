@@ -36,11 +36,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # global.json picks SDK 11 (at least the newest test target); the runtimes are those of the test targets.
+      # 6.0 and 9.0 run the netstandard2.0 and net8.0 builds that applications on them get.
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
+            6.0.x
             8.0.x
+            9.0.x
             10.0.x
             11.0.x
 
@@ -61,6 +64,17 @@ jobs:
 
       - name: Pack Project
         run: dotnet pack src/DxFeed.Graal.Net -c Release
+
+      # The single-file tools as publish.csx builds them for a release, run from another directory: "Qds help" loads
+      # the native library from the bundle.
+      - name: Test Single-File Tools
+        shell: bash
+        run: |
+          dotnet publish src/DxFeed.Graal.Net.Tools --framework net10.0 -r ${{ matrix.OS_NAME }} \
+            -o "$RUNNER_TEMP/tools" -c Release --self-contained true -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false
+          cd "$RUNNER_TEMP"
+          ./tools/DxFeed.Graal.Net.Tools Qds help
 
   release_scripts:
     name: Release Scripts & Notes

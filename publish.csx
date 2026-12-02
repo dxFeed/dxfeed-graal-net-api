@@ -13,7 +13,7 @@ var platforms = new List<string>(){"win-x64", "linux-x64", "osx-x64", "osx-arm64
 void PublishTools()
 {
     var name = "DxFeed.Graal.Net.Tools";
-    var framework = "net8.0";
+    var framework = "net10.0";
     var project = FindProject(name);
 
     PublishProjects(new[] { project }, name, framework, true);
@@ -22,7 +22,7 @@ void PublishTools()
 void PublishSamples()
 {
     var name = "Samples";
-    var framework = "net6.0";
+    var framework = "net10.0";
     var projects = FindAllProjectInDirectory("samples");
 
     PublishProjects(projects, name, framework, false);
