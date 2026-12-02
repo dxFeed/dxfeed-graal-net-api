@@ -109,11 +109,22 @@ public class OrderSourceTest
             Assert.That(source.IsPublishable(typeof(OtcMarketsOrder)), Is.EqualTo(otcMarketsOrder));
             Assert.That(source.IsPublishable(typeof(SpreadOrder)), Is.EqualTo(spreadOrder));
             Assert.That(source.IsFullOrderBook, Is.EqualTo(fullOrderBook));
-            if (id != 0)
-            {
-                Assert.That(OrderSource.ValueOf(id), Is.SameAs(source));
-            }
+            Assert.That(OrderSource.ValueOf(id), Is.SameAs(source));
         });
+    }
+
+    // NuamOrder (0x20) and OrderImbalance (0x40) have no event type in the .NET API, so IsPublishable cannot show
+    // these flags; read them directly to keep the Java values.
+    [TestCase("DEFAULT", 0x7F)]
+    [TestCase("NTV", 0x51)]
+    [TestCase("ARCA", 0x41)]
+    [TestCase("NUAM", 0x71)]
+    [TestCase("nuam", 0x21)]
+    public void PublishFlags_WithoutDotNetEventTypes_MatchJava(string name, int pubFlags)
+    {
+        var source = OrderSource.ValueOf(name);
+        var field = typeof(OrderSource).GetField("_pubFlags", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.That(field!.GetValue(source), Is.EqualTo(pubFlags));
     }
 
     [Test]
