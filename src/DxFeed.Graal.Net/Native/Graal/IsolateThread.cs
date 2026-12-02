@@ -31,6 +31,15 @@ internal sealed class IsolateThread
     private static readonly int ThreadExitCallbackId = ThreadExitManager.RegisterCallback(OnThreadExit);
 
     /// <summary>
+    /// Whether attached threads detach in the thread exit callback.
+    /// The .NET 9 runtime and later destroy the thread state before the callback runs,
+    /// and the callback, being managed code, would fail the process; there, a thread stays attached.
+    /// The runtime decides, not the target framework of the build: an application built for .NET 8 or earlier
+    /// may run on a later runtime (roll forward). .NET Framework and Mono report version 4.
+    /// </summary>
+    private static readonly bool IsThreadExitCallbackEnabled = Environment.Version.Major < 9;
+
+    /// <summary>
     /// Opaque pointer to such a structure can be passed to an entry point as the execution context,
     /// requiring that the calling thread has been attached to that isolate.
     /// </summary>
@@ -81,12 +90,11 @@ internal sealed class IsolateThread
             // Attach a thread only when the thread has not yet been attached.
             ErrorCheck.SafeCall(GraalAttachThread(isolate, out threadHandle));
 
-#if NET9_0_OR_GREATER
-// Temporarily disable callback for the thread until the workaround is implemented.
-#else
-            // Enable the thread exit callback with the current handle.
-            ThreadExitManager.EnableCallbackForCurrentThread(ThreadExitCallbackId, threadHandle);
-#endif
+            // Enable the thread exit callback with the current handle, where the runtime allows it.
+            if (IsThreadExitCallbackEnabled)
+            {
+                ThreadExitManager.EnableCallbackForCurrentThread(ThreadExitCallbackId, threadHandle);
+            }
         }
 
         return new IsolateThread(threadHandle);
