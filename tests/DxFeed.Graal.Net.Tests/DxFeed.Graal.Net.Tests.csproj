@@ -5,6 +5,8 @@
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- The tests use the experimental API (LoginHandler, LoginRequest). -->
+    <NoWarn>$(NoWarn);DXFEED0001</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
