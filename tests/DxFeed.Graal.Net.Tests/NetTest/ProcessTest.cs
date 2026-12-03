@@ -181,7 +181,8 @@ public class ProcessTest : LoopbackTestBase
     public void TwoSigintsInARowEndTheProcessAtOnce()
     {
         // Whether the second signal comes before the run has ended is a race: either the default action kills the
-        // process (a non-zero code), or the run has ended already and the summary is complete.
+        // process (a non-zero code), or the run has ended already and the summary is complete. SignalHandlersTest pins
+        // the decision itself: only the first signal cancels the default action.
         IgnoreWithoutPosixSignals();
         var (child, summary) = StartProducer("twice.json");
         using (child)

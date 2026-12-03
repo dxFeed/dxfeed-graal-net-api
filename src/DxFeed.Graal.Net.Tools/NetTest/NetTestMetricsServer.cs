@@ -221,6 +221,11 @@ public sealed class NetTestMetricsServer : IDisposable
             {
                 client = _listener.AcceptTcpClient();
             }
+            catch (SocketException e) when (IsDroppedClient(e) && Volatile.Read(ref _disposed) == 0)
+            {
+                // A client that went away before it was accepted: the server goes on.
+                continue;
+            }
             catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException)
             {
                 return;
@@ -232,13 +237,18 @@ public sealed class NetTestMetricsServer : IDisposable
                 {
                     Handle(client);
                 }
-                catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
+                catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException
+                                              or InvalidOperationException)
                 {
-                    // The client went away: the next one is served.
+                    // The client went away (GetStream of a closed socket throws InvalidOperationException): the next
+                    // one is served.
                 }
             }
         }
     }
+
+    private static bool IsDroppedClient(SocketException e) =>
+        e.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted;
 
     private void Handle(TcpClient client)
     {

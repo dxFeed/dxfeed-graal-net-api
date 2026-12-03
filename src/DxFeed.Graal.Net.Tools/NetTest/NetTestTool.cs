@@ -102,12 +102,16 @@ public sealed class NetTestTool : AbstractTool
     /// <c>stopped_by_signal</c>; a handler never calls the library. A second signal is left to the default action, so
     /// that a run that does not stop in time can still be killed.
     /// </summary>
-    private sealed class SignalHandlers : IDisposable
+    public sealed class SignalHandlers : IDisposable
     {
         private readonly NetTestStop _stop;
         private readonly PosixSignalRegistration? _termination;
         private int _signals;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SignalHandlers"/> class and installs the handlers.
+        /// </summary>
+        /// <param name="stop">The stop that the first signal requests.</param>
         public SignalHandlers(NetTestStop stop)
         {
             _stop = stop;
@@ -122,6 +126,22 @@ public sealed class NetTestTool : AbstractTool
             }
         }
 
+        /// <summary>
+        /// Takes a signal: requests the stop on the first one. The handlers call it; tests call it without a signal.
+        /// </summary>
+        /// <returns>True for the first signal, which cancels the default action; false for a later one.</returns>
+        public bool First()
+        {
+            if (Interlocked.Increment(ref _signals) != 1)
+            {
+                return false;
+            }
+
+            _stop.RequestBySignal();
+            return true;
+        }
+
+        /// <inheritdoc/>
         public void Dispose()
         {
             Console.CancelKeyPress -= OnCancelKeyPress;
@@ -133,20 +153,5 @@ public sealed class NetTestTool : AbstractTool
 
         private void OnTermination(PosixSignalContext context) =>
             context.Cancel = First();
-
-        /// <summary>
-        /// Requests the stop on the first signal.
-        /// </summary>
-        /// <returns>True for the first signal, which cancels the default action; false for a later one.</returns>
-        private bool First()
-        {
-            if (Interlocked.Increment(ref _signals) != 1)
-            {
-                return false;
-            }
-
-            _stop.RequestBySignal();
-            return true;
-        }
     }
 }

@@ -103,6 +103,13 @@ public class MetricsServerTest
     }
 
     [Test]
+    public void HeadEndedByBareLineFeedsIsServed()
+    {
+        using var server = Start();
+        Assert.That(Exchange(server, "GET /metrics HTTP/1.0\nHost: x\n\n"), Does.StartWith("HTTP/1.0 200 OK"));
+    }
+
+    [Test]
     public void OtherMethodsGet405WithAllow()
     {
         using var server = Start();
