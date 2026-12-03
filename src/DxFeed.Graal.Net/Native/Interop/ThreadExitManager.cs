@@ -119,7 +119,24 @@ internal static class ThreadExitManager
     /// <exception cref="InvalidOperationException">If error occured.</exception>
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
     public static int RegisterCallback(ThreadExitCallback callback) =>
-        RegisterCallbackDelegate(Marshal.GetFunctionPointerForDelegate(callback));
+        RegisterNativeCallback(Marshal.GetFunctionPointerForDelegate(callback));
+
+    /// <summary>
+    /// Registers a native function as the thread exit callback.
+    /// The function takes the thread-local value as its only argument; its result, if any, is ignored.
+    /// No managed code runs when the thread exits, so the function may run after the runtime has destroyed
+    /// the managed state of the thread.
+    /// </summary>
+    /// <param name="callbackPtr">The address of the native function.</param>
+    /// <returns>
+    /// Returns id which can be passed to
+    /// <see cref="UnregisterCallback"/> for unregister
+    /// and  <see cref="EnableCallbackForCurrentThread"/> for enable callback.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">If error occured.</exception>
+    /// <exception cref="NotSupportedException">If current OS not supported.</exception>
+    public static int RegisterNativeCallback(nint callbackPtr) =>
+        RegisterCallbackDelegate(callbackPtr);
 
     /// <summary>
     /// Unregisters thread exit callback that has been registers with <see cref="RegisterCallback"/>.
