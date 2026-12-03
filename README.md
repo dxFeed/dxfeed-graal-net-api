@@ -586,6 +586,9 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 - [x] [DXFeedSubscription](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXFeedSubscription.html)
   is a subscription for a set of symbols and event types
 
+- [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
+  lets a thread of the application poll the events of a subscription instead of receiving them in a listener
+
 - [x] [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance
 - [x] [GetTimeSeriesPromise](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getTimeSeriesPromise-java.lang.Class-java.lang.Object-long-long-)
@@ -635,3 +638,7 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 - [x] [BuildInfo](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.BuildInfo.html)
   tells how the Graal Native SDK library was built and what runs it: the QDS version, the runtime vendor, the target
   machine and the garbage collectors
+- [x] [SdkVersion](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.SdkVersion.html)
+  gives the version of the Graal Native SDK release of the loaded native library
+- [x] [IsolateArguments](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.IsolateArguments.html)
+  sets the arguments that the Graal isolate is created with, such as the heap size (`-Xmx`) and runtime options
