@@ -451,6 +451,10 @@ The tool has all four optional features of the specification:
 host); port 0 takes a free port, printed in the `{*NetTestMetrics-<name>*}` line. Ctrl+C (SIGINT) and SIGTERM end the run like
 `--duration`, with the last block, the summary and exit code 0; a second signal ends the process at once.
 
+Credentials in the address (the token of `login=`, `password=`, the password of `auth=` and of `user:password@`) and
+in the `-D` properties named like a password or a token are shown as `***` in the summary file and in the `NetTest:`
+messages; the log of the native library on stderr is not filtered and may still name the login token.
+
 #### Differences from the specification
 
 - A generator stuck in a publishing call (with `STREAM_PUBLISHER` on a full buffer) is not interrupted: .NET cannot

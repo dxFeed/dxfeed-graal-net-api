@@ -6,6 +6,8 @@
       endpoint and the exit codes of the NetTest of the other dxFeed APIs. It has the optional features `isolate`
       (`-X` options), `legacy`, `quote` and `delivery` (`--delivery poll`); see the README for its differences from
       the specification.
+        * Credentials in the address and in the `-D` properties are shown as `***` in the summary file and in the
+          messages of the tool.
     * `EventQueue` lets a thread of the application poll the events of a `DXFeedSubscription` instead of receiving
       them in a listener on a thread of the native library: `Poll(timeout, maxEvents)` returns the events in order, an
       empty list after the timeout and `null` once the subscription or the queue is closed. Until the next poll the

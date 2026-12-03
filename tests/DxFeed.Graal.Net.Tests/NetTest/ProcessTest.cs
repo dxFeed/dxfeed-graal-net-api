@@ -73,6 +73,36 @@ public class ProcessTest : LoopbackTestBase
         });
     }
 
+    [TestCase("127.0.0.1:{0}[login=entitle:SECRETTOKEN42]", 0)]
+    [TestCase("alice:SECRETPASS43@127.0.0.1:{0}", 1)]
+    public void TheCredentialsOfTheAddressStayOutOfTheSummaryAndTheLinesOfTheTool(string address, int exitCode)
+    {
+        // The native log of the library on stderr may name the login; the lines of the tool and the summary may not.
+        var summary = Path.Combine(WorkDirectory, "credentials.json");
+        using var child = Child.Start(
+            "c",
+            string.Format(CultureInfo.InvariantCulture, address, TestNetwork.GetFreePort()),
+            "-S",
+            "10",
+            "--duration",
+            "3s",
+            "--summary",
+            summary);
+        child.AssertExit(exitCode);
+        var document = ReadSummary(summary);
+        var lines = child.Stderr.Split('\n').Where(line => line.StartsWith("NetTest:", StringComparison.Ordinal)).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(document.GetRawText(), Does.Not.Contain("SECRET"));
+            Assert.That(lines, Has.None.Contains("SECRET"));
+            Assert.That(child.Stdout, Does.Not.Contain("SECRET"));
+        });
+        if (exitCode != 0)
+        {
+            Assert.That(lines, Has.Some.Contains("alice:***"), child.Describe());
+        }
+    }
+
     [Test]
     public void AConsumerEndsWithNanoMissingWhenTheProducerHasNoNanoseconds()
     {
