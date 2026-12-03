@@ -50,7 +50,9 @@ public sealed class BuildInfo
     public string? March { get; }
 
     /// <summary>
-    /// Gets the names of the garbage collectors of the runtime, separated by <c>", "</c>.
+    /// Gets the names of the garbage collectors of the runtime, separated by <c>", "</c>. When the runtime names none,
+    /// as the G1 garbage collector of <c>DxFeed.Graal.Native.Oracle.G1</c>, the garbage collector of the build, such as
+    /// <c>G1 GC</c> (Graal Native SDK 3.20.0 and later; <c>null</c> before).
     /// </summary>
     public string? Gc { get; }
 

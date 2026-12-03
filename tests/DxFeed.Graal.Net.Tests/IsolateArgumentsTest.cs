@@ -22,7 +22,7 @@ public class IsolateArgumentsTest
     /// <summary>
     /// The version of the DxFeed.Graal.Native package in src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj.
     /// </summary>
-    private const string PinnedNativeVersion = "3.19.0";
+    private const string PinnedNativeVersion = "3.20.0";
 
     private const int HostCreated = 0;
     private const int HostGraalError = 3;

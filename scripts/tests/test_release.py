@@ -185,8 +185,6 @@ class SetVersionsTest(unittest.TestCase):
         release.PROPS: ("<Project>\n  <PropertyGroup>\n    <AssemblyVersion>8.1.0</AssemblyVersion>\n"
                         "    <FileVersion>8.1.0.0</FileVersion>\n    <Version>8.1.0</Version>\n"
                         "  </PropertyGroup>\n</Project>\n"),
-        release.README: ("[![Nuget](https://img.shields.io/badge/nuget-8.1.0-blue)]"
-                         "(https://www.nuget.org/packages/DxFeed.Graal.Net/)\n"),
     }
 
     def test_all_places(self):
@@ -196,7 +194,6 @@ class SetVersionsTest(unittest.TestCase):
         self.assertIn("<Version>9.0.0-rc1</Version>", result[release.PROPS])
         self.assertIn("<AssemblyVersion>9.0.0</AssemblyVersion>", result[release.PROPS])
         self.assertIn("<FileVersion>9.0.0.0</FileVersion>", result[release.PROPS])
-        self.assertIn("badge/nuget-9.0.0--rc1-blue)", result[release.README])
         self.assertIn("Directory.Build.props: AssemblyVersion 8.1.0 -> 9.0.0", messages)
 
     def test_release_after_a_pre_release(self):
@@ -204,7 +201,7 @@ class SetVersionsTest(unittest.TestCase):
         result, _ = release.set_versions(files, Version.parse("v9.0.0"))
 
         self.assertEqual(result[release.VERSION_TXT], "9.0.0\n")
-        self.assertIn("badge/nuget-9.0.0-blue)", result[release.README])
+        self.assertIn("<Version>9.0.0</Version>", result[release.PROPS])
 
     def test_places_of_the_repository(self):
         # Every file of the repository keeps exactly one place of each version.

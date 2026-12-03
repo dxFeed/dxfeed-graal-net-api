@@ -12,12 +12,13 @@ and [dxFeed Java API](https://docs.dxfeed.com/dxfeed/api/overview-summary.html) 
 :information_source: If you already use [dxFeed .NET API](https://github.com/dxFeed/dxfeed-net-api), please see
 the [Overview](#overview) section.<br>
 
+[![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.20.0-yellow)](https://www.nuget.org/packages/DxFeed.Graal.Native/3.20.0)
 ![Build](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/build.yml/badge.svg)
 ![CodeQL](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/codeql.yml/badge.svg)
 ![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20osx--x64%20%7C%20osx--arm64-lightgrey)
 [![NET](https://img.shields.io/badge/.NET_version-netstandard2.0%20%7C%20net8.0%20%7C%20net10.0-blueviolet)](https://dotnet.microsoft.com/en-us/)
 [![Release](https://img.shields.io/github/v/release/dxFeed/dxfeed-graal-net-api)](https://github.com/dxFeed/dxfeed-graal-net-api/releases/latest)
-[![Nuget](https://img.shields.io/badge/nuget-3.1.0-blue)](https://www.nuget.org/packages/DxFeed.Graal.Net/)
+[![NuGet](https://img.shields.io/nuget/v/DxFeed.Graal.Net)](https://www.nuget.org/packages/DxFeed.Graal.Net/)
 [![License](https://img.shields.io/badge/license-MPL--2.0-orange)](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/LICENSE)
 
 ## Table of Contents
@@ -275,6 +276,13 @@ it with a library built with Oracle GraalVM at `-O3`:
 [DxFeed.Graal.Native.Oracle.G1](https://www.nuget.org/packages/DxFeed.Graal.Native.Oracle.G1/) (the G1 GC). Their pages
 on nuget.org show how to use them with `DxFeed.Graal.Net`.
 
+With `DxFeed.Graal.Native.Oracle.G1`, a wrong value of a heap or GC option passed with
+[IsolateArguments](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.IsolateArguments.html)
+(`-Xmx64q`, also `-Xms`, `-Xmn`, `-XX:MaxHeapSize`, `-XX:ParallelGCThreads` and the other options listed there), or a
+maximum heap larger than the address space, does not throw: the runtime prints one line to stderr and ends the process
+with the exit code 1. Check these values before the first call to the API. The other packages throw a
+`GraalException` for such a value.
+
 ## Usage
 
 ### How to connect to QD endpoint
@@ -395,7 +403,11 @@ The tools:
 * [LatencyTest](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/LatencyTest/LatencyTestTool.cs)
   connects to the specified address(es) and calculates latency
 * [Qds](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Qds/QdsTool.cs)
-  collection of tools ported from the Java qds-tools
+  collection of tools ported from the Java qds-tools. `connect` with a tape (`-t <file>`) and the stream or history
+  contract (`-c stream`, `-c history`) drops the oldest records not yet written when the tape falls behind the incoming
+  data, and goes on: the drops show only in the log, as "records skipped" lines and a non-zero `Dropped:` in the
+  statistics of `-s`. A text tape falls behind at a much lower feed rate than with the Java qds-tools. To record a fast
+  feed, use a binary tape or the Java qds-tools, and check the log for skipped records
 
 To run tools on macOS, it may be necessary to unquarantine them:
 

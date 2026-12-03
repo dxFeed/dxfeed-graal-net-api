@@ -21,8 +21,8 @@ package that is already published.
 
 `scripts/release.py` (Python 3: `python3 scripts/release.py ...`, `py -3` on Windows) prepares the release:
 
-- sets the version in `version.txt`, `Directory.Build.props` (`Version`; `AssemblyVersion` and `FileVersion` without
-  the pre-release part) and the NuGet badge of `README.md`;
+- sets the version in `version.txt` and `Directory.Build.props` (`Version`; `AssemblyVersion` and `FileVersion`
+  without the pre-release part); the NuGet badge of `README.md` shows the latest stable package of nuget.org by itself;
 - moves the unreleased items of `release-notes/*.md` to `ReleaseNotes.md` and puts the heading of the version above
   them;
 - commits `vX.Y.Z` and tags it.
