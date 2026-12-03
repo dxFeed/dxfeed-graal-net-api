@@ -110,6 +110,40 @@ public sealed class NetTestHistogram
     }
 
     /// <summary>
+    /// Counts the recorded values up to each bound, cumulatively, for the buckets of a Prometheus histogram. A value
+    /// counts for a bound when the lowest value equivalent to its bucket is not above the bound, so the counts are
+    /// exact to the resolution of the histogram (3 significant digits).
+    /// </summary>
+    /// <param name="boundsNanos">The inclusive bounds in nanoseconds, in ascending order.</param>
+    /// <param name="counts">Receives the count up to each bound; as long as the bounds.</param>
+    public void CumulativeCounts(ReadOnlySpan<long> boundsNanos, Span<long> counts)
+    {
+        counts.Clear();
+        var bound = 0;
+        long total = 0;
+        for (var i = 0; i < _counts.Length && bound < boundsNanos.Length; i++)
+        {
+            if (_counts[i] == 0)
+            {
+                continue;
+            }
+
+            var lowest = LowestEquivalentValue(ValueFromIndex(i));
+            while (bound < boundsNanos.Length && lowest > boundsNanos[bound])
+            {
+                counts[bound++] = total;
+            }
+
+            total += _counts[i];
+        }
+
+        for (; bound < boundsNanos.Length; bound++)
+        {
+            counts[bound] = total;
+        }
+    }
+
+    /// <summary>
     /// Forgets all recorded values.
     /// </summary>
     public void Reset()

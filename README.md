@@ -38,6 +38,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
 - [Tools](#tools)
+    * [NetTest](#nettest)
 - [Samples](#samples)
 - [Current State](#current-state)
 - [Dependencies](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/DEPENDENCIES.md)
@@ -408,12 +409,63 @@ The tools:
   data, and goes on: the drops show only in the log, as "records skipped" lines and a non-zero `Dropped:` in the
   statistics of `-s`. A text tape falls behind at a much lower feed rate than with the Java qds-tools. To record a fast
   feed, use a binary tape or the Java qds-tools, and check the log for skipped records
+* [NetTest](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/NetTest/NetTestTool.cs)
+  publishes generated events (`p`) or receives them and measures the end-to-end lag (`c`), by the NetTest specification
+  of the Graal Native SDK; see [NetTest](#nettest) below
 
 To run tools on macOS, it may be necessary to unquarantine them:
 
 ```
 sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 ```
+
+### NetTest
+
+`Tools NetTest` is the .NET API tool of the NetTest specification `nettest/1` of the Graal Native SDK 3.20.0
+([nettest.md](https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/v3.20.0/docs/wrapper-guide/nettest.md)): the
+command line, the output lines, the summary file, the `/metrics` endpoint and the exit codes are those of the NetTest of
+the other dxFeed APIs, so one stand runs and compares them. `Tools NetTest --help` (or `-h`, `-help`) prints the
+options. For example, a producer at 500,000 events per second and a consumer of the stream contract with the summary of
+each side:
+
+```shell
+Tools NetTest p :7001 -S 100000 -c stream -r */500k --duration 5m --summary producer.json
+Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --summary consumer.json
+```
+
+The tool has all four optional features of the specification:
+
+- `quote`: `--event Quote` next to `Trade` (the default) and `TimeAndSale`. The consumer measures the lag of a quote from
+  the later of its bid and ask times and the millisecond packed with its sequence.
+- `delivery`: `c --delivery poll` takes the events of each instance from an `EventQueue` on a thread of the tool
+  instead of a listener on a thread of the native library.
+- `isolate`: the `-Xmx<size>`, `-Xms<size>`, `-Xmn<size>`, `-Xss<size>` and `-XX:<option>` options go to the Graal
+  isolate when it is created (`IsolateArguments.Set`). Other `-X` arguments are command line errors. An option the
+  isolate rejects ends the tool with exit code 2 and the line `NetTest: the isolate rejected one of the options: <the
+  options>`; the tool checks the sizes itself first, since the native package built with the G1 garbage collector ends
+  the process on a wrong size.
+- `legacy`: `p --legacy` publishes through the deprecated publishing function of the native library instead of the v4
+  one.
+
+`--metrics-port [<host>:]<port>` serves the metrics of the run at `/metrics` for Prometheus (on `127.0.0.1` without a
+host); port 0 takes a free port, printed in the `{*NetTestMetrics-<name>*}` line. Ctrl+C (SIGINT) and SIGTERM end the run like
+`--duration`, with the last block, the summary and exit code 0; a second signal ends the process at once.
+
+#### Differences from the specification
+
+- A generator stuck in a publishing call (with `STREAM_PUBLISHER` on a full buffer) is not interrupted: .NET cannot
+  interrupt a thread in native code. After 5 s the tool warns, skips the wait for the processed events and closes the
+  endpoints without it.
+- `reuse_effective` of the producer summary is always `false`: the API copies the published events into the isolate,
+  so `--reuse` reuses only the .NET objects.
+- The consumer takes the receive time after the .NET API has converted the received list of events, so the lag
+  includes that conversion.
+- The time comes from `DateTime.UtcNow`, which counts in 100 ns ticks, so the nanosecond part of the published events is
+  a multiple of 100.
+- The runtime line and the runtime metrics describe the Graal isolate (its heap and garbage collections), not the .NET
+  runtime.
+- The isolate is not torn down at the end of the run, so the options of the isolate that print at its tear-down, such
+  as `-XX:+PrintGCSummary`, print nothing.
 
 ## Samples
 

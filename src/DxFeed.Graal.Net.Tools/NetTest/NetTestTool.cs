@@ -7,6 +7,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
 using DxFeed.Graal.Net.Tools.Attributes;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
@@ -57,8 +59,14 @@ public sealed class NetTestTool : AbstractTool
                 stderr.Flush();
                 return NetTestUsageError.ExitCode;
             case NetTestRunRequest request:
-                // The stop is the seam for the signal handlers of a later change.
+                // The isolate options go first: they take effect only when the isolate is created.
+                if (NetTestIsolate.Apply(request.Settings.IsolateArguments, stderr) is var rejected and not 0)
+                {
+                    return rejected;
+                }
+
                 using (var stop = new NetTestStop())
+                using (new SignalHandlers(stop))
                 {
                     var hooks = new NetTestRunHooks
                     {
@@ -86,5 +94,64 @@ public sealed class NetTestTool : AbstractTool
         helpScreen.AddUsage(ToolInfo.Usage);
         helpScreen.AddPostOptionsLines(NetTestHelp.OptionLines);
         return helpScreen;
+    }
+
+    /// <summary>
+    /// The handlers of Ctrl+C, Ctrl+Break (<see cref="Console.CancelKeyPress"/>) and SIGTERM. The first signal only
+    /// cancels the default action and requests the stop of the run, which ends like after the duration with the status
+    /// <c>stopped_by_signal</c>; a handler never calls the library. A second signal is left to the default action, so
+    /// that a run that does not stop in time can still be killed.
+    /// </summary>
+    public sealed class SignalHandlers : IDisposable
+    {
+        private readonly NetTestStop _stop;
+        private readonly PosixSignalRegistration? _termination;
+        private int _signals;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SignalHandlers"/> class and installs the handlers.
+        /// </summary>
+        /// <param name="stop">The stop that the first signal requests.</param>
+        public SignalHandlers(NetTestStop stop)
+        {
+            _stop = stop;
+            Console.CancelKeyPress += OnCancelKeyPress;
+            try
+            {
+                _termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnTermination);
+            }
+            catch (PlatformNotSupportedException)
+            {
+                // No SIGTERM on this platform: Ctrl+C still works.
+            }
+        }
+
+        /// <summary>
+        /// Takes a signal: requests the stop on the first one. The handlers call it; tests call it without a signal.
+        /// </summary>
+        /// <returns>True for the first signal, which cancels the default action; false for a later one.</returns>
+        public bool First()
+        {
+            if (Interlocked.Increment(ref _signals) != 1)
+            {
+                return false;
+            }
+
+            _stop.RequestBySignal();
+            return true;
+        }
+
+        /// <inheritdoc/>
+        public void Dispose()
+        {
+            Console.CancelKeyPress -= OnCancelKeyPress;
+            _termination?.Dispose();
+        }
+
+        private void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e) =>
+            e.Cancel = First();
+
+        private void OnTermination(PosixSignalContext context) =>
+            context.Cancel = First();
     }
 }

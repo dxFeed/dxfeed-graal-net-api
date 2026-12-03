@@ -138,6 +138,16 @@ jobs:
           unzip -q "${zips[0]}" -d "$RUNNER_TEMP/tools"
           cd "$RUNNER_TEMP"
           ./tools/DxFeed.Graal.Net.Tools Qds help
+          # The isolate options reach the single-file tool: an accepted one runs the tool, an unknown one is rejected.
+          ./tools/DxFeed.Graal.Net.Tools NetTest p :17011 -S 10 -Xmx256m --duration 2s
+          set +e
+          ./tools/DxFeed.Graal.Net.Tools NetTest p :17011 -S 10 -XX:+NoSuchOption
+          code=$?
+          set -e
+          if [ "$code" -ne 2 ]; then
+            echo "::error::NetTest with an unknown isolate option must exit with 2, got $code"
+            exit 1
+          fi
 
   github_release:
     name: GitHub Release

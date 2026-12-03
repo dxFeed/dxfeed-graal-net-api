@@ -1,5 +1,11 @@
-* **\[MDAPI-656]\[.NET]** Added the event queue of a subscription, the arguments of the Graal isolate and the version
-  of the Graal Native SDK; fixed the time of a received `Quote` and the `TimeNanos` setters.
+* **\[MDAPI-656]\[.NET]** Added the `NetTest` tool of the NetTest specification `nettest/1` of the Graal Native SDK,
+  the event queue of a subscription, the arguments of the Graal isolate and the version of the Graal Native SDK; fixed
+  the time of a received `Quote` and the `TimeNanos` setters.
+    * `Tools NetTest p|c <address> -S <symbols> [options]` publishes generated `Trade`, `TimeAndSale` or `Quote` events
+      or receives them and measures the end-to-end lag, with the output lines, the summary file, the `/metrics`
+      endpoint and the exit codes of the NetTest of the other dxFeed APIs. It has the optional features `isolate`
+      (`-X` options), `legacy`, `quote` and `delivery` (`--delivery poll`); see the README for its differences from
+      the specification.
     * `EventQueue` lets a thread of the application poll the events of a `DXFeedSubscription` instead of receiving
       them in a listener on a thread of the native library: `Poll(timeout, maxEvents)` returns the events in order, an
       empty list after the timeout and `null` once the subscription or the queue is closed. Until the next poll the
