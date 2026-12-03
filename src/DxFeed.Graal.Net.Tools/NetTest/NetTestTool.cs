@@ -7,6 +7,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
 using DxFeed.Graal.Net.Tools.Attributes;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
@@ -63,8 +65,8 @@ public sealed class NetTestTool : AbstractTool
                     return rejected;
                 }
 
-                // The stop is the seam for the signal handlers of a later change.
                 using (var stop = new NetTestStop())
+                using (new SignalHandlers(stop))
                 {
                     var hooks = new NetTestRunHooks
                     {
@@ -92,5 +94,59 @@ public sealed class NetTestTool : AbstractTool
         helpScreen.AddUsage(ToolInfo.Usage);
         helpScreen.AddPostOptionsLines(NetTestHelp.OptionLines);
         return helpScreen;
+    }
+
+    /// <summary>
+    /// The handlers of Ctrl+C, Ctrl+Break (<see cref="Console.CancelKeyPress"/>) and SIGTERM. The first signal only
+    /// cancels the default action and requests the stop of the run, which ends like after the duration with the status
+    /// <c>stopped_by_signal</c>; a handler never calls the library. A second signal is left to the default action, so
+    /// that a run that does not stop in time can still be killed.
+    /// </summary>
+    private sealed class SignalHandlers : IDisposable
+    {
+        private readonly NetTestStop _stop;
+        private readonly PosixSignalRegistration? _termination;
+        private int _signals;
+
+        public SignalHandlers(NetTestStop stop)
+        {
+            _stop = stop;
+            Console.CancelKeyPress += OnCancelKeyPress;
+            try
+            {
+                _termination = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnTermination);
+            }
+            catch (PlatformNotSupportedException)
+            {
+                // No SIGTERM on this platform: Ctrl+C still works.
+            }
+        }
+
+        public void Dispose()
+        {
+            Console.CancelKeyPress -= OnCancelKeyPress;
+            _termination?.Dispose();
+        }
+
+        private void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e) =>
+            e.Cancel = First();
+
+        private void OnTermination(PosixSignalContext context) =>
+            context.Cancel = First();
+
+        /// <summary>
+        /// Requests the stop on the first signal.
+        /// </summary>
+        /// <returns>True for the first signal, which cancels the default action; false for a later one.</returns>
+        private bool First()
+        {
+            if (Interlocked.Increment(ref _signals) != 1)
+            {
+                return false;
+            }
+
+            _stop.RequestBySignal();
+            return true;
+        }
     }
 }

@@ -20,7 +20,7 @@ namespace DxFeed.Graal.Net.Tools.NetTest;
 #pragma warning disable SA1402
 
 /// <summary>
-/// The seams of a run: what a test replaces, and where a later part of the tool (the metrics server) takes the samples.
+/// The seams of a run: what a test replaces and observes.
 /// </summary>
 public sealed class NetTestRunHooks
 {
@@ -93,6 +93,10 @@ public sealed class NetTestRun
     private NetTestStatus _failureStatus = NetTestStatus.Ok;
     private string? _failure;
     private bool _stuck;
+    private NetTestMetricsServer? _metrics;
+    private NetTestToolInfo? _info;
+    private NetTestPublishCounters? _publish;
+    private NetTestLagInterval? _runLags;
 
     private NetTestRun(
         NetTestSettings settings,
@@ -128,24 +132,31 @@ public sealed class NetTestRun
     {
         var output = new Output(stdout, stderr);
         var run = new NetTestRun(settings, stop, output, clock, hooks ?? new NetTestRunHooks());
-        var result = run.Run();
-        if (result.Error != null)
+        try
         {
-            output.Error($"{ToolName}: {result.Error}");
-        }
-
-        if (settings.SummaryFile is { } file)
-        {
-            var info = run._hooks.Info ?? NetTestToolInfo.Read();
-            var failure = NetTestSummary.Write(file, NetTestSummary.Format(settings, info, result));
-            if (failure != null)
+            var result = run.Run();
+            if (result.Error != null)
             {
-                output.Error($"{ToolName}: cannot write the summary file '{file}': {failure}");
-                return 1;
+                output.Error($"{ToolName}: {result.Error}");
             }
-        }
 
-        return result.Status.ExitCode();
+            if (settings.SummaryFile is { } file)
+            {
+                var failure = NetTestSummary.Write(file, NetTestSummary.Format(settings, run.GetInfo(), result));
+                if (failure != null)
+                {
+                    output.Error($"{ToolName}: cannot write the summary file '{file}': {failure}");
+                    return 1;
+                }
+            }
+
+            return result.Status.ExitCode();
+        }
+        finally
+        {
+            // After the summary: a scrape during the end of the run still gets the last text.
+            run._metrics?.Dispose();
+        }
     }
 
     private static DXEndpoint.Role ToRole(NetTestRole role) =>
@@ -217,6 +228,11 @@ public sealed class NetTestRun
 
     private NetTestRunResult RunCore(long start)
     {
+        if (_s.MetricsPort is { } metricsPort && StartMetrics(metricsPort) is { } metricsError)
+        {
+            return Ended(NetTestStatus.Error, metricsError, start);
+        }
+
         try
         {
             foreach (var property in _s.Properties)
@@ -242,6 +258,77 @@ public sealed class NetTestRun
         return _s.Mode == NetTestMode.Producer
             ? RunProducer(symbols, start)
             : RunConsumer(symbols, start);
+    }
+
+    private NetTestToolInfo GetInfo() =>
+        _info ??= _hooks.Info ?? NetTestToolInfo.Read();
+
+    /// <summary>
+    /// Binds the metrics port, before the symbols and before any endpoint, prints the metrics line and serves the empty
+    /// exposition until the first sample.
+    /// </summary>
+    /// <param name="port">The port.</param>
+    /// <returns>Null when the server runs, else the reason.</returns>
+    private string? StartMetrics(int port)
+    {
+        if (!NetTestMetricsServer.TryStart(_s.Name, _s.MetricsHost, port, out var server, out var error))
+        {
+            return error;
+        }
+
+        _metrics = server;
+        _runLags = _s.Mode == NetTestMode.Consumer ? new NetTestLagInterval() : null;
+        _output.Out(NetTestLines.MetricsLine(_s.Name, server!.Host, server.Port) + Environment.NewLine);
+        server.Update(NetTestExposition.Render(MetricsInput(null, null)));
+        return null;
+    }
+
+    /// <summary>
+    /// The hook of the statistics thread: renders the exposition of the sample. The server thread only serves the
+    /// cached text, so it never calls the library.
+    /// </summary>
+    private void PublishMetrics(NetTestSample sample, NetTestIntervalTaken taken)
+    {
+        if (taken.Lags is { } lags)
+        {
+            _runLags?.Add(lags);
+        }
+
+        _metrics?.Update(NetTestExposition.Render(MetricsInput(sample, taken)));
+    }
+
+    private NetTestMetricsInput MetricsInput(NetTestSample? sample, NetTestIntervalTaken? taken)
+    {
+        var records = new long[_s.Instances];
+        var connections = new int[_s.Instances];
+        if (sample != null)
+        {
+            for (var i = 0; i < records.Length; i++)
+            {
+                records[i] = i < sample.Instances.Count ? sample.Instances[i].Records : 0;
+                connections[i] = i < sample.InstanceConnections.Count ? sample.InstanceConnections[i] : 0;
+            }
+        }
+
+        var info = GetInfo();
+        return new NetTestMetricsInput
+        {
+            Side = _s.Mode,
+            Name = _s.Name,
+            Version = NetTestSummary.ToolVersion(),
+            SdkVersion = info.SdkVersion,
+            Role = NetTestSummary.RoleName(_s.Role),
+            Event = _s.Event.ToString(),
+            Collector = _s.Collector?.ToString().ToLowerInvariant(),
+            InstanceRecords = records,
+            InstanceConnections = connections,
+            Lags = _runLags,
+            PublishNanos = taken?.PublishNanosTotal ?? 0,
+            PublishCalls = _publish?.Calls ?? 0,
+            ScheduleSlipNanos = taken?.SlipEndNanos,
+            Connectors = sample?.Connectors is { } connectors ? NetTestConnectorTotals.Of(connectors) : null,
+            Runtime = sample?.Runtime ?? default,
+        };
     }
 
     private NetTestRunResult Ended(NetTestStatus status, string? error, long start) =>
@@ -530,6 +617,7 @@ public sealed class NetTestRun
 
         var counters = new List<NetTestInstanceCounters>();
         var publish = new NetTestPublishCounters();
+        _publish = publish;
         var publishers = new List<DXPublisher>();
         for (var i = 1; i <= _s.Instances; i++)
         {
@@ -781,6 +869,7 @@ public sealed class NetTestRun
             _output.Out)
         {
             OnSample = _hooks.OnSample,
+            OnInterval = _metrics != null ? PublishMetrics : null,
         };
 
     private List<MessageConnectorInfo> ReadConnectorsOnce()

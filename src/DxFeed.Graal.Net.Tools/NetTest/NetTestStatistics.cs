@@ -250,10 +250,15 @@ public sealed class NetTestReporter
     }
 
     /// <summary>
-    /// Gets the hook called with every sample the reporter reads, on its thread, after the tick is processed; the
-    /// metrics server of a later change renders its text there.
+    /// Gets the hook called with every sample the reporter reads, on its thread, after the tick is processed.
     /// </summary>
     public Action<NetTestSample>? OnSample { get; init; }
+
+    /// <summary>
+    /// Gets the hook called on the thread of the reporter at the end of every interval, with the sample and the values
+    /// taken for the interval (the lags of <c>c</c> since the previous interval); the run renders the metrics there.
+    /// </summary>
+    public Action<NetTestSample, NetTestIntervalTaken>? OnInterval { get; init; }
 
     /// <summary>
     /// Tells whether an interval belongs to the warm-up: when the warm-up has not started, or the interval started
@@ -291,7 +296,9 @@ public sealed class NetTestReporter
                 Print(previous, current, currentTime - previousTime);
             }
 
-            Push(current, previousTime, currentTime, _takeInterval());
+            var taken = _takeInterval();
+            Push(current, previousTime, currentTime, taken);
+            OnInterval?.Invoke(current, taken);
             OnSample?.Invoke(current);
             primed = true;
             previous = current;
@@ -307,7 +314,9 @@ public sealed class NetTestReporter
             Print(previous, last, lastTime - previousTime);
         }
 
-        Push(last, previousTime, lastTime, _takeInterval());
+        var lastTaken = _takeInterval();
+        Push(last, previousTime, lastTime, lastTaken);
+        OnInterval?.Invoke(last, lastTaken);
         OnSample?.Invoke(last);
         _outcome.LastRuntime = new NetTestTimedRuntime(last.Runtime, lastTime);
         return _outcome;
