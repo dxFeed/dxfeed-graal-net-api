@@ -86,6 +86,31 @@ internal static class GlossaryNative
     }
 
     /// <summary>
+    /// Checks the status of a call that returned a string or <c>NULL</c>, copies the string and releases the native one.
+    /// </summary>
+    /// <param name="thread">The isolate thread the call was made on.</param>
+    /// <param name="status">The status the call returned.</param>
+    /// <param name="str">The UTF-8 string the call returned, or <c>0</c>.</param>
+    /// <returns>The copy of the string, or <c>null</c> for a <c>NULL</c> one.</returns>
+    public static string? TakeStringOrNull(nint thread, int status, nint str)
+    {
+        Check(thread, status);
+        if (str == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Utf8StringMarshaler.PtrToStringUTF8(str);
+        }
+        finally
+        {
+            ReleaseString(thread, str);
+        }
+    }
+
+    /// <summary>
     /// Allocates a NUL-terminated UTF-8 copy of the string; release it with <see cref="FreeUtf8"/>.
     /// </summary>
     /// <param name="value">The string, or <c>null</c>.</param>

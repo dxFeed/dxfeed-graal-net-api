@@ -24,6 +24,11 @@ internal sealed class FeatureNative
     /// </summary>
     public const string RuntimeStatistics = "runtime_statistics";
 
+    /// <summary>
+    /// How the library was built and what runs it (<c>dxfg_v4_system_get_build_info</c>), since SDK 3.19.0.
+    /// </summary>
+    public const string BuildInfo = "build_info";
+
     private readonly Func<string, bool> _probe;
     private readonly ConcurrentDictionary<string, bool> _cache = new(StringComparer.Ordinal);
 
