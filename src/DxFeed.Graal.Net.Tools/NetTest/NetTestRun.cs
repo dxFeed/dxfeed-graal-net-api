@@ -84,6 +84,7 @@ public sealed class NetTestRun
     private readonly NetTestStop _reportStop = new();
     private readonly List<DXEndpoint> _endpoints = new();
     private readonly List<DXFeedSubscription> _subscriptions = new();
+    private readonly List<Thread> _threads = new();
     private readonly object _failureLock = new();
     private NetTestStatus _failureStatus = NetTestStatus.Ok;
     private string? _failure;
@@ -193,6 +194,7 @@ public sealed class NetTestRun
         }
         finally
         {
+            StopThreads();
             CloseEndpoints();
             if (!_stuck)
             {
@@ -416,8 +418,35 @@ public sealed class NetTestRun
             IsBackground = true,
             Name = name,
         };
+        _threads.Add(thread);
         thread.Start();
         return thread;
+    }
+
+    /// <summary>
+    /// Stops and joins the threads that are still running before the endpoints close under them. On the regular end
+    /// they have ended already; after a failure part-way through the run (an address the endpoint rejects) the
+    /// statistics thread and the generators started before it are still running.
+    /// </summary>
+    private void StopThreads()
+    {
+        // A generator stuck in a publishing call is left behind on purpose.
+        if (_stuck || _threads.TrueForAll(thread => !thread.IsAlive))
+        {
+            return;
+        }
+
+        _halt.Request();
+        _reportStop.Request();
+        var deadline = _clock.MonotonicNanos() + (GeneratorStopSeconds * 1_000_000_000L);
+        foreach (var thread in _threads)
+        {
+            var left = Math.Max(0, (deadline - _clock.MonotonicNanos()) / 1_000_000);
+            if (!thread.Join((int)left))
+            {
+                _stuck = true;
+            }
+        }
     }
 
     /// <summary>

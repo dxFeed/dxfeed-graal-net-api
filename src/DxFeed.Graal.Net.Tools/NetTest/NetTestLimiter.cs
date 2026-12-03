@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using static DxFeed.Graal.Net.Tools.NetTest.NetTestUnits;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
 
@@ -17,8 +18,6 @@ namespace DxFeed.Graal.Net.Tools.NetTest;
 /// </summary>
 public sealed class NetTestLimiter
 {
-    private const long NanosPerSecond = 1_000_000_000;
-    private const long NanosPerMilli = 1_000_000;
 
     private readonly object _lock = new();
     private readonly long _rate;

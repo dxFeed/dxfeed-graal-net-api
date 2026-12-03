@@ -136,6 +136,33 @@ public class LoopbackTest
     }
 
     [Test]
+    public void AnAddressTheEndpointRejectsEndsTheRunWithItsStatisticsThread()
+    {
+        // The consumer connects after its statistics thread has started; the failure must stop that thread too.
+        var returned = 0;
+        var late = 0;
+        var hooks = new NetTestRunHooks
+        {
+            OnSample = _ =>
+            {
+                if (Volatile.Read(ref returned) != 0)
+                {
+                    Interlocked.Increment(ref late);
+                }
+            },
+        };
+        var run = Run(hooks, "c", "127.0.0.1:notaport", "-S", "10", "-s", "1s", "--duration", "60s");
+        Volatile.Write(ref returned, 1);
+        Thread.Sleep(2500);
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Exit, Is.EqualTo(1), run.Stderr);
+            Assert.That(run.Summary!.Value.GetProperty("status").GetString(), Is.EqualTo("error"));
+            Assert.That(Volatile.Read(ref late), Is.Zero, "statistics samples after the end of the run");
+        });
+    }
+
+    [Test]
     public void AFailedConnectorSnapshotKeepsThePreviousCountOfConnectionsAndHasNoConnectors()
     {
         var port = TestNetwork.GetFreePort();

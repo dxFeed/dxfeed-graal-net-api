@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using DxFeed.Graal.Net.Api;
+using static DxFeed.Graal.Net.Tools.NetTest.NetTestUnits;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
 
@@ -199,7 +200,6 @@ public sealed class NetTestReporterOutcome
 /// </summary>
 public sealed class NetTestReporter
 {
-    private const long NanosPerMilli = 1_000_000;
     private const long MinLastBlockNanos = 1_000_000_000;
 
     private readonly NetTestMode _side;
@@ -326,9 +326,6 @@ public sealed class NetTestReporter
 
         return deltas;
     }
-
-    private static long RatePerSecond(long records, long nanos) =>
-        records <= 0 || nanos <= 0 ? 0 : (long)((Int128)records * 1_000_000_000 / nanos);
 
     /// <summary>
     /// Sleeps until the wall-clock time; false when the stop came first.

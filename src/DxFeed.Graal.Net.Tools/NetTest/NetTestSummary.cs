@@ -11,6 +11,7 @@ using System.Reflection;
 using System.Text.Json;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.ErrorHandling;
+using static DxFeed.Graal.Net.Tools.NetTest.NetTestUnits;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
 
@@ -62,7 +63,6 @@ public sealed record NetTestToolInfo(string? SdkVersion, string? QdVersion, stri
 /// </summary>
 public static class NetTestSummary
 {
-    private const long NanosPerMilli = 1_000_000;
     private const long BytesPerMebibyte = 1024 * 1024;
 
     /// <summary>
@@ -158,9 +158,6 @@ public static class NetTestSummary
     /// </summary>
     private static long? Growth(long? from, long? to) =>
         from is { } f && to is { } t && f >= 0 && t >= f ? t - f : null;
-
-    private static long RatePerSecond(long records, long nanos) =>
-        records <= 0 || nanos <= 0 ? 0 : (long)((Int128)records * 1_000_000_000 / nanos);
 
     private static string ToolVersion()
     {

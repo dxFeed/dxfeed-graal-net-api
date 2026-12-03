@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using static DxFeed.Graal.Net.Tools.NetTest.NetTestUnits;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
 
@@ -102,7 +103,8 @@ public static class NetTestLines
         var tag = side == NetTestMode.Producer ? "NetTestProducerSide" : "NetTestConsumerSide";
         var lines = new List<string>(instances.Count + 1)
         {
-            $"{{*{tag}-{name}*}} data {Group(Rate(records, intervalNs))} rps, lag {Group(Lag(nanos, records))} us, " +
+            $"{{*{tag}-{name}*}} data {Group(RatePerSecond(records, intervalNs))} rps, " +
+            $"lag {Group(Lag(nanos, records))} us, " +
             $"instances {instances.Count.ToString(CultureInfo.InvariantCulture)}, " +
             $"connections {connections.ToString(CultureInfo.InvariantCulture)}",
         };
@@ -112,7 +114,7 @@ public static class NetTestLines
             var instance = instances[i];
             lines.Add(
                 $"    {name}.{(i + 1).ToString(CultureInfo.InvariantCulture)} " +
-                $"data {Group(Rate(instance.Records, intervalNs))} rps, " +
+                $"data {Group(RatePerSecond(instance.Records, intervalNs))} rps, " +
                 $"lag {Group(Lag(instance.Nanos, instance.Records))} us");
         }
 
@@ -176,20 +178,10 @@ public static class NetTestLines
     }
 
     /// <summary>
-    /// The events of the interval per second of its real length, <c>records * 1e9 / interval_ns</c> with integer
-    /// division; 0 for an empty interval.
-    /// </summary>
-    private static long Rate(Int128 records, long intervalNs) =>
-        records <= 0 || intervalNs <= 0 ? 0 : Clamp(records * 1_000_000_000 / intervalNs);
-
-    /// <summary>
     /// The lag in microseconds, <c>nanos / records / 1000</c>, each division toward zero; 0 without records.
     /// </summary>
     private static long Lag(Int128 nanos, Int128 records) =>
         records <= 0 ? 0 : Clamp(nanos / records / 1000);
-
-    private static long Clamp(Int128 value) =>
-        value > long.MaxValue ? long.MaxValue : value < long.MinValue ? long.MinValue : (long)value;
 
     private static long? Growth(long? previous, long? current) =>
         previous is { } p && current is { } c && c >= p ? c - p : null;

@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Market;
+using static DxFeed.Graal.Net.Tools.NetTest.NetTestUnits;
 
 namespace DxFeed.Graal.Net.Tools.NetTest;
 
@@ -30,8 +31,6 @@ public sealed class NetTestEventPool
     /// </summary>
     public const int SequenceMask = (1 << 22) - 1;
 
-    private const long NanosPerMilli = 1_000_000;
-    private const long NanosPerSecond = 1_000_000_000;
 
     private readonly NetTestEventKind _kind;
     private readonly IReadOnlyList<string> _symbols;
