@@ -190,7 +190,7 @@ public class ProcessTest : LoopbackTestBase
         using (child)
         {
             Signal(child, "INT");
-            Signal(child, "INT");
+            Signal(child, "INT", mayHaveEnded: true);
             Assert.That(child.WaitForExit(SignalTimeout), Is.True, "the process did not end\n" + child.Describe());
             if (child.ExitCode == 0)
             {
@@ -230,17 +230,24 @@ public class ProcessTest : LoopbackTestBase
         }
     }
 
-    private static void Signal(Child child, string signal)
+    private static void Signal(Child child, string signal, bool mayHaveEnded = false)
     {
         var info = new ProcessStartInfo("kill") { UseShellExecute = false };
         info.ArgumentList.Add("-" + signal);
         info.ArgumentList.Add(child.Pid.ToString(CultureInfo.InvariantCulture));
         using var kill = Process.Start(info)!;
-        Assert.Multiple(() =>
+        Assert.That(kill.WaitForExit(10_000), Is.True, "kill -" + signal + " did not end");
+        if (mayHaveEnded && kill.ExitCode != 0)
         {
-            Assert.That(kill.WaitForExit(10_000), Is.True);
-            Assert.That(kill.ExitCode, Is.Zero, "kill -" + signal);
-        });
+            // The run ended after an earlier signal before this one came: kill finds no process.
+            Assert.That(
+                child.WaitForExit(SignalTimeout),
+                Is.True,
+                "kill -" + signal + " failed, but the process is still running\n" + child.Describe());
+            return;
+        }
+
+        Assert.That(kill.ExitCode, Is.Zero, "kill -" + signal);
     }
 
     private static void WaitForPort(Child child, int port)
