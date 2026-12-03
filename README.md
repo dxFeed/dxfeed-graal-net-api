@@ -618,3 +618,8 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 - [x] [PriceIncrements](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.PriceIncrements.html)
   represents the price increments of an instrument and rounds and steps prices by them, with
   [RoundingMode](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.RoundingMode.html)
+
+### Runtime
+
+- [x] [RuntimeStatistics](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.RuntimeStatistics.html)
+  gives the heap, garbage collection, threads, process CPU time and uptime of the Graal isolate that runs the API
