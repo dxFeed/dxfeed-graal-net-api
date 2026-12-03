@@ -26,26 +26,47 @@ public class TimeNanosTest
     public void TradeBaseTimeNanosSetter(long nanos, long time, int nanoPart)
     {
         var trade = new Trade { TimeNanos = nanos };
-        Assert.That(trade.Time, Is.EqualTo(time));
-        Assert.That(trade.TimeNanoPart, Is.EqualTo(nanoPart));
-        Assert.That(trade.TimeNanos, Is.EqualTo(nanos));
+        Assert.Multiple(() =>
+        {
+            Assert.That(trade.Time, Is.EqualTo(time));
+            Assert.That(trade.TimeNanoPart, Is.EqualTo(nanoPart));
+            Assert.That(trade.TimeNanos, Is.EqualTo(nanos));
+        });
     }
 
     [TestCaseSource(nameof(Cases))]
     public void TimeAndSaleTimeNanosSetter(long nanos, long time, int nanoPart)
     {
         var tns = new TimeAndSale { TimeNanos = nanos };
-        Assert.That(tns.Time, Is.EqualTo(time));
-        Assert.That(tns.TimeNanoPart, Is.EqualTo(nanoPart));
-        Assert.That(tns.TimeNanos, Is.EqualTo(nanos));
+        Assert.Multiple(() =>
+        {
+            Assert.That(tns.Time, Is.EqualTo(time));
+            Assert.That(tns.TimeNanoPart, Is.EqualTo(nanoPart));
+            Assert.That(tns.TimeNanos, Is.EqualTo(nanos));
+        });
     }
 
     [TestCaseSource(nameof(Cases))]
     public void OptionSaleTimeNanosSetter(long nanos, long time, int nanoPart)
     {
         var sale = new OptionSale { TimeNanos = nanos };
-        Assert.That(sale.Time, Is.EqualTo(time));
-        Assert.That(sale.TimeNanoPart, Is.EqualTo(nanoPart));
-        Assert.That(sale.TimeNanos, Is.EqualTo(nanos));
+        Assert.Multiple(() =>
+        {
+            Assert.That(sale.Time, Is.EqualTo(time));
+            Assert.That(sale.TimeNanoPart, Is.EqualTo(nanoPart));
+            Assert.That(sale.TimeNanos, Is.EqualTo(nanos));
+        });
+    }
+
+    [TestCaseSource(nameof(Cases))]
+    public void OrderBaseTimeNanosSetter(long nanos, long time, int nanoPart)
+    {
+        var order = new Order { TimeNanos = nanos };
+        Assert.Multiple(() =>
+        {
+            Assert.That(order.Time, Is.EqualTo(time));
+            Assert.That(order.TimeNanoPart, Is.EqualTo(nanoPart));
+            Assert.That(order.TimeNanos, Is.EqualTo(nanos));
+        });
     }
 }

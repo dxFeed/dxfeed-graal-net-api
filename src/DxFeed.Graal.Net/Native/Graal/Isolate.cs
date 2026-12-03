@@ -160,24 +160,15 @@ internal sealed class Isolate
             arguments = _arguments;
         }
 
-        nint isolate;
-        nint thread;
-        if (arguments == null)
+        var param = arguments == null ? 0 : AllocateParams(arguments);
+        var result = GraalCreateIsolate(param, out var isolate, out var thread);
+        if (param != 0 && result == GraalErrorCode.UnsupportedIsolateParametersVersion)
         {
-            ErrorCheck.SafeCall(GraalCreateIsolate(0, out isolate, out thread));
+            Marshal.WriteInt32(param, ParamsFallbackVersion); // version is the first field
+            result = GraalCreateIsolate(param, out isolate, out thread);
         }
-        else
-        {
-            var param = AllocateParams(arguments);
-            var result = GraalCreateIsolate(param, out isolate, out thread);
-            if (result == GraalErrorCode.UnsupportedIsolateParametersVersion)
-            {
-                Marshal.WriteInt32(param, ParamsFallbackVersion); // version is the first field
-                result = GraalCreateIsolate(param, out isolate, out thread);
-            }
 
-            ErrorCheck.SafeCall(result);
-        }
+        ErrorCheck.SafeCall(result);
 
         var propsFile = Environment.GetEnvironmentVariable($"{ENV_PREFIX}{DXFEED_SYSTEM_PROPERTIES}")
                         ?? $"{DXFEED_SYSTEM_PROPERTIES}";

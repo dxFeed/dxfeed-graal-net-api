@@ -137,7 +137,7 @@ public class IsolateArgumentsTest
         if (!process.WaitForExit((int)HostTimeout.TotalMilliseconds))
         {
             process.Kill();
-        Assert.Fail($"The host did not exit in {HostTimeout}: {startInfo.FileName} {startInfo.Arguments}");
+            Assert.Fail($"The host did not exit in {HostTimeout}: {startInfo.FileName} {startInfo.Arguments}");
         }
 
         process.WaitForExit();

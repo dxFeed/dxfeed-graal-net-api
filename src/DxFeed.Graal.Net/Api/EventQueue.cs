@@ -200,7 +200,6 @@ public sealed class EventQueue : IDisposable
         finally
         {
             _handle.Dispose();
-            GC.KeepAlive(_subscription);
         }
     }
 

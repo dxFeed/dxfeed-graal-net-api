@@ -205,7 +205,7 @@ public abstract class OrderBase : MarketEvent, IIndexedEvent
         get => TimeNanosUtil.GetNanosFromMillisAndNanoPart(Time, TimeNanoPart);
         set
         {
-            Time = TimeNanosUtil.GetNanoPartFromNanos(value);
+            Time = TimeNanosUtil.GetMillisFromNanos(value);
             TimeNanoPart = TimeNanosUtil.GetNanoPartFromNanos(value);
         }
     }

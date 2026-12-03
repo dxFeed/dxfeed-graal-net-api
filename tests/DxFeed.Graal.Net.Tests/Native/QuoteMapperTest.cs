@@ -57,12 +57,15 @@ public class QuoteMapperTest
             AskTime = receivedBidAskTime,
         };
         var received = (Quote)mapper.FromNative((EventTypeNative*)&native);
-        Assert.That(received.Time, Is.EqualTo(timeMs));
-        Assert.That(received.TimeNanoPart, Is.EqualTo(nanoPart));
-        Assert.That(received.Sequence, Is.EqualTo(sequence & 0x3FFFFF));
-        Assert.That(received.BidTime, Is.EqualTo(receivedBidAskTime));
-        Assert.That(received.AskTime, Is.EqualTo(receivedBidAskTime));
-        Assert.That(received.TimeNanos, Is.EqualTo((timeMs * 1_000_000L) + nanoPart));
+        Assert.Multiple(() =>
+        {
+            Assert.That(received.Time, Is.EqualTo(timeMs));
+            Assert.That(received.TimeNanoPart, Is.EqualTo(nanoPart));
+            Assert.That(received.Sequence, Is.EqualTo(sequence & 0x3FFFFF));
+            Assert.That(received.BidTime, Is.EqualTo(receivedBidAskTime));
+            Assert.That(received.AskTime, Is.EqualTo(receivedBidAskTime));
+            Assert.That(received.TimeNanos, Is.EqualTo((timeMs * 1_000_000L) + nanoPart));
+        });
 
         // Managed to native: as published.
         var quote = new Quote
@@ -75,10 +78,14 @@ public class QuoteMapperTest
         var ptr = (QuoteNative*)mapper.ToNative(quote);
         try
         {
-            Assert.That(ptr->TimeMillisSequence, Is.EqualTo(timeMillisSequence));
-            Assert.That(ptr->TimeNanoPart, Is.EqualTo(nanoPart));
-            Assert.That(ptr->BidTime, Is.EqualTo(bidAskTime));
-            Assert.That(ptr->AskTime, Is.EqualTo(bidAskTime));
+            var published = *ptr;
+            Assert.Multiple(() =>
+            {
+                Assert.That(published.TimeMillisSequence, Is.EqualTo(timeMillisSequence));
+                Assert.That(published.TimeNanoPart, Is.EqualTo(nanoPart));
+                Assert.That(published.BidTime, Is.EqualTo(bidAskTime));
+                Assert.That(published.AskTime, Is.EqualTo(bidAskTime));
+            });
         }
         finally
         {
