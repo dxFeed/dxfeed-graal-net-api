@@ -5,8 +5,11 @@
 // </copyright>
 
 using System;
+using System.Collections.Generic;
+using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Feed;
+using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Native.Publisher;
 using static DxFeed.Graal.Net.Api.DXEndpoint;
@@ -19,6 +22,9 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
     private readonly Lazy<FeedNative> feed;
     private readonly Lazy<DXPublisherHandle> publisher;
     private readonly HandleMap<StateChangeListener, StateChangeListenerHandle> listeners;
+    private readonly object _connectorListenerLock = new();
+    private MessageConnectorListenerHandle? _connectorListener;
+    private bool _closed;
     private InPlaceExecutor? _executor;
 
     private DXEndpointWrapper(DXEndpointHandle endpoint, InPlaceExecutor? executor)
@@ -31,10 +37,10 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
     }
 
     public void Close() =>
-        endpoint.Close();
+        CloseEndpoint(endpoint.Close);
 
     public void CloseAndAwaitTermination() =>
-        endpoint.CloseAndAwaitTermination();
+        CloseEndpoint(endpoint.CloseAndAwaitTermination);
 
     public void User(string user) =>
         endpoint.SetUser(user);
@@ -77,6 +83,64 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
         }
     }
 
+    public List<MessageConnectorInfo> GetConnectors(bool withIoStatistics, bool withLastError) =>
+        MessageConnectorNative.GetConnectors(GlossaryNative.CurrentThread, endpoint, withIoStatistics, withLastError);
+
+    public ConnectionError? GetLastConnectionError() =>
+        MessageConnectorNative.GetLastConnectionError(GlossaryNative.CurrentThread, endpoint);
+
+    /// <summary>
+    /// Adds a message connector listener. The first addition creates the native listener and adds it to the endpoint;
+    /// after the endpoint is closed an addition does nothing.
+    /// </summary>
+    /// <param name="listener">The listener.</param>
+    /// <param name="read">
+    /// The function that reads the snapshot in a call; it is used only when the native listener is created.
+    /// </param>
+    public void AddMessageConnectorListener(
+        MessageConnectorListener listener,
+        Func<nint, nint, MessageConnectorInfo> read)
+    {
+        lock (_connectorListenerLock)
+        {
+            if (_closed)
+            {
+                return;
+            }
+
+            if (_connectorListener == null)
+            {
+                var handle = MessageConnectorListenerHandle.Create(read);
+                try
+                {
+                    handle.AddTo(endpoint);
+                }
+                catch (Exception)
+                {
+                    handle.ReleaseAndFree();
+                    throw;
+                }
+
+                _connectorListener = handle;
+            }
+
+            _connectorListener.Add(listener);
+        }
+    }
+
+    /// <summary>
+    /// Removes one addition of a message connector listener. It does not wait for a call in progress:
+    /// the native listener stays added until the endpoint is closed.
+    /// </summary>
+    /// <param name="listener">The listener.</param>
+    public void RemoveMessageConnectorListener(MessageConnectorListener listener)
+    {
+        lock (_connectorListenerLock)
+        {
+            _connectorListener?.Remove(listener);
+        }
+    }
+
     public FeedNative GetFeed() =>
         feed.Value;
 
@@ -91,6 +155,43 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
 
     public void Dispose() =>
         Close();
+
+    /// <summary>
+    /// Closes the endpoint for each of the close paths. The message connector listener is deactivated under the lock,
+    /// then removed and released outside it, after the endpoint is closed: the release waits for a call in progress,
+    /// which may itself take the lock to add a listener.
+    /// </summary>
+    /// <param name="close">The native close.</param>
+    private void CloseEndpoint(Action close)
+    {
+        MessageConnectorListenerHandle? connectorListener;
+        lock (_connectorListenerLock)
+        {
+            _closed = true;
+            connectorListener = _connectorListener;
+            _connectorListener = null;
+            connectorListener?.Deactivate();
+        }
+
+        try
+        {
+            close();
+        }
+        finally
+        {
+            if (connectorListener != null)
+            {
+                try
+                {
+                    connectorListener.RemoveFrom(endpoint);
+                }
+                finally
+                {
+                    connectorListener.ReleaseAndFree();
+                }
+            }
+        }
+    }
 
     public sealed class BuilderWrapper : IDisposable
     {
