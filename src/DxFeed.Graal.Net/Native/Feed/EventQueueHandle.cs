@@ -1,0 +1,137 @@
+// <copyright file="EventQueueHandle.cs" company="Devexperts LLC">
+// Copyright © 2026 Devexperts LLC. All rights reserved.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+// </copyright>
+
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Native.ErrorHandling;
+using DxFeed.Graal.Net.Native.Events;
+using DxFeed.Graal.Net.Native.Glossary;
+using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Native.Subscription;
+
+namespace DxFeed.Graal.Net.Native.Feed;
+
+/// <summary>
+/// A handle to an event queue bound to one subscription (<c>dxfg_v4_event_queue.h</c>).
+/// The handle is released with <c>dxfg_v4_JavaObjectHandler_release</c>, which also closes the queue,
+/// when it is disposed or collected. A call that takes the handle keeps it from being released until the call returns.
+/// </summary>
+internal sealed unsafe class EventQueueHandle : JavaHandle
+{
+    /// <summary>
+    /// The result of <c>dxfg_v4_EventQueue_poll</c> with events (<c>DXFG_EXECUTE_SUCCESSFULLY</c>).
+    /// </summary>
+    private const int PollEvents = 0;
+
+    /// <summary>
+    /// The result of <c>dxfg_v4_EventQueue_poll</c> without events (<c>DXFG_EVENT_QUEUE_NO_EVENTS</c>); not an error.
+    /// </summary>
+    private const int PollNoEvents = 1;
+
+    /// <summary>
+    /// The result of <c>dxfg_v4_EventQueue_poll</c> on a closed queue (<c>DXFG_EVENT_QUEUE_CLOSED</c>); not an error.
+    /// </summary>
+    private const int PollClosed = 2;
+
+    private EventQueueHandle(IntPtr handle)
+        : base(handle)
+    {
+    }
+
+    /// <summary>
+    /// Creates a queue bound to the subscription (<c>dxfg_v4_EventQueue_new</c>).
+    /// </summary>
+    /// <param name="subscription">The subscription; it must have no executor and no queue.</param>
+    /// <returns>The handle of the new queue.</returns>
+    /// <exception cref="JavaException">
+    /// With <c>java.lang.IllegalStateException</c> if the subscription has an executor or a queue, or is attached
+    /// to a feed and has symbols.
+    /// </exception>
+    public static EventQueueHandle Create(SubscriptionHandle* subscription)
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.New(thread, subscription, out var queue));
+        return new EventQueueHandle(queue);
+    }
+
+    /// <summary>
+    /// Waits for the events of the queue and returns them (<c>dxfg_v4_EventQueue_poll</c>).
+    /// </summary>
+    /// <param name="timeoutMs">The time to wait in milliseconds: <c>0</c> returns at once, a negative value waits
+    /// until events arrive or the queue is closed.</param>
+    /// <param name="limit">The number of events after which no more are retrieved, <c>0</c> for no limit.</param>
+    /// <returns>The events; an empty list if none arrived; <c>null</c> if the queue is closed.</returns>
+    /// <exception cref="JavaException">If the poll failed.</exception>
+    public IReadOnlyList<IEventType>? Poll(long timeoutMs, int limit)
+    {
+        var thread = GlossaryNative.CurrentThread;
+        var status = Import.Poll(thread, this, timeoutMs, limit, out var list);
+        GlossaryNative.Check(thread, status);
+        return status switch
+        {
+            PollEvents => EventMapper.TakeList<IEventType>(thread, list),
+            PollNoEvents => Array.Empty<IEventType>(),
+            PollClosed => null,
+            _ => throw new JavaException($"Unexpected result {status} of the poll of an event queue", null, null),
+        };
+    }
+
+    /// <summary>
+    /// Closes the queue (<c>dxfg_v4_EventQueue_close</c>): the poll in progress returns the events it has or the
+    /// closed state, and every later poll returns the closed state. It does not wait for the poll in progress.
+    /// </summary>
+    /// <exception cref="JavaException">If the close failed.</exception>
+    public void CloseQueue()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.Close(thread, this));
+    }
+
+    /// <inheritdoc/>
+    protected override void Release()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        ErrorCheck.SafeCallOnThread(thread, Import.Release(thread, handle));
+    }
+
+    private static class Import
+    {
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_new")]
+        public static extern int New(nint thread, SubscriptionHandle* subscription, out nint queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_poll")]
+        public static extern int Poll(
+            nint thread,
+            EventQueueHandle queue,
+            long timeoutInMilliseconds,
+            int limit,
+            out ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_close")]
+        public static extern int Close(nint thread, EventQueueHandle queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
+        public static extern int Release(nint thread, nint handle);
+    }
+}

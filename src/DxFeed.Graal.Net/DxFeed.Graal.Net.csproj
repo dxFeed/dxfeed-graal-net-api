@@ -40,4 +40,13 @@
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Tests" />
   </ItemGroup>
 
+  <!-- The Tools reach the deprecated publish entry (DXPublisher.PublishEventsLegacy) for the NetTest legacy mode. The unsigned
+       build names the assembly; the signed one needs the public key of DxFeed.snk (token 776250f069ec9557). -->
+  <ItemGroup Condition=" '$(SignAssembly)' != 'true' ">
+    <InternalsVisibleTo Include="DxFeed.Graal.Net.Tools" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(SignAssembly)' == 'true' ">
+    <InternalsVisibleTo Include="DxFeed.Graal.Net.Tools" Key="0024000004800000940000000602000000240000525341310004000001000100c16ad0e838e3dbe9c27c8f15966d67aa0ecc031ed4a74ce4d5a06c185afed23ce292bc0dd87a5e7724df802338a9dc528c623cb649a7368b6b6def1e90a6b72fb618f4961cbbc43268a67630b6806e30a4197dfe776298eaa2c9ec851d5451ffea1722c549b2773a73d30d09ded6fdcf222efdd32b2f34393a28b76cf048f4d8" />
+  </ItemGroup>
+
 </Project>

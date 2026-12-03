@@ -7,6 +7,7 @@
 using System;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.ErrorHandling;
+using DxFeed.Graal.Net.Native.Glossary;
 using Microsoft.Extensions.Configuration;
 
 namespace DxFeed.Graal.Net.Native.Graal;
@@ -34,6 +35,22 @@ namespace DxFeed.Graal.Net.Native.Graal;
 internal sealed class Isolate
 {
     /// <summary>
+    /// The program name passed as <c>argv[0]</c> of the isolate arguments, which the isolate skips.
+    /// </summary>
+    private const string ProgramName = "DxFeed.Graal.Net";
+
+    /// <summary>
+    /// The version of <c>graal_create_isolate_params_t</c> declared by the <c>graal_isolate.h</c> of the SDK.
+    /// </summary>
+    private const int ParamsVersion = 5;
+
+    /// <summary>
+    /// The older version of <c>graal_create_isolate_params_t</c>, tried when the library refuses
+    /// <see cref="ParamsVersion"/>: some libraries are built with an older GraalVM that knows only version 4.
+    /// </summary>
+    private const int ParamsFallbackVersion = 4;
+
+    /// <summary>
     /// Prefix used to search for properties in environment variables.
     /// </summary>
     private static readonly string ENV_PREFIX = "DXFEED_";
@@ -48,9 +65,24 @@ internal sealed class Isolate
     private static readonly string DXFEED_SYSTEM_PROPERTIES = "dxfeed.system.properties";
 
     /// <summary>
+    /// Guards <see cref="_arguments"/> and <see cref="_creationStarted"/>.
+    /// </summary>
+    private static readonly object ArgumentsLock = new();
+
+    /// <summary>
     /// A singleton lazy-initialization instance of <see cref="Isolate"/>.
     /// </summary>
     private static readonly Lazy<Isolate> LazyInstance = new(CreateIsolate);
+
+    /// <summary>
+    /// The isolate arguments to create the isolate with, or <c>null</c> to create it with the defaults.
+    /// </summary>
+    private static string[]? _arguments;
+
+    /// <summary>
+    /// Whether the creation of the isolate has started (successfully or not).
+    /// </summary>
+    private static bool _creationStarted;
 
     /// <summary>
     /// Opaque pointer to the runtime data structure for an isolate.
@@ -95,13 +127,49 @@ internal sealed class Isolate
         value._isolateHandle;
 
     /// <summary>
+    /// Sets the isolate arguments that the isolate is created with.
+    /// </summary>
+    /// <param name="arguments">The arguments without the program name; the array is copied.</param>
+    /// <exception cref="InvalidOperationException">If the creation of the isolate has already started.</exception>
+    internal static void SetArguments(string[] arguments)
+    {
+        lock (ArgumentsLock)
+        {
+            if (_creationStarted)
+            {
+                throw new InvalidOperationException(
+                    "The isolate arguments must be set before the isolate is created: " +
+                    "before the first call to the API.");
+            }
+
+            _arguments = (string[])arguments.Clone();
+        }
+    }
+
+    /// <summary>
     /// Creates a new <see cref="Isolate"/> and sets specified system properties.
     /// System properties will be retrieved either from the corresponding file or from environment variables.
     /// </summary>
     /// <returns>Returns <see cref="Isolate"/>.</returns>
     private static Isolate CreateIsolate()
     {
-        ErrorCheck.SafeCall(GraalCreateIsolate(0, out var isolate, out var thread));
+        string[]? arguments;
+        lock (ArgumentsLock)
+        {
+            _creationStarted = true;
+            arguments = _arguments;
+        }
+
+        var param = arguments == null ? 0 : AllocateParams(arguments);
+        var result = GraalCreateIsolate(param, out var isolate, out var thread);
+        if (param != 0 && result == GraalErrorCode.UnsupportedIsolateParametersVersion)
+        {
+            Marshal.WriteInt32(param, ParamsFallbackVersion); // version is the first field
+            result = GraalCreateIsolate(param, out isolate, out thread);
+        }
+
+        ErrorCheck.SafeCall(result);
+
         var propsFile = Environment.GetEnvironmentVariable($"{ENV_PREFIX}{DXFEED_SYSTEM_PROPERTIES}")
                         ?? $"{DXFEED_SYSTEM_PROPERTIES}";
         var props = new ConfigurationBuilder()
@@ -114,6 +182,33 @@ internal sealed class Isolate
         }
 
         return new Isolate(isolate);
+    }
+
+    /// <summary>
+    /// Allocates <c>graal_create_isolate_params_t</c> of <see cref="ParamsVersion"/> with the given isolate arguments.
+    /// The structure and the strings are never freed: the isolate is created once per process.
+    /// </summary>
+    /// <param name="arguments">The arguments without the program name.</param>
+    /// <returns>The pointer to the structure.</returns>
+    private static nint AllocateParams(string[] arguments)
+    {
+        var argv = Marshal.AllocHGlobal(IntPtr.Size * (arguments.Length + 1));
+        Marshal.WriteIntPtr(argv, 0, GlossaryNative.ToUtf8(ProgramName, nameof(arguments)));
+        for (var i = 0; i < arguments.Length; ++i)
+        {
+            Marshal.WriteIntPtr(argv, IntPtr.Size * (i + 1), GlossaryNative.ToUtf8(arguments[i], nameof(arguments)));
+        }
+
+        var param = new CreateIsolateParams
+        {
+            Version = ParamsVersion,
+            Argc = arguments.Length + 1,
+            Argv = argv,
+            IgnoreUnrecognizedArgs = 0,
+        };
+        var ptr = Marshal.AllocHGlobal(Marshal.SizeOf<CreateIsolateParams>());
+        Marshal.StructureToPtr(param, ptr, false);
+        return ptr;
     }
 
     /// <summary>
@@ -135,4 +230,42 @@ internal sealed class Isolate
         nint param,
         out nint isolate,
         out nint isolateThread);
+
+    /// <summary>
+    /// The parameters of <c>graal_create_isolate</c>: <c>graal_create_isolate_params_t</c> of <c>graal_isolate.h</c>.
+    /// The isolate reads only the fields of the given <see cref="Version"/>.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CreateIsolateParams
+    {
+        /// <summary>The version of the structure.</summary>
+        public int Version;
+
+        /// <summary>The size of the virtual address space to reserve for the heap (0: the default).</summary>
+        public nuint ReservedAddressSpaceSize;
+
+        /// <summary>Internal: the path of an auxiliary image (0).</summary>
+        public nint AuxiliaryImagePath;
+
+        /// <summary>Internal: the bytes reserved for an auxiliary image (0).</summary>
+        public nuint AuxiliaryImageReservedSpaceSize;
+
+        /// <summary>The number of the strings in <see cref="Argv"/>, including <c>argv[0]</c>.</summary>
+        public int Argc;
+
+        /// <summary>The isolate arguments, parsed like a command line; <c>argv[0]</c> is skipped.</summary>
+        public nint Argv;
+
+        /// <summary>Internal: the protection key of the isolate (0).</summary>
+        public int Pkey;
+
+        /// <summary>1: unknown options are ignored instead of failing the creation.</summary>
+        public byte IgnoreUnrecognizedArgs;
+
+        /// <summary>Internal (0).</summary>
+        public byte Reserved4;
+
+        /// <summary>Internal (0), since version 5.</summary>
+        public byte Reserved5;
+    }
 }

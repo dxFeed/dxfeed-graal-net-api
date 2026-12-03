@@ -1,0 +1,85 @@
+// <copyright file="Program.cs" company="Devexperts LLC">
+// Copyright © 2026 Devexperts LLC. All rights reserved.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+// </copyright>
+
+using DxFeed.Graal.Net.Native.ErrorHandling;
+
+namespace DxFeed.Graal.Net.IsolateHost;
+
+/// <summary>
+/// Sets the isolate arguments from the command line, creates the isolate with <see cref="SdkVersion.Get"/> and prints
+/// the outcome as <c>key=value</c> lines. The argument <c>--then</c> splits the command line into groups that are set
+/// one after another, each replacing the one before. The exit code is 0 when the isolate was created
+/// (<c>sdkVersion</c> and <c>heapMaxBytes</c>), 3 for a <see cref="GraalException"/> (<c>graalErrorCode</c>, and
+/// <c>setAfterFailure</c> with the outcome of setting the arguments again) and 4 for another exception
+/// (<c>exception</c>).
+/// </summary>
+public static class Program
+{
+    /// <summary>
+    /// The entry point.
+    /// </summary>
+    /// <param name="args">The isolate arguments.</param>
+    /// <returns>The exit code.</returns>
+    public static int Main(string[] args)
+    {
+        try
+        {
+            foreach (var group in Groups(args))
+            {
+                IsolateArguments.Set(group);
+            }
+
+            var version = SdkVersion.Get();
+            var statistics = RuntimeStatistics.Get();
+            Console.WriteLine($"sdkVersion={version}");
+            Console.WriteLine($"heapMaxBytes={statistics.HeapMaxBytes}");
+            return 0;
+        }
+        catch (GraalException e)
+        {
+            Console.WriteLine($"graalErrorCode={(int)e.ErrorCode}");
+            Console.WriteLine($"setAfterFailure={SetAgain()}");
+            return 3;
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"exception={e.GetType().FullName}: {e.Message}");
+            return 4;
+        }
+    }
+
+    private static IEnumerable<string[]> Groups(string[] args)
+    {
+        var group = new List<string>();
+        foreach (var arg in args)
+        {
+            if (arg == "--then")
+            {
+                yield return group.ToArray();
+                group.Clear();
+            }
+            else
+            {
+                group.Add(arg);
+            }
+        }
+
+        yield return group.ToArray();
+    }
+
+    private static string SetAgain()
+    {
+        try
+        {
+            IsolateArguments.Set();
+            return "accepted";
+        }
+        catch (Exception e)
+        {
+            return e.GetType().FullName!;
+        }
+    }
+}

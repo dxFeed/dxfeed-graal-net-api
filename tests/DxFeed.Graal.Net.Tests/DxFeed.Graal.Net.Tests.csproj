@@ -4,6 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -38,6 +39,16 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj"/>
+    <!-- Built before the tests, which run it as a child process from its own output directory. -->
+    <ProjectReference Include="..\DxFeed.Graal.Net.IsolateHost\DxFeed.Graal.Net.IsolateHost.csproj"
+                      ReferenceOutputAssembly="false" Private="false"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>IsolateHostDirectory</_Parameter1>
+      <_Parameter2>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..', 'DxFeed.Graal.Net.IsolateHost', 'bin', '$(Configuration)', '$(TargetFramework)'))</_Parameter2>
+    </AssemblyAttribute>
   </ItemGroup>
 
   <ItemGroup>
