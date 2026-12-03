@@ -15,6 +15,7 @@ using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Endpoint;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Executors;
+using DxFeed.Graal.Net.Native.Features;
 using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Native.Endpoint.DXEndpointWrapper;
 
@@ -225,6 +226,9 @@ public sealed class DXEndpoint : IDisposable
     /// </summary>
     public const string DXSchemeEnabledPropertyPrefix = "dxscheme.enabled.";
 
+    private const string MessageConnectorsSinceVersion = "3.14.0";
+    private const string ConnectionErrorsSinceVersion = "3.14.0";
+
     /// <summary>
     /// List of <see cref="DXEndpoint"/> roots links for avoid GC, as long as the object cannot be safely collected.
     /// </summary>
@@ -284,6 +288,13 @@ public sealed class DXEndpoint : IDisposable
     /// <param name="oldState">The old state of endpoint.</param>
     /// <param name="newState">The new state of endpoint.</param>
     public delegate void StateChangeListener(State oldState, State newState);
+
+    /// <summary>
+    /// Notifies a change in the state of a message connector of an endpoint
+    /// (<see cref="AddMessageConnectorListener(MessageConnectorListener)"/>).
+    /// </summary>
+    /// <param name="connector">A snapshot of the connector whose state changed, read at the call.</param>
+    public delegate void MessageConnectorListener(MessageConnectorInfo connector);
 
     /// <summary>
     /// A list of endpoint roles.
@@ -639,6 +650,78 @@ public sealed class DXEndpoint : IDisposable
         _endpointNative.RemoveStateChangeListener(listener);
 
     /// <summary>
+    /// Gets the snapshots of the current message connectors of this endpoint, in the order the native library lists
+    /// them: one connector per address of the address string given to <see cref="Connect"/>, for example a client
+    /// socket for <c>host:port</c> or a server socket for <c>:port</c>.
+    /// <br/>
+    /// Each call reads the connectors anew, and a snapshot never changes afterwards.
+    /// The list is empty for an endpoint that is not connected (also after <see cref="Disconnect"/>),
+    /// that has the role <see cref="Role.LocalHub"/>, or that is closed.
+    /// <br/>
+    /// The I/O statistics of a snapshot are <c>null</c> when the native library does not support them,
+    /// and its last error when the library does not support connection errors.
+    /// </summary>
+    /// <returns>The snapshots of the connectors; never <c>null</c>.</returns>
+    /// <exception cref="NotSupportedException">If the native library does not support message connectors
+    /// (Graal Native SDK 3.14.0 or later is needed).</exception>
+    /// <exception cref="JavaException">If reading a connector failed in the native library.</exception>
+    public IReadOnlyList<MessageConnectorInfo> GetConnectors() =>
+        GetConnectors(FeatureNative.Default);
+
+    /// <summary>
+    /// Gets the last connection error of this endpoint: the newest failed connect or dropped connection
+    /// of any of its connectors, also of a connector that a later <see cref="Connect"/> replaced.
+    /// <br/>
+    /// A successful connection clears nothing: <see cref="ConnectionError.Time"/> tells how old the error is.
+    /// The native library records the errors from the log of the connections with the default logging configuration.
+    /// </summary>
+    /// <returns>The error, or <c>null</c> when the endpoint has had none.</returns>
+    /// <exception cref="NotSupportedException">If the native library does not support connection errors
+    /// (Graal Native SDK 3.14.0 or later is needed) or its experimental functions do not match this API.</exception>
+    /// <exception cref="JavaException">If the call failed in the native library.</exception>
+    public ConnectionError? GetLastConnectionError() =>
+        GetLastConnectionError(FeatureNative.Default);
+
+    /// <summary>
+    /// Adds a listener that is called after a message connector of this endpoint changes its state:
+    /// it connected, lost its connection, started to reconnect, or was replaced or closed by <see cref="Connect"/>
+    /// or <see cref="Disconnect"/>.
+    /// The listener gets the changes of the current connectors and of those that a later <see cref="Connect"/> creates.
+    /// <br/>
+    /// The listener gets a snapshot of the changed connector (<see cref="GetConnectors()"/>), read at the call:
+    /// it has the state the connector has then, not the one that caused the call, and fast changes may come as one call.
+    /// The current states are not replayed when the listener is added: call <see cref="GetConnectors()"/> after it.
+    /// <br/>
+    /// The listeners are called on one thread of the native library, shared by all the endpoints of the process,
+    /// one call at a time, so a listener should return quickly. A listener may call the API, the methods of this
+    /// endpoint included. An exception thrown by a listener is written to the standard error stream and does not stop
+    /// the other listeners or the later calls.
+    /// <br/>
+    /// A listener added twice is called twice. No listener is called after this endpoint is closed,
+    /// not even for the connectors that the close stops, and a listener added after that is never called.
+    /// Closing this endpoint waits for a call of its listeners in progress on another thread,
+    /// so a listener must not wait for the thread that closes this endpoint.
+    /// </summary>
+    /// <param name="listener">The listener to add.</param>
+    /// <exception cref="ArgumentNullException">If the listener is <c>null</c>.</exception>
+    /// <exception cref="NotSupportedException">If the native library does not support message connectors
+    /// (Graal Native SDK 3.14.0 or later is needed) or its experimental functions do not match this API.</exception>
+    /// <exception cref="JavaException">If adding the listener failed in the native library.</exception>
+    public void AddMessageConnectorListener(MessageConnectorListener listener) =>
+        AddMessageConnectorListener(listener, FeatureNative.Default);
+
+    /// <summary>
+    /// Removes one addition of a listener added with <see cref="AddMessageConnectorListener(MessageConnectorListener)"/>;
+    /// does nothing if the listener is not added. It does not wait for a call of the listener in progress,
+    /// and it may be called from a listener.
+    /// </summary>
+    /// <param name="listener">The listener to remove.</param>
+    /// <exception cref="NotSupportedException">If the native library does not support message connectors
+    /// (Graal Native SDK 3.14.0 or later is needed) or its experimental functions do not match this API.</exception>
+    public void RemoveMessageConnectorListener(MessageConnectorListener listener) =>
+        RemoveMessageConnectorListener(listener, FeatureNative.Default);
+
+    /// <summary>
     /// Gets <see cref="DXFeed"/> that is associated with this endpoint.
     /// </summary>
     /// <returns>The <see cref="DXFeed"/>.</returns>
@@ -676,6 +759,44 @@ public sealed class DXEndpoint : IDisposable
     [Obsolete("Use DXEndpoint.Builder.WithExecutor instead. This method will be removed in the next major version.")]
     public void Executor(InPlaceExecutor executor) =>
         _endpointNative.Executor(executor);
+
+    internal IReadOnlyList<MessageConnectorInfo> GetConnectors(FeatureNative features)
+    {
+        features.Require(FeatureNative.MessageConnectors, MessageConnectorsSinceVersion);
+        return _endpointNative.GetConnectors(
+            features.IsSupported(FeatureNative.MessageConnectorIoStatistics),
+            features.IsExperimentalSupported(FeatureNative.ConnectionErrors));
+    }
+
+    internal ConnectionError? GetLastConnectionError(FeatureNative features)
+    {
+        features.RequireExperimental(FeatureNative.ConnectionErrors, ConnectionErrorsSinceVersion);
+        return _endpointNative.GetLastConnectionError();
+    }
+
+    internal void AddMessageConnectorListener(
+        MessageConnectorListener listener,
+        FeatureNative features,
+        Func<nint, nint, MessageConnectorInfo>? read = null)
+    {
+        if (listener == null)
+        {
+            throw new ArgumentNullException(nameof(listener));
+        }
+
+        features.RequireExperimental(FeatureNative.MessageConnectors, MessageConnectorsSinceVersion);
+        var withIoStatistics = features.IsSupported(FeatureNative.MessageConnectorIoStatistics);
+        var withLastError = features.IsExperimentalSupported(FeatureNative.ConnectionErrors);
+        read ??= (thread, connector) =>
+            MessageConnectorNative.ReadConnector(thread, connector, withIoStatistics, withLastError);
+        _endpointNative.AddMessageConnectorListener(listener, read);
+    }
+
+    internal void RemoveMessageConnectorListener(MessageConnectorListener listener, FeatureNative features)
+    {
+        features.RequireExperimental(FeatureNative.MessageConnectors, MessageConnectorsSinceVersion);
+        _endpointNative.RemoveMessageConnectorListener(listener);
+    }
 
     /// <summary>
     /// Closes all associated resources with this <see cref="DXEndpoint"/>.

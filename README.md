@@ -620,6 +620,14 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
   represents the price increments of an instrument and rounds and steps prices by them, with
   [RoundingMode](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Glossary.RoundingMode.html)
 
+### Connections
+
+- [x] [MessageConnectorInfo](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.MessageConnectorInfo.html)
+  is a snapshot of a message connector of an endpoint (`DXEndpoint.GetConnectors()`): its kind, state, addresses,
+  connection counts and statistics; `DXEndpoint.AddMessageConnectorListener` reports the changes of the states
+- [x] [ConnectionError](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.ConnectionError.html)
+  tells why a connect failed or a connection dropped (`DXEndpoint.GetLastConnectionError()`)
+
 ### Runtime
 
 - [x] [RuntimeStatistics](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.RuntimeStatistics.html)

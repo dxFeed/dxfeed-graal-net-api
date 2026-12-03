@@ -92,4 +92,74 @@ public class FeatureNativeTest
             Assert.That(calls, Is.EqualTo(2));
         });
     }
+
+    [TestCase(FeatureNative.MessageConnectors)]
+    [TestCase(FeatureNative.ConnectionErrors)]
+    [TestCase(FeatureNative.MessageConnectorIoStatistics)]
+    public void TheLoadedLibrarySupportsTheConnectorFeatures(string name) =>
+        Assert.That(FeatureNative.Default.IsSupported(name), Is.True);
+
+    [Test]
+    public void TheLoadedLibraryHasTheAdvancedRevisionOfTheApi()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(FeatureNative.Default.LibraryAdvancedRevision, Is.EqualTo(FeatureNative.AdvancedRevision));
+            Assert.That(FeatureNative.Default.IsExperimentalSupported(FeatureNative.ConnectionErrors), Is.True);
+        });
+    }
+
+    [Test]
+    public void AnotherAdvancedRevisionDisablesTheExperimentalFunctions()
+    {
+        var features = new FeatureNative(_ => true, () => 2);
+        Assert.That(features.IsExperimentalSupported("connection_errors"), Is.False);
+        var e = Assert.Throws<NotSupportedException>(() => features.RequireExperimental("connection_errors", "3.14.0"));
+        Assert.That(e!.Message, Does.Contain("connection_errors").And.Contain("revision 2"));
+        Assert.DoesNotThrow(() => features.Require("connection_errors", "3.14.0"));
+    }
+
+    [Test]
+    public void AnUnsupportedExperimentalFeatureThrowsTheFeatureMessage()
+    {
+        var features = new FeatureNative(_ => false, () => 1);
+        var e = Assert.Throws<NotSupportedException>(() => features.RequireExperimental("connection_errors", "3.14.0"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(e!.Message, Does.Contain("connection_errors").And.Contain("3.14.0"));
+            Assert.That(features.IsExperimentalSupported("connection_errors"), Is.False);
+        });
+    }
+
+    [Test]
+    public void TheRevisionIsReadOnce()
+    {
+        var calls = 0;
+        var features = new FeatureNative(_ => true, () =>
+        {
+            ++calls;
+            return 1;
+        });
+
+        for (var i = 0; i < 10; ++i)
+        {
+            features.RequireExperimental("connection_errors", "3.14.0");
+            Assert.That(features.IsExperimentalSupported("message_connectors"), Is.True);
+        }
+
+        Assert.That(calls, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ALibraryWithoutTheRevisionCheckHasNoExperimentalFunctions()
+    {
+        var features = new FeatureNative(
+            _ => true,
+            () => throw new EntryPointNotFoundException("dxfg_v4_system_get_advanced_revision"));
+        Assert.Multiple(() =>
+        {
+            Assert.That(features.LibraryAdvancedRevision, Is.EqualTo(0));
+            Assert.That(features.IsExperimentalSupported("connection_errors"), Is.False);
+        });
+    }
 }
