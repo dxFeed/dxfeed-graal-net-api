@@ -21,6 +21,10 @@ public class FeatureNativeTest
         Assert.That(FeatureNative.Default.IsSupported(FeatureNative.RuntimeStatistics), Is.True);
 
     [Test]
+    public void TheLoadedLibrarySupportsBuildInfo() =>
+        Assert.That(FeatureNative.Default.IsSupported(FeatureNative.BuildInfo), Is.True);
+
+    [Test]
     public void AnUnknownFeatureIsNotSupportedAndDoesNotThrow() =>
         Assert.That(FeatureNative.Default.IsSupported("no_such_feature"), Is.False);
 

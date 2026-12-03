@@ -623,3 +623,6 @@ sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 
 - [x] [RuntimeStatistics](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.RuntimeStatistics.html)
   gives the heap, garbage collection, threads, process CPU time and uptime of the Graal isolate that runs the API
+- [x] [BuildInfo](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.BuildInfo.html)
+  tells how the Graal Native SDK library was built and what runs it: the QDS version, the runtime vendor, the target
+  machine and the garbage collectors
