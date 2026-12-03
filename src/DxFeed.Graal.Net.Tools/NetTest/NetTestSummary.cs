@@ -76,6 +76,9 @@ public static class NetTestSummary
     {
         var report = result.Report;
         var producer = settings.Mode == NetTestMode.Producer;
+
+        // The credentials of the address and of the properties are masked wherever they would appear.
+        var secrets = NetTestSecrets.Of(settings);
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
@@ -88,16 +91,16 @@ public static class NetTestSummary
             w.WriteStartArray("args");
             foreach (var argument in settings.Arguments)
             {
-                w.WriteStringValue(argument);
+                w.WriteStringValue(secrets.Mask(argument));
             }
 
             w.WriteEndArray();
-            WriteConfig(w, settings);
+            WriteConfig(w, settings, secrets);
             w.WriteNumber("start_epoch_ns", report.StartEpochNanos);
             w.WriteNumber("end_epoch_ns", report.EndEpochNanos);
             w.WriteString("status", result.Status.Name());
             w.WriteNumber("exit_code", result.Status.ExitCode());
-            WriteString(w, "error", string.IsNullOrEmpty(result.Error) ? null : result.Error);
+            WriteString(w, "error", string.IsNullOrEmpty(result.Error) ? null : secrets.Mask(result.Error!));
 
             long records = 0;
             foreach (var interval in report.Intervals)
@@ -115,7 +118,7 @@ public static class NetTestSummary
             WriteSlip(w, report);
             WriteNumber(w, "symbols_seen", report.SymbolsSeen);
             WriteRuntime(w, report);
-            WriteConnectors(w, report.Connectors);
+            WriteConnectors(w, report.Connectors, secrets);
             w.WriteEndObject();
         }
 
@@ -213,11 +216,11 @@ public static class NetTestSummary
         w.WriteEndObject();
     }
 
-    private static void WriteConfig(Utf8JsonWriter w, NetTestSettings s)
+    private static void WriteConfig(Utf8JsonWriter w, NetTestSettings s, NetTestSecrets secrets)
     {
         var producer = s.Mode == NetTestMode.Producer;
         w.WriteStartObject("config");
-        w.WriteString("address", s.Address);
+        w.WriteString("address", secrets.MaskAddress(s.Address));
         w.WriteNumber("symbols", s.Symbols);
         w.WriteString("symbols_source", s.SymbolsFile != null ? "file" : "generated");
         w.WriteNumber("instances", s.Instances);
@@ -247,7 +250,7 @@ public static class NetTestSummary
         w.WriteStartArray("isolate_arguments");
         foreach (var argument in s.IsolateArguments)
         {
-            w.WriteStringValue(argument);
+            w.WriteStringValue(secrets.Mask(argument));
         }
 
         w.WriteEndArray();
@@ -412,7 +415,10 @@ public static class NetTestSummary
         w.WriteEndObject();
     }
 
-    private static void WriteConnectors(Utf8JsonWriter w, IReadOnlyList<MessageConnectorInfo> connectors)
+    private static void WriteConnectors(
+        Utf8JsonWriter w,
+        IReadOnlyList<MessageConnectorInfo> connectors,
+        NetTestSecrets secrets)
     {
         w.WriteStartArray("connectors");
         foreach (var connector in connectors)
@@ -420,7 +426,7 @@ public static class NetTestSummary
             var io = connector.IoStatistics;
             var v1 = connector.Statistics;
             w.WriteStartObject();
-            w.WriteString("address", connector.Address);
+            w.WriteString("address", secrets.MaskAddress(connector.Address));
             w.WriteStartObject("v1");
 
             // The statistics v2 have the values of v1 too; they are the later ones.

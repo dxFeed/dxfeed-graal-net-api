@@ -136,6 +136,35 @@ public class LoopbackTest : LoopbackTestBase
         });
     }
 
+    [TestCase("127.0.0.1:{0}[login=entitle:SECRETTOKEN42]", "127.0.0.1:{0}[login=entitle:***]")]
+    [TestCase("alice:SECRETPASS43@127.0.0.1:{0}", "alice:***@127.0.0.1:{0}")]
+    public void TheCredentialsOfTheAddressStayOutOfTheSummaryAndTheMessages(string address, string masked)
+    {
+        // Nothing listens on the port, so the login is never sent; the endpoint rejects the second address with an
+        // exception that quotes the user information.
+        var port = TestNetwork.GetFreePort();
+        var run = Run(
+            "c",
+            string.Format(System.Globalization.CultureInfo.InvariantCulture, address, port),
+            "-S",
+            "10",
+            "-s",
+            "1s",
+            "--duration",
+            "3s");
+        var summary = run.Summary!.Value;
+        Assert.Multiple(() =>
+        {
+            Assert.That(run.Stderr, Does.Not.Contain("SECRET"));
+            Assert.That(run.Stdout, Does.Not.Contain("SECRET"));
+            Assert.That(summary.GetRawText(), Does.Not.Contain("SECRET"));
+            Assert.That(
+                summary.GetProperty("config").GetProperty("address").GetString(),
+                Is.EqualTo(string.Format(System.Globalization.CultureInfo.InvariantCulture, masked, port)));
+            Assert.That(JsonSchemaValidator.Validate(Schema, summary), Is.Empty);
+        });
+    }
+
     [Test]
     public void AFailedConnectorSnapshotKeepsThePreviousCountOfConnectionsAndHasNoConnectors()
     {

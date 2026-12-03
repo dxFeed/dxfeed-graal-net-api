@@ -130,7 +130,8 @@ public sealed class NetTestRun
         INetTestClock clock,
         NetTestRunHooks? hooks = null)
     {
-        var output = new Output(stdout, stderr);
+        // Every message of the run passes the mask: an exception of the library may quote the address.
+        var output = new Output(stdout, stderr, NetTestSecrets.Of(settings));
         var run = new NetTestRun(settings, stop, output, clock, hooks ?? new NetTestRunHooks());
         try
         {
@@ -982,18 +983,21 @@ public sealed class NetTestRun
     }
 
     /// <summary>
-    /// The output of the run: one lock for both writers, so that a block of lines and a warning never mix.
+    /// The output of the run: one lock for both writers, so that a block of lines and a warning never mix. A message on
+    /// stderr has the credentials masked; the statistics lines on stdout hold only numbers and the name.
     /// </summary>
     private sealed class Output
     {
         private readonly object _lock = new();
         private readonly TextWriter _stdout;
         private readonly TextWriter _stderr;
+        private readonly NetTestSecrets _secrets;
 
-        public Output(TextWriter stdout, TextWriter stderr)
+        public Output(TextWriter stdout, TextWriter stderr, NetTestSecrets secrets)
         {
             _stdout = stdout;
             _stderr = stderr;
+            _secrets = secrets;
         }
 
         public void Out(string text)
@@ -1009,7 +1013,7 @@ public sealed class NetTestRun
         {
             lock (_lock)
             {
-                _stderr.Write(line + Environment.NewLine);
+                _stderr.Write(_secrets.Mask(line) + Environment.NewLine);
                 _stderr.Flush();
             }
         }

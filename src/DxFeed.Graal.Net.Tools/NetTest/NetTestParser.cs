@@ -150,7 +150,10 @@ public sealed class NetTestParser
 
         var state = new State(args[0], _canWriteSummary);
         var error = state.Run(args);
-        return error != null ? new NetTestUsageError(error) : new NetTestRunRequest(state.ToSettings(args));
+        // An error may quote the address or a property: their credentials are masked.
+        return error != null
+            ? new NetTestUsageError(NetTestSecrets.OfArguments(args).Mask(error))
+            : new NetTestRunRequest(state.ToSettings(args));
     }
 
     private static bool IsHelpFlag(string argument) =>
