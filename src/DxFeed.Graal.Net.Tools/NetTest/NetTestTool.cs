@@ -56,11 +56,18 @@ public sealed class NetTestTool : AbstractTool
                 stderr.Write(error.FirstLine + lineBreak + NetTestHelp.GetText(lineBreak) + lineBreak);
                 stderr.Flush();
                 return NetTestUsageError.ExitCode;
-            case NetTestRunRequest:
-                // The run itself comes in a later change; failing keeps a half-built tool from looking successful.
-                stderr.Write($"{Name}: the run is not implemented yet{lineBreak}");
-                stderr.Flush();
-                return 1;
+            case NetTestRunRequest request:
+                // The stop is the seam for the signal handlers of a later change.
+                using (var stop = new NetTestStop())
+                {
+                    var hooks = new NetTestRunHooks
+                    {
+                        Watchdog = NetTestWatchdogTimeouts.FromVariable(
+                            Environment.GetEnvironmentVariable(NetTestWatchdogTimeouts.VariableName)),
+                    };
+                    return NetTestRun.Execute(request.Settings, stop, stdout, stderr, NetTestClock.Instance, hooks);
+                }
+
             default:
                 throw new InvalidOperationException("Unknown parse result.");
         }

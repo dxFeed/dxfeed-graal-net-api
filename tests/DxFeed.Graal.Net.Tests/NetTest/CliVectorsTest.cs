@@ -337,19 +337,6 @@ public class CliVectorsTest
     }
 
     [Test]
-    public void AValidRunIsNotImplementedYetAndFailsWith1()
-    {
-        var stdout = new StringWriter();
-        var stderr = new StringWriter();
-        var exit = NetTestTool.Execute(new[] { "c", "127.0.0.1:7001", "-S", "10" }, stdout, stderr);
-        Assert.Multiple(() =>
-        {
-            Assert.That(exit, Is.EqualTo(1));
-            Assert.That(stderr.ToString(), Does.StartWith("NetTest: "));
-        });
-    }
-
-    [Test]
     public void TheToolIsListedWithTheOtherTools() =>
         Assert.That(DxFeed.Graal.Net.Tools.Tools.ListOfAvailableTools, Does.Contain("NetTest").IgnoreCase);
 }
