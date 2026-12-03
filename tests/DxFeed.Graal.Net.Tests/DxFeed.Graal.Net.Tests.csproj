@@ -44,6 +44,16 @@
                       ReferenceOutputAssembly="false" Private="false"/>
   </ItemGroup>
 
+  <!-- The NetTest tool targets net10.0, so only the test builds that can reference it test it. -->
+  <ItemGroup Condition=" '$(TargetFramework)' == 'net10.0' Or '$(TargetFramework)' == 'net11.0' ">
+    <ProjectReference Include="..\..\src\DxFeed.Graal.Net.Tools\DxFeed.Graal.Net.Tools.csproj"/>
+  </ItemGroup>
+
+  <!-- The conformance kit of the native SDK specification (KIT_COMMIT names its revision). -->
+  <ItemGroup>
+    <None Update="NetTest\kit\**" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+
   <ItemGroup>
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>IsolateHostDirectory</_Parameter1>
