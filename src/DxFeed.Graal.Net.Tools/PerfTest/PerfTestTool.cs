@@ -12,6 +12,7 @@ using System.Linq;
 using System.Threading;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Tools.Attributes;
 using DxFeed.Graal.Net.Utils;
 
@@ -77,6 +78,7 @@ public class PerfTestTool : AbstractTool<PerfTestArgs>
 
     private sealed class Diagnostic : IDisposable
     {
+        private const string NotAvailable = "n/a";
         private static readonly double CpuCoeff = GetCpuCoeff();
         private static readonly string DiagnosticHeader = PlatformUtils.PlatformDiagInfo;
         private static readonly NumberFormatInfo SpaceNumFormat = new() { NumberGroupSeparator = " " };
@@ -144,6 +146,30 @@ public class PerfTestTool : AbstractTool<PerfTestArgs>
         private static string FormatDouble(double value) =>
             double.IsNaN(value) ? "0" : value.ToString("N2", SpaceNumFormat);
 
+        // A runtime statistic is -1 when the GC of the native package does not give it (G1).
+        private static string FormatValue(long value, string unit = "") =>
+            value < 0 ? NotAvailable : value.ToString(CultureInfo.InvariantCulture) + unit;
+
+        private static string FormatMbytes(long bytes) =>
+            bytes < 0 ? NotAvailable : (bytes / 1024.0 / 1024.0).ToString("F3", CultureInfo.InvariantCulture) + " (MByte)";
+
+        // The statistics of the isolate, or null when they cannot be read, so that the report shows n/a and goes on.
+        private static RuntimeStatistics? GetIsolateStatistics()
+        {
+            try
+            {
+                return RuntimeStatistics.Get();
+            }
+            catch (NotSupportedException)
+            {
+                return null;
+            }
+            catch (JavaException)
+            {
+                return null;
+            }
+        }
+
         private double GetEventsPerSec() =>
             GetAndResetEventCounter() / _timerDiff.Elapsed.TotalSeconds;
 
@@ -182,6 +208,12 @@ public class PerfTestTool : AbstractTool<PerfTestArgs>
             var currentCpuUsage = GetCpuUsage();
             _peakCpuUsage = currentCpuUsage > _peakCpuUsage ? currentCpuUsage : _peakCpuUsage;
 
+            var isolate = GetIsolateStatistics();
+            var heapUsed = FormatMbytes(isolate?.HeapUsedBytes ?? -1);
+            var gcCount = $"{FormatValue(isolate?.YoungGcCount ?? -1)} / {FormatValue(isolate?.FullGcCount ?? -1)}";
+            var gcTime =
+                $"{FormatValue(isolate?.YoungGcTimeMs ?? -1, " ms")} / {FormatValue(isolate?.FullGcTimeMs ?? -1, " ms")}";
+
             Console.WriteLine();
             Console.WriteLine(DiagnosticHeader);
             Console.WriteLine(@"----------------------------------------------");
@@ -192,6 +224,9 @@ public class PerfTestTool : AbstractTool<PerfTestArgs>
             Console.WriteLine(@$"  Peak memory usage              : {_peakMemoryUsage} (Mbyte)");
             Console.WriteLine(@$"  Current CPU usage              : {currentCpuUsage:P2}");
             Console.WriteLine(@$"  Peak CPU usage                 : {_peakCpuUsage:P2}");
+            Console.WriteLine(@$"  Isolate heap used              : {heapUsed}");
+            Console.WriteLine(@$"  Isolate GC count (young/full)  : {gcCount}");
+            Console.WriteLine(@$"  Isolate GC time (young/full)   : {gcTime}");
             Console.WriteLine(@$"  Running time                   : {_runningDiff.Elapsed}");
 
             _timerDiff.Restart();
