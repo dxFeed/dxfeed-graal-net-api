@@ -54,6 +54,13 @@ public class RuntimeStatisticsTest
     }
 
     [Test]
+    public void AnOldLibraryGivesNotSupportedBeforeTheNativeCall()
+    {
+        var e = Assert.Throws<NotSupportedException>(() => RuntimeStatistics.Get(new FeatureNative(_ => false)));
+        Assert.That(e!.Message, Does.Contain(FeatureNative.RuntimeStatistics).And.Contain("3.17.0"));
+    }
+
+    [Test]
     public void TheNativeStructHasTheSizeOfTheCStruct() =>
         Assert.That(Marshal.SizeOf<RuntimeStatisticsNative>(), Is.EqualTo(18 * sizeof(long)));
 

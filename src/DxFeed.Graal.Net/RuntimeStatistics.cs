@@ -162,13 +162,8 @@ public sealed class RuntimeStatistics
     /// <exception cref="NotSupportedException">If the native library is older than Graal Native SDK 3.17.0.
     /// </exception>
     /// <exception cref="Native.ErrorHandling.JavaException">If the statistics could not be read.</exception>
-    public static RuntimeStatistics Get()
-    {
-        FeatureNative.Default.Require(FeatureNative.RuntimeStatistics, SinceVersion);
-        var thread = GlossaryNative.CurrentThread;
-        GlossaryNative.Check(thread, Import.GetRuntimeStatistics(thread, out var native));
-        return FromNative(native);
-    }
+    public static RuntimeStatistics Get() =>
+        Get(FeatureNative.Default);
 
     /// <summary>
     /// Returns a string representation of the statistics, all values on one line.
@@ -195,6 +190,19 @@ public sealed class RuntimeStatistics
         ", totalStartedThreadCount = " + TotalStartedThreadCount +
         ", availableProcessors = " + AvailableProcessors +
         "}";
+
+    /// <summary>
+    /// Gets the runtime statistics after checking the feature with the given feature check.
+    /// </summary>
+    /// <param name="features">The feature check of the native library.</param>
+    /// <returns>The statistics.</returns>
+    internal static RuntimeStatistics Get(FeatureNative features)
+    {
+        features.Require(FeatureNative.RuntimeStatistics, SinceVersion);
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.GetRuntimeStatistics(thread, out var native));
+        return FromNative(native);
+    }
 
     /// <summary>
     /// Creates the statistics from the native struct.
