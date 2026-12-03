@@ -159,7 +159,7 @@ public static class NetTestSummary
     private static long? Growth(long? from, long? to) =>
         from is { } f && to is { } t && f >= 0 && t >= f ? t - f : null;
 
-    private static string ToolVersion()
+    internal static string ToolVersion()
     {
         var version = typeof(NetTestSummary).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion;
@@ -255,7 +255,7 @@ public static class NetTestSummary
         w.WriteEndObject();
     }
 
-    private static string RoleName(NetTestRole role) =>
+    internal static string RoleName(NetTestRole role) =>
         role switch
         {
             NetTestRole.Publisher => "PUBLISHER",
