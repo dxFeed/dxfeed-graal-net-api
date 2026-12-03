@@ -43,6 +43,10 @@ public class DXPublisher
     /// <see cref="DXEndpoint.Role.Publisher"/> role and it is connected, the
     /// published events will be delivered to the remote endpoints. Local <see cref="DXEndpoint.GetFeed"/> will
     /// always receive published events.
+    /// <para>
+    /// If the <see cref="DXEndpoint"/> of this publisher is closed, the events are dropped silently: the call does not
+    /// throw.
+    /// </para>
     /// </summary>
     /// <param name="events">The list of events to publish.</param>
     public void PublishEvents(params IEventType[] events) =>
@@ -53,6 +57,10 @@ public class DXPublisher
     /// <see cref="DXEndpoint.Role.Publisher"/> role and it is connected, the
     /// published events will be delivered to the remote endpoints. Local <see cref="DXEndpoint.GetFeed"/> will
     /// always receive published events.
+    /// <para>
+    /// If the <see cref="DXEndpoint"/> of this publisher is closed, the events are dropped silently: the call does not
+    /// throw.
+    /// </para>
     /// </summary>
     /// <param name="events">The collection of events to publish.</param>
     public void PublishEvents(IEnumerable<IEventType> events) =>

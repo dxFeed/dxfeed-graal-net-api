@@ -4,9 +4,9 @@
 
 """Prepares a release of the dxFeed Graal .NET API (see HOW_TO_RELEASE.md).
 
-  release.py vX.Y.Z[-alphaN|-betaN|-preN|-rcN]  sets the version (version.txt, Directory.Build.props, the NuGet badge
-                                                of README.md) and the heading of ReleaseNotes.md, moves the items of
-                                                release-notes/*.md there, commits "vX.Y.Z..." and tags it
+  release.py vX.Y.Z[-alphaN|-betaN|-preN|-rcN]  sets the version (version.txt, Directory.Build.props) and the heading
+                                                of ReleaseNotes.md, moves the items of release-notes/*.md there,
+                                                commits "vX.Y.Z..." and tags it
   release.py vX.Y.Z-draftN                      a trial run of release.yml: only the tag on the current commit
   release.py <version> --push                   the same, then pushes the branch and the tag (the tag starts
                                                 release.yml)
@@ -30,7 +30,6 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 NOTES = "ReleaseNotes.md"
 VERSION_TXT = "version.txt"
 PROPS = "Directory.Build.props"
-README = "README.md"
 FRAGMENTS = "release-notes"  # the unreleased items, one file per ticket: release-notes/README.md
 
 PRE_RELEASE_ORDER = ("alpha", "beta", "pre", "rc")
@@ -44,11 +43,6 @@ def _package_version(version):
     return str(version)[1:]
 
 
-def _badge_version(version):
-    """The version in the URL of a shields.io badge, where "--" is a dash."""
-    return _package_version(version).replace("-", "--")
-
-
 # The places of the version: (file, name in the messages, pattern with the value as group 2, the value of a version).
 # The assembly and file versions have no pre-release part.
 PLACES = (
@@ -58,7 +52,6 @@ PLACES = (
      lambda version: f"{version.major}.{version.minor}.{version.patch}"),
     (PROPS, "FileVersion", r"(<FileVersion>)([^<]*)(</FileVersion>)",
      lambda version: f"{version.major}.{version.minor}.{version.patch}.0"),
-    (README, "NuGet badge", r"(img\.shields\.io/badge/nuget-)(\S+?)(-blue\))", _badge_version),
 )
 VERSION_FILES = tuple(dict.fromkeys(path for path, *_ in PLACES))  # in the order of PLACES, each once
 

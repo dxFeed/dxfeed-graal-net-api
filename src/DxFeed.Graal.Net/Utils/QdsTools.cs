@@ -25,6 +25,13 @@ public static class QdsTools
     /// <remarks>
     /// This method converts the provided string arguments into a native format suitable for the QDS tool,
     /// handles any errors during the execution, and ensures proper resource management within the native interop context.
+    /// <para>
+    /// The <c>connect</c> tool with a tape (<c>-t &lt;file&gt;</c>) and the stream or history contract
+    /// (<c>-c stream</c>, <c>-c history</c>) drops the oldest records not yet written when the tape falls behind the
+    /// incoming data, and goes on: the drops show only in the log, as "records skipped" lines and a non-zero
+    /// <c>Dropped:</c> in the statistics of <c>-s</c>. A text tape falls behind at a much lower feed rate than with the
+    /// Java qds-tools; to record a fast feed, use a binary tape or the Java qds-tools.
+    /// </para>
     /// </remarks>
     public static void RunTool(IEnumerable<string> args) =>
         SafeCall(Import.Main(Isolate.CurrentThread, args));

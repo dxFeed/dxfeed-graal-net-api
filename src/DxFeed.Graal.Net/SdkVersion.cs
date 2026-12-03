@@ -19,7 +19,7 @@ public static class SdkVersion
 {
     /// <summary>
     /// Gets the version of the Graal Native SDK release that the loaded native library belongs to, such as
-    /// <c>3.19.0</c>: the version of the <c>DxFeed.Graal.Native</c> package that the application runs with.
+    /// <c>3.20.0</c>: the version of the <c>DxFeed.Graal.Native</c> package that the application runs with.
     /// <para>
     /// The call creates the isolate if the API has not created it yet and needs no endpoint, so it also checks
     /// the arguments set with <see cref="IsolateArguments.Set"/>.

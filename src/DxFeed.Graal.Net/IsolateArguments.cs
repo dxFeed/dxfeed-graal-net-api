@@ -42,10 +42,13 @@ public static class IsolateArguments
     /// </para>
     /// <para>
     /// The native package built with the G1 garbage collector (<c>DxFeed.Graal.Native.Oracle.G1</c>) does not throw for a
-    /// wrong size: for a wrong value of <c>-Xmx</c>, <c>-Xms</c>, <c>-Xmn</c> and the other sizes and options of the heap
-    /// and the garbage collector, or for a maximum heap larger than the address space, the runtime prints one line to
-    /// the standard error and ends the process with the exit code 1. A caller that uses that package must check these
-    /// values before the first call to the API.
+    /// wrong value of an option that the G1 garbage collector reads when the isolate is created: <c>-Xmx</c>,
+    /// <c>-Xms</c>, <c>-Xmn</c>, <c>-XX:MaxHeapSize</c>, <c>-XX:MinHeapSize</c>, <c>-XX:MaxNewSize</c>,
+    /// <c>-XX:MaxRAM</c>, <c>-XX:MaxRAMPercentage</c>, <c>-XX:ReservedAddressSpaceSize</c>,
+    /// <c>-XX:ParallelGCThreads</c>, <c>-XX:ConcGCThreads</c>, <c>-XX:MaxGCPauseMillis</c>. For such a value (such as
+    /// <c>-Xmx64q</c>), or for a maximum heap larger than the address space, the runtime prints one line to the standard
+    /// error (<c>Error while parsing '-Xmx64q'</c>) and ends the process with the exit code 1. A caller that uses that
+    /// package must check these values (sizes, thread counts, percentages) before the first call to the API.
     /// </para>
     /// </summary>
     /// <param name="arguments">The arguments, without the program name; the array is copied.</param>
