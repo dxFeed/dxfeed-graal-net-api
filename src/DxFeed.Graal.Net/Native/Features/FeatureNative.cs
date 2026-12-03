@@ -47,6 +47,12 @@ internal sealed class FeatureNative
     public const string MessageConnectorIoStatistics = "message_connector_io_statistics";
 
     /// <summary>
+    /// The event queue bound to one subscription (<c>dxfg_v4_EventQueue_new</c>, <c>dxfg_v4_EventQueue_poll</c>,
+    /// <c>dxfg_v4_EventQueue_close</c>), since SDK 3.13.0.
+    /// </summary>
+    public const string EventQueue = "event_queue";
+
+    /// <summary>
     /// The revision of the experimental functions this API is built for (<c>DXFG_V4_ADVANCED_REVISION</c>).
     /// The experimental functions are called only when the library reports the same revision.
     /// </summary>
