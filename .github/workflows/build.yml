@@ -66,7 +66,7 @@ jobs:
         run: dotnet pack src/DxFeed.Graal.Net -c Release
 
       # The single-file tools as publish.csx builds them for a release, run from another directory: "Qds help" loads
-      # the native library from the bundle.
+      # the native library from the bundle; "NetTest --help" prints the specification version without an isolate.
       - name: Test Single-File Tools
         shell: bash
         run: |
@@ -75,6 +75,8 @@ jobs:
             -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false
           cd "$RUNNER_TEMP"
           ./tools/DxFeed.Graal.Net.Tools Qds help
+          ./tools/DxFeed.Graal.Net.Tools NetTest --help > nettest-help.txt
+          grep -Fx "spec_version nettest/1" nettest-help.txt
 
   release_scripts:
     name: Release Scripts & Notes
