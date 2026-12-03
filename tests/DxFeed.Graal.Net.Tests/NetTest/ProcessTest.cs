@@ -153,7 +153,9 @@ public class ProcessTest : LoopbackTestBase
                 Assert.That(document.GetProperty("status").GetString(), Is.EqualTo("stopped_by_signal"));
                 Assert.That(document.GetProperty("exit_code").GetInt32(), Is.EqualTo(0));
                 Assert.That(document.GetProperty("intervals").GetArrayLength(), Is.GreaterThan(0));
-                Assert.That(child.Stderr, Is.Empty);
+
+                // A signal is not an error: no error line. The rest of stderr is free (the native log goes there).
+                Assert.That(child.Stderr, Does.Not.Contain("NetTest:"));
             });
             AssertLines(child.Stdout, "Producer");
         }
