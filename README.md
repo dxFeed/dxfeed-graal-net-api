@@ -390,7 +390,8 @@ The tools:
   dumps all events received from address. This was designed to retrieve data from a file
 * [PerfTest](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/PerfTest/PerfTestTool.cs)
   connects to the specified address(es) and calculates performance counters (events per second, memory usage, CPU usage,
-  etc.)
+  the used heap and the GC counts and times of the Graal isolate, etc.); a value the GC does not give (with a native
+  package built with the G1 GC) is shown as `n/a`
 * [LatencyTest](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/LatencyTest/LatencyTestTool.cs)
   connects to the specified address(es) and calculates latency
 * [Qds](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Qds/QdsTool.cs)
