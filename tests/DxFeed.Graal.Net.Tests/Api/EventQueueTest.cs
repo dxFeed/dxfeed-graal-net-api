@@ -345,6 +345,13 @@ public class EventQueueTest
         {
             try
             {
+                // A first poll attaches the thread to the isolate and compiles the path, so that the long poll
+                // below reaches the native library well within the pause before the action.
+                if (queue.Poll(TimeSpan.Zero, 0) is not { Count: 0 })
+                {
+                    throw new InvalidOperationException("The first poll gave events or null");
+                }
+
                 started.Set();
                 stopwatch.Start();
                 events = queue.Poll(timeout, 0);
@@ -359,7 +366,7 @@ public class EventQueueTest
             IsBackground = true,
         };
         poller.Start();
-        Assert.That(started.Wait(Wait), Is.True);
+        Assert.That(started.Wait(Wait), Is.True, () => $"The poll did not start: {failure}");
 
         // Let the poll block in the native library before the action.
         Thread.Sleep(200);

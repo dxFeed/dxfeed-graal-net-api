@@ -90,6 +90,24 @@ public class IsolateArgumentsTest
                 Value(output, "graalErrorCode"),
                 Is.EqualTo(((int)GraalErrorCode.ArgumentParsingFailed).ToString(CultureInfo.InvariantCulture)),
                 output);
+            Assert.That(
+                Value(output, "setAfterFailure"),
+                Is.EqualTo(typeof(InvalidOperationException).FullName),
+                "Setting the arguments after a failed creation throws: the creation is not retried");
+        });
+    }
+
+    [Test]
+    public void SettingTheArgumentsAgainReplacesTheOnesSetBefore()
+    {
+        var (exitCode, output) = RunHost("-XX:+NoSuchOption", "--then", "-Xmx256m");
+        Assert.Multiple(() =>
+        {
+            Assert.That(exitCode, Is.EqualTo(HostCreated), output);
+            Assert.That(
+                Value(output, "heapMaxBytes"),
+                Is.EqualTo((256L * 1024 * 1024).ToString(CultureInfo.InvariantCulture)),
+                output);
         });
     }
 
