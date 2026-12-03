@@ -136,6 +136,27 @@ public class DXEndpointBuilderTest
         AssertNotificationsWaitForExecutor(endpoint, executor);
     }
 
+    [Test]
+    public void CloseAndAwaitTermination_WithExecutor_RunsPendingTasksAndReturns()
+    {
+        var executor = InPlaceExecutor.Create();
+        var endpoint = NewBuilder().WithRole(LocalHub).WithExecutor(executor).Build();
+        var received = new List<string?>();
+        var sub = endpoint.GetFeed().CreateSubscription(typeof(Quote));
+        sub.AddEventListener(events => received.AddRange(events.Select(e => e.EventSymbol)));
+        sub.AddSymbols("A");
+        endpoint.GetPublisher().PublishEvents(new Quote("A"));
+
+        // Before Graal Native SDK 3.19.0 the call waited forever for the executor to run the closing notification.
+        var close = Task.Run(endpoint.CloseAndAwaitTermination);
+        Assert.Multiple(() =>
+        {
+            Assert.That(close.Wait(TimeSpan.FromSeconds(30)), Is.True, "CloseAndAwaitTermination must return");
+            Assert.That(endpoint.GetState(), Is.EqualTo(State.Closed));
+            Assert.That(received, Is.EqualTo(new[] { "A" }));
+        });
+    }
+
     private static void AssertNotificationsWaitForExecutor(DXEndpoint endpoint, InPlaceExecutor executor)
     {
         var received = new List<string?>();
