@@ -113,7 +113,7 @@ public class TimeAndSale : MarketEvent, ITimeSeriesEvent
         get => TimeNanosUtil.GetNanosFromMillisAndNanoPart(Time, TimeNanoPart);
         set
         {
-            Time = TimeNanosUtil.GetNanoPartFromNanos(value);
+            Time = TimeNanosUtil.GetMillisFromNanos(value);
             TimeNanoPart = TimeNanosUtil.GetNanoPartFromNanos(value);
         }
     }

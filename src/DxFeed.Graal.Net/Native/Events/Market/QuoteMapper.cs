@@ -53,7 +53,6 @@ internal sealed class QuoteMapper : EventTypeMapper<Quote, QuoteNative>
     private static unsafe Quote Fill(QuoteNative* eventType, Quote quote)
     {
         AssignEventType((EventTypeNative*)eventType, quote);
-        quote.TimeMillisSequence = eventType->TimeMillisSequence;
         quote.TimeNanoPart = eventType->TimeNanoPart;
         quote.BidTime = eventType->BidTime;
         quote.BidExchangeCode = eventType->BidExchangeCode;
@@ -63,6 +62,10 @@ internal sealed class QuoteMapper : EventTypeMapper<Quote, QuoteNative>
         quote.AskExchangeCode = eventType->AskExchangeCode;
         quote.AskPrice = eventType->AskPrice;
         quote.AskSize = eventType->AskSize;
+
+        // The BidTime and AskTime setters recompute the milliseconds of TimeMillisSequence from the whole-second wire
+        // times, so TimeMillisSequence must be assigned after them.
+        quote.TimeMillisSequence = eventType->TimeMillisSequence;
         return quote;
     }
 }
