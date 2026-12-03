@@ -71,6 +71,8 @@ public sealed class NetTestRun
     private const int ServerBindTimeoutMs = 3000;
     private const int GeneratorStopSeconds = 5;
     private const int WatchTickMs = 200;
+    private const int PollLimit = 4096;
+    private static readonly TimeSpan PollTimeout = TimeSpan.FromMilliseconds(100);
 
     private readonly NetTestSettings _s;
     private readonly NetTestStop _external;
@@ -84,6 +86,8 @@ public sealed class NetTestRun
     private readonly NetTestStop _reportStop = new();
     private readonly List<DXEndpoint> _endpoints = new();
     private readonly List<DXFeedSubscription> _subscriptions = new();
+    private readonly List<EventQueue> _queues = new();
+    private readonly List<Thread> _pollers = new();
     private readonly List<Thread> _threads = new();
     private readonly object _failureLock = new();
     private NetTestStatus _failureStatus = NetTestStatus.Ok;
@@ -171,7 +175,12 @@ public sealed class NetTestRun
     }
 
     private static Type ToType(NetTestEventKind kind) =>
-        kind == NetTestEventKind.TimeAndSale ? typeof(TimeAndSale) : typeof(Trade);
+        kind switch
+        {
+            NetTestEventKind.TimeAndSale => typeof(TimeAndSale),
+            NetTestEventKind.Quote => typeof(Quote),
+            _ => typeof(Trade),
+        };
 
     private NetTestRunResult Run()
     {
@@ -220,16 +229,6 @@ public sealed class NetTestRun
 #pragma warning restore CA1031
         {
             return Ended(NetTestStatus.Error, $"cannot set the system property: {e.Message}", start);
-        }
-
-        if (_s.Event == NetTestEventKind.Quote)
-        {
-            return Ended(NetTestStatus.Error, "--event Quote is not implemented yet", start);
-        }
-
-        if (_s.Delivery != NetTestDelivery.Listener || _s.Legacy)
-        {
-            return Ended(NetTestStatus.Error, "the poll delivery and the legacy mode are not implemented yet", start);
         }
 
         var symbols = ReadSymbols(out var symbolsError);
@@ -438,6 +437,9 @@ public sealed class NetTestRun
 
         _halt.Request();
         _reportStop.Request();
+
+        // The close of the subscriptions ends the polls at once, so the pollers do not wait for their timeouts.
+        CloseSubscriptions();
         var deadline = _clock.MonotonicNanos() + (GeneratorStopSeconds * 1_000_000_000L);
         foreach (var thread in _threads)
         {
@@ -571,7 +573,7 @@ public sealed class NetTestRun
                 counters[i - 1],
                 publish,
                 _clock,
-                batch => publisher.PublishEvents(batch));
+                _s.Legacy ? batch => publisher.PublishEventsLegacy(batch) : batch => publisher.PublishEvents(batch));
             generators.Add(StartThread($"NetTest generator {i}", generator.Run));
         }
 
@@ -644,7 +646,20 @@ public sealed class NetTestRun
             var endpoint = BuildEndpoint(i);
             var subscription = endpoint.GetFeed().CreateSubscription(ToType(kind));
             _subscriptions.Add(subscription);
-            subscription.AddEventListener(receiver.OnEvents);
+
+            // The listener or the queue comes before the symbols, so that the first events are not missed.
+            if (_s.Delivery == NetTestDelivery.Poll)
+            {
+                var queue = new EventQueue(subscription);
+                _queues.Add(queue);
+                var name = $"{_s.Name}.{i}";
+                _pollers.Add(StartThread($"{name} poll", () => Poll(queue, receiver, name)));
+            }
+            else
+            {
+                subscription.AddEventListener(receiver.OnEvents);
+            }
+
             subscription.AddSymbols(slice.Cast<object>());
         }
 
@@ -671,6 +686,10 @@ public sealed class NetTestRun
             () => watchdog.Check(_clock.MonotonicNanos(), sampler.Connections, shared.LastRecordMonotonicNanos),
             out var durationEnded);
         _halt.Request();
+
+        // The pollers end before the last block: the close of a subscription returns its poll at once.
+        CloseSubscriptions();
+        JoinPollers();
         _reportStop.Request();
         statistics.Join();
         var end = _clock.UtcNanos();
@@ -684,6 +703,69 @@ public sealed class NetTestRun
         }
 
         return Finish(start, end, durationEnded, outcome, connectors, null, null, shared);
+    }
+
+    /// <summary>
+    /// The loop of the poller of an instance: polls the queue until it closes or the run is halted. A call that
+    /// returns events counts as a call of the listener; a failed poll stops the run.
+    /// </summary>
+    private void Poll(EventQueue queue, NetTestReceiver receiver, string name)
+    {
+        try
+        {
+            while (!_halt.IsRequested)
+            {
+                var events = queue.Poll(PollTimeout, PollLimit);
+                if (events == null)
+                {
+                    return;
+                }
+
+                if (events.Count > 0)
+                {
+                    receiver.OnEvents(events);
+                }
+            }
+        }
+#pragma warning disable CA1031 // A failed poll is the error of the run; nothing may escape the thread.
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            // A poll that fails after the halt is a part of the close.
+            if (!_halt.IsRequested)
+            {
+                Fail(NetTestStatus.Error, $"cannot poll the event queue of the endpoint {name}: {e.Message}");
+            }
+        }
+    }
+
+    private void JoinPollers()
+    {
+        foreach (var poller in _pollers)
+        {
+            // A poll returns within its timeout at the latest.
+            if (!poller.Join(GeneratorStopSeconds * 1000))
+            {
+                _stuck = true;
+            }
+        }
+    }
+
+    private void CloseSubscriptions()
+    {
+        foreach (var subscription in _subscriptions)
+        {
+            try
+            {
+                subscription.Close();
+            }
+#pragma warning disable CA1031 // The end of the run closes what it can.
+            catch (Exception)
+#pragma warning restore CA1031
+            {
+                // Closed already, or the isolate is gone.
+            }
+        }
     }
 
     private NetTestReporter NewReporter(NetTestSampler sampler, Func<NetTestIntervalTaken> take) =>
@@ -766,17 +848,20 @@ public sealed class NetTestRun
 
     private void CloseEndpoints()
     {
-        foreach (var subscription in _subscriptions)
+        // The subscriptions close first, which closes their queues and ends the polls; the queues are disposed before
+        // the endpoints close, as an open queue that holds events no poll took holds the close of an endpoint back.
+        CloseSubscriptions();
+        foreach (var queue in _queues)
         {
             try
             {
-                subscription.Close();
+                queue.Dispose();
             }
-#pragma warning disable CA1031 // The end of the run closes what it can.
+#pragma warning disable CA1031 // See above.
             catch (Exception)
 #pragma warning restore CA1031
             {
-                // Closed already, or the isolate is gone.
+                // Disposed already, or the isolate is gone.
             }
         }
 
@@ -801,6 +886,8 @@ public sealed class NetTestRun
             }
         }
 
+        _queues.Clear();
+        _pollers.Clear();
         _subscriptions.Clear();
         _endpoints.Clear();
     }

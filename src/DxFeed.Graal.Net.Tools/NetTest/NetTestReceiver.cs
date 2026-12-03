@@ -299,6 +299,12 @@ public sealed class NetTestReceiver
                 nanoPart = sale.TimeNanoPart;
                 timeNanos = PackedTimeNanos(sale.Index, nanoPart);
                 return true;
+            case NetTestEventKind.Quote when @event is Quote quote:
+                // The seconds of the later of the bid and the ask time, with the milliseconds of the field that
+                // carries them with the sequence.
+                nanoPart = quote.TimeNanoPart;
+                timeNanos = quote.TimeNanos;
+                return true;
             default:
                 timeNanos = 0;
                 nanoPart = 0;

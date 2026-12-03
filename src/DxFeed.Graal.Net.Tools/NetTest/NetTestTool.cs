@@ -57,6 +57,12 @@ public sealed class NetTestTool : AbstractTool
                 stderr.Flush();
                 return NetTestUsageError.ExitCode;
             case NetTestRunRequest request:
+                // The isolate options go first: they take effect only when the isolate is created.
+                if (NetTestIsolate.Apply(request.Settings.IsolateArguments, stderr) is var rejected and not 0)
+                {
+                    return rejected;
+                }
+
                 // The stop is the seam for the signal handlers of a later change.
                 using (var stop = new NetTestStop())
                 {
