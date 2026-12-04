@@ -217,6 +217,25 @@ internal sealed class TimeFormatTest
                 Is.EqualTo(long.MaxValue.ToString(CultureInfo.InvariantCulture)));
         });
 
+    [Test]
+    public void TestDateBefore1970ParseAndFormat()
+    {
+        var parsed = TimeFormat.GMT.Parse("19500103-120000");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(parsed, Is.EqualTo(new DateTimeOffset(1950, 1, 3, 12, 0, 0, TimeSpan.Zero)));
+            Assert.That(TimeFormat.GMT.Format(parsed.ToUnixTimeMilliseconds()), Is.EqualTo("19500103-120000"));
+        });
+    }
+
+    [Test]
+    public void TestMalformedParseThrowsAndLeavesNoPendingException()
+    {
+        Assert.Throws<JavaException>(() => TimeFormat.GMT.Parse("not a time"));
+        Assert.DoesNotThrow(JavaExceptionHandle.ThrowIfJavaThreadExceptionExists);
+    }
+
     private static DateTimeOffset UnixEpoch =>
         new(1970, 1, 1, 0, 0, 0, TimeSpan.Zero);
 }

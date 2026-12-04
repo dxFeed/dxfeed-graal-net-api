@@ -26,7 +26,7 @@ internal sealed class ScheduleHandle : JavaHandle
     }
 
     public static ScheduleHandle GetInstance(string scheduleDefinition) =>
-        SafeCall(Import.GetInstance(CurrentThread, scheduleDefinition));
+        SafeCall(Import.GetInstance(CurrentThread, scheduleDefinition, out var result), result);
 
     public static ScheduleHandle GetInstance(InstrumentProfile profile, string venue)
     {
@@ -56,25 +56,25 @@ internal sealed class ScheduleHandle : JavaHandle
     }
 
     public SessionHandle GetSessionByTime(long time) =>
-        SafeCall(Import.GetSessionByTime(CurrentThread, this, time));
+        SafeCall(Import.GetSessionByTime(CurrentThread, this, time, out var result), result);
 
     public DayHandle GetDayByTime(long time) =>
-        SafeCall(Import.GetDayByTime(CurrentThread, this, time));
+        SafeCall(Import.GetDayByTime(CurrentThread, this, time, out var result), result);
 
     public DayHandle GetDayById(int dayId) =>
-        SafeCall(Import.GetDayById(CurrentThread, this, dayId));
+        SafeCall(Import.GetDayById(CurrentThread, this, dayId, out var result), result);
 
     public DayHandle GetDayByYearMonthDay(int yearMonthDay) =>
-        SafeCall(Import.GetDayByYearMonthDay(CurrentThread, this, yearMonthDay));
+        SafeCall(Import.GetDayByYearMonthDay(CurrentThread, this, yearMonthDay, out var result), result);
 
     public SessionHandle? FindNearestSessionByTime(long time, SessionFilterHandle filter) =>
-        SafeCall(Import.FindNearestSessionByTime(CurrentThread, this, time, filter));
+        SafeCall(Import.FindNearestSessionByTime(CurrentThread, this, time, filter, out var result), result);
 
     public string GetName() =>
-        SafeCall(Import.GetName(CurrentThread, this));
+        SafeCall(Import.GetName(CurrentThread, this, out var result), result);
 
     public string GetTimeZone() =>
-        SafeCall(Import.GetTimeZone(CurrentThread, this));
+        SafeCall(Import.GetTimeZone(CurrentThread, this, out var result), result);
 
     private static unsafe List<string> ConvertToStringList(ListNative<IntPtr>* handles)
     {
@@ -104,7 +104,7 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getInstance4")]
+            EntryPoint = "dxfg_v4_Schedule_getInstance")]
         public static extern int GetInstance(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(InstrumentProfileMarshaler))]
@@ -118,11 +118,12 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getInstance2")]
-        public static extern ScheduleHandle GetInstance(
+            EntryPoint = "dxfg_v4_Schedule_getInstanceByDefinition")]
+        public static extern int GetInstance(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string scheduleDefinition);
+            string scheduleDefinition,
+            out ScheduleHandle schedule);
 
         [DllImport(
             ImportInfo.DllName,
@@ -131,7 +132,7 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getInstance5")]
+            EntryPoint = "dxfg_v4_Schedule_getInstanceWithVenue")]
         public static extern int GetInstance(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(InstrumentProfileMarshaler))]
@@ -147,7 +148,7 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getTradingVenues2")]
+            EntryPoint = "dxfg_v4_Schedule_getTradingVenues")]
         public static extern unsafe int GetTradingVenues(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(InstrumentProfileMarshaler))]
@@ -161,7 +162,7 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_downloadDefaults")]
+            EntryPoint = "dxfg_v4_Schedule_downloadDefaults")]
         public static extern int DownloadDefaults(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
@@ -174,7 +175,7 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_setDefaults")]
+            EntryPoint = "dxfg_v4_Schedule_setDefaults")]
         public static extern unsafe int SetDefaults(
             nint thread,
             byte* data,
@@ -187,64 +188,12 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getSessionByTime")]
-        public static extern SessionHandle GetSessionByTime(
-            nint thread,
-            ScheduleHandle schedule,
-            long time);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            BestFitMapping = false,
-            ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getDayByTime")]
-        public static extern DayHandle GetDayByTime(
-            nint thread,
-            ScheduleHandle schedule,
-            long time);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            BestFitMapping = false,
-            ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getDayById")]
-        public static extern DayHandle GetDayById(
-            nint thread,
-            ScheduleHandle schedule,
-            int dayId);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            BestFitMapping = false,
-            ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getDayByYearMonthDay")]
-        public static extern DayHandle GetDayByYearMonthDay(
-            nint thread,
-            ScheduleHandle schedule,
-            int yearMonthDay);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            BestFitMapping = false,
-            ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_findNearestSessionByTime")]
-        public static extern SessionHandle? FindNearestSessionByTime(
+            EntryPoint = "dxfg_v4_Schedule_getSessionByTime")]
+        public static extern int GetSessionByTime(
             nint thread,
             ScheduleHandle schedule,
             long time,
-            SessionFilterHandle filter);
+            out SessionHandle session);
 
         [DllImport(
             ImportInfo.DllName,
@@ -253,9 +202,12 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getName")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string GetName(nint thread, ScheduleHandle schedule);
+            EntryPoint = "dxfg_v4_Schedule_getDayByTime")]
+        public static extern int GetDayByTime(
+            nint thread,
+            ScheduleHandle schedule,
+            long time,
+            out DayHandle day);
 
         [DllImport(
             ImportInfo.DllName,
@@ -264,15 +216,75 @@ internal sealed class ScheduleHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Schedule_getTimeZone")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string GetTimeZone(nint thread, ScheduleHandle schedule);
+            EntryPoint = "dxfg_v4_Schedule_getDayById")]
+        public static extern int GetDayById(
+            nint thread,
+            ScheduleHandle schedule,
+            int dayId,
+            out DayHandle day);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_CList_String_release")]
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_Schedule_getDayByYearMonthDay")]
+        public static extern int GetDayByYearMonthDay(
+            nint thread,
+            ScheduleHandle schedule,
+            int yearMonthDay,
+            out DayHandle day);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_Schedule_findNearestSessionByTime")]
+        public static extern int FindNearestSessionByTime(
+            nint thread,
+            ScheduleHandle schedule,
+            long time,
+            SessionFilterHandle filter,
+            out SessionHandle? session);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_Schedule_getName")]
+        public static extern int GetName(
+            nint thread,
+            ScheduleHandle schedule,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string name);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_Schedule_getTimeZone")]
+        public static extern int GetTimeZone(
+            nint thread,
+            ScheduleHandle schedule,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string timeZoneDisplayName);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_string_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }
 }

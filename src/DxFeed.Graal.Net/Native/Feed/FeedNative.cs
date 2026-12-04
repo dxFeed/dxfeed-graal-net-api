@@ -216,11 +216,24 @@ internal sealed unsafe class FeedNative
     /// </summary>
     private static class FeedImport
     {
+        // Errors were never checked here: an error returns null as before and clears the exception of the thread.
+        public static EventTypeNative* GetLastEventIfSubscribed(
+            nint thread,
+            FeedHandle* feedHandle,
+            EventCodeNative eventCode,
+            object symbol) =>
+            TryCall(NativeGetLastEventIfSubscribed(thread, feedHandle, eventCode, symbol, out var eventType))
+                ? eventType
+                : null;
+
         public static SubscriptionHandle* CreateSubscription(
             nint thread,
             FeedHandle* feedHandle,
-            EventCodeNative eventCode) =>
-            SafeCall(NativeCreateSubscription(thread, feedHandle, eventCode));
+            EventCodeNative eventCode)
+        {
+            SafeCall(NativeCreateSubscription(thread, feedHandle, eventCode, out var subHandle));
+            return subHandle;
+        }
 
         public static SubscriptionHandle* CreateSubscription(
             nint thread,
@@ -230,7 +243,8 @@ internal sealed unsafe class FeedNative
             var codes = ListNative<EventCodeNative>.Create(eventCodes);
             try
             {
-                return SafeCall(NativeCreateSubscription(thread, feedHandle, codes));
+                SafeCall(NativeCreateSubscription(thread, feedHandle, codes, out var subHandle));
+                return subHandle;
             }
             finally
             {
@@ -285,18 +299,6 @@ internal sealed unsafe class FeedNative
             FeedHandle* feedHandle,
             SubscriptionHandle* subHandle) =>
             SafeCall(NativeDetachSubscriptionAndClear(thread, feedHandle, subHandle));
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_getLastEventIfSubscribed")]
-        public static extern EventTypeNative* GetLastEventIfSubscribed(
-            nint thread,
-            FeedHandle* feedHandle,
-            EventCodeNative eventCodes,
-            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
-            object symbol);
 
         [DllImport(
             ImportInfo.DllName,
@@ -391,21 +393,36 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_createSubscription")]
-        private static extern SubscriptionHandle* NativeCreateSubscription(
+            EntryPoint = "dxfg_v4_DXFeed_getLastEventIfSubscribed")]
+        private static extern int NativeGetLastEventIfSubscribed(
             nint thread,
             FeedHandle* feedHandle,
-            EventCodeNative eventCode);
+            EventCodeNative eventCodes,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            out EventTypeNative* eventType);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeed_createSubscription2")]
-        private static extern SubscriptionHandle* NativeCreateSubscription(
+            EntryPoint = "dxfg_v4_DXFeed_createSubscription")]
+        private static extern int NativeCreateSubscription(
             nint thread,
             FeedHandle* feedHandle,
-            ListNative<EventCodeNative>* eventCodes);
+            EventCodeNative eventCode,
+            out SubscriptionHandle* subHandle);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            EntryPoint = "dxfg_v4_DXFeed_createSubscriptionWithEventTypes")]
+        private static extern int NativeCreateSubscription(
+            nint thread,
+            FeedHandle* feedHandle,
+            ListNative<EventCodeNative>* eventCodes,
+            out SubscriptionHandle* subHandle);
 
         [DllImport(
             ImportInfo.DllName,

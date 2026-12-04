@@ -13,19 +13,19 @@ namespace DxFeed.Graal.Net.Native.Ipf;
 internal sealed class InstrumentProfileConnectionHandle : JavaHandle
 {
     public static InstrumentProfileConnectionHandle Create(string address, InstrumentProfileCollectorHandle collector) =>
-        SafeCall(Import.CreateConnection(CurrentThread, address, collector));
+        SafeCall(Import.CreateConnection(CurrentThread, address, collector, out var result), result);
 
     public string? GetAddress() =>
-        SafeCall(Import.GetAddress(CurrentThread, this));
+        SafeCall(Import.GetAddress(CurrentThread, this, out var result), result);
 
     public long GetUpdatePeriod() =>
-        SafeCall(Import.GetUpdatePeriod(CurrentThread, this));
+        SafeCall(Import.GetUpdatePeriod(CurrentThread, this, out var result), result);
 
     public void SetUpdatePeriod(long updatePeriod) =>
         SafeCall(Import.SetUpdatePeriod(CurrentThread, this, updatePeriod));
 
     public long GetLastModified() =>
-        SafeCall(Import.GetLasModified(CurrentThread, this));
+        SafeCall(Import.GetLasModified(CurrentThread, this, out var result), result);
 
     public void Start() =>
         SafeCall(Import.Start(CurrentThread, this));
@@ -42,11 +42,12 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_createConnection")]
-        public static extern InstrumentProfileConnectionHandle CreateConnection(
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_createConnection")]
+        public static extern int CreateConnection(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))] string address,
-            InstrumentProfileCollectorHandle instrumentProfileCollector);
+            InstrumentProfileCollectorHandle instrumentProfileCollector,
+            out InstrumentProfileConnectionHandle ipfConnection);
 
         [DllImport(
             ImportInfo.DllName,
@@ -55,11 +56,12 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_getAddress")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string? GetAddress(
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_getAddress")]
+        public static extern int GetAddress(
             nint thread,
-            InstrumentProfileConnectionHandle instrumentProfileConnection);
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? address);
 
         [DllImport(
             ImportInfo.DllName,
@@ -68,10 +70,11 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_getUpdatePeriod")]
-        public static extern long GetUpdatePeriod(
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_getUpdatePeriod")]
+        public static extern int GetUpdatePeriod(
             nint thread,
-            InstrumentProfileConnectionHandle instrumentProfileConnection);
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            out long updatePeriod);
 
         [DllImport(
             ImportInfo.DllName,
@@ -80,7 +83,7 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_setUpdatePeriod")]
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_setUpdatePeriod")]
         public static extern int SetUpdatePeriod(
             nint thread,
             InstrumentProfileConnectionHandle instrumentProfileConnection,
@@ -93,10 +96,11 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_getLastModified")]
-        public static extern long GetLasModified(
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_getLastModified")]
+        public static extern int GetLasModified(
             nint thread,
-            InstrumentProfileConnectionHandle instrumentProfileConnection);
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            out long lastModified);
 
         [DllImport(
             ImportInfo.DllName,
@@ -105,7 +109,7 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_start")]
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_start")]
         public static extern int Start(
             nint thread,
             InstrumentProfileConnectionHandle instrumentProfileConnection);
@@ -117,7 +121,7 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileConnection_close")]
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_close")]
         public static extern int Close(
             nint thread,
             InstrumentProfileConnectionHandle instrumentProfileConnection);

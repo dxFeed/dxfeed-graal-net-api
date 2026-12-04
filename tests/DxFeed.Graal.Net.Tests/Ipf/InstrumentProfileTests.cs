@@ -98,6 +98,18 @@ public class InstrumentProfileTests
     }
 
     [Test]
+    public void CustomFieldThatWasNeverSetHasNoValue()
+    {
+        var profile = new InstrumentProfile();
+        Assert.Multiple(() =>
+        {
+            Assert.That(profile.GetField("Absent"), Is.Null);
+            Assert.That(profile.GetNumericField("Absent"), Is.Zero);
+            Assert.That(profile.GetDateField("Absent"), Is.Zero);
+        });
+    }
+
+    [Test]
     public void ToString_ShouldReturnExpectedFormat()
     {
         var profile = new InstrumentProfile { Type = "STOCK", Symbol = "GOOG" };

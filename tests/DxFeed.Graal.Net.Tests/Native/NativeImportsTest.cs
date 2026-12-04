@@ -1,0 +1,69 @@
+// <copyright file="NativeImportsTest.cs" company="Devexperts LLC">
+// Copyright © 2026 Devexperts LLC. All rights reserved.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+// </copyright>
+
+using System.Reflection;
+using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Api;
+
+namespace DxFeed.Graal.Net.Tests.Native;
+
+/// <summary>
+/// Keeps the native imports of the package on the <c>dxfg_v4_*</c> functions: the deprecated <c>dxfg_*</c>
+/// functions are removed in the Graal Native SDK 4.0.0.
+/// </summary>
+[TestFixture]
+public class NativeImportsTest
+{
+    /// <summary>
+    /// Deprecated functions kept on purpose until the move to the SDK 4.0.0: <c>DXEndpoint.Executor</c> has no
+    /// v4 call for a built endpoint, and the legacy publish path is compared with the v4 one.
+    /// </summary>
+    private static readonly string[] AllowedDeprecated =
+    {
+        "dxfg_DXEndpoint_executor",
+        "dxfg_DXPublisher_publishEvents",
+    };
+
+    [Test]
+    public void NoDeprecatedImportOutsideTheAllowList()
+    {
+        var allowed = new HashSet<string>(AllowedDeprecated, StringComparer.Ordinal);
+        var offenders = DeprecatedEntryPoints()
+            .Where(entryPoint => !allowed.Contains(entryPoint))
+            .ToList();
+
+        Assert.That(offenders, Is.Empty, "Import the dxfg_v4_* replacement instead of these deprecated functions");
+    }
+
+    [Test]
+    public void EveryListedImportStillExists()
+    {
+        var used = new HashSet<string>(DeprecatedEntryPoints(), StringComparer.Ordinal);
+        var stale = AllowedDeprecated
+            .Where(entryPoint => !used.Contains(entryPoint))
+            .ToList();
+
+        Assert.That(stale, Is.Empty, "Remove these entries: no import uses them any more");
+    }
+
+    [Test]
+    public void ImportsAreFound() =>
+        Assert.That(EntryPoints(), Does.Contain("dxfg_v4_get_and_clear_thread_exception"));
+
+    private static IEnumerable<string> DeprecatedEntryPoints() =>
+        EntryPoints()
+            .Where(entryPoint => entryPoint.StartsWith("dxfg_", StringComparison.Ordinal))
+            .Where(entryPoint => !entryPoint.StartsWith("dxfg_v4_", StringComparison.Ordinal))
+            .Distinct(StringComparer.Ordinal);
+
+    private static IEnumerable<string> EntryPoints() =>
+        typeof(DXEndpoint).Assembly.GetTypes()
+            .SelectMany(type => type.GetMethods(
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Select(method => method.GetCustomAttribute<DllImportAttribute>())
+            .Where(attribute => attribute != null)
+            .Select(attribute => attribute!.EntryPoint ?? string.Empty);
+}

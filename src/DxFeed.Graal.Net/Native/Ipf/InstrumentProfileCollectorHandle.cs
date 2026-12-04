@@ -20,17 +20,17 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ConcurrentDictionary<InstrumentProfileUpdateListener, InstrumentProfileUpdateListenerHandle> Listeners = new();
 
     public static InstrumentProfileCollectorHandle Create() =>
-        ErrorCheck.SafeCall(NativeCreate(CurrentThread));
+        ErrorCheck.SafeCall(NativeCreate(CurrentThread, out var result), result);
 
     public long GetLastUpdateTime() =>
-        ErrorCheck.SafeCall(NativeGetLastUpdateTime(CurrentThread, this));
+        ErrorCheck.SafeCall(NativeGetLastUpdateTime(CurrentThread, this, out var result), result);
 
     public void UpdateInstrumentProfile(InstrumentProfile ip) =>
         ErrorCheck.SafeCall(NativeUpdateInstrumentProfile(CurrentThread, this, ip));
 
     public IEnumerable<InstrumentProfile> View()
     {
-        using var it = ErrorCheck.SafeCall(NativeView(CurrentThread, this));
+        using var it = ErrorCheck.SafeCall(NativeView(CurrentThread, this, out var view), view);
         return it.ToList();
     }
 
@@ -58,23 +58,24 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_new")]
-    private static extern InstrumentProfileCollectorHandle NativeCreate(nint thread);
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_new")]
+    private static extern int NativeCreate(nint thread, out InstrumentProfileCollectorHandle ipfCollector);
 
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_getLastUpdateTime")]
-    private static extern long NativeGetLastUpdateTime(
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_getLastUpdateTime")]
+    private static extern int NativeGetLastUpdateTime(
         nint thread,
-        InstrumentProfileCollectorHandle collector);
+        InstrumentProfileCollectorHandle collector,
+        out long lastUpdateTime);
 
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_updateInstrumentProfile2")]
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_updateInstrumentProfile")]
     private static extern int NativeUpdateInstrumentProfile(
         nint thread,
         InstrumentProfileCollectorHandle collector,
@@ -85,16 +86,17 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_view")]
-    private static extern IterableInstrumentProfileHandle NativeView(
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_view")]
+    private static extern int NativeView(
         nint thread,
-        InstrumentProfileCollectorHandle collector);
+        InstrumentProfileCollectorHandle collector,
+        out IterableInstrumentProfileHandle iterableIp);
 
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_addUpdateListener")]
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_addUpdateListener")]
     private static extern int NativeAddUpdateListener(
         nint thread,
         InstrumentProfileCollectorHandle collector,
@@ -104,7 +106,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
-        EntryPoint = "dxfg_InstrumentProfileCollector_removeUpdateListener")]
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_removeUpdateListener")]
     private static extern int NativeRemoveUpdateListener(
         nint thread,
         InstrumentProfileCollectorHandle collector,

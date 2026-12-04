@@ -7,6 +7,7 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
+using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Ipf;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -100,6 +101,29 @@ public class InstrumentProfileReaderTests
             listener.Stop();
         }
     }
+
+    [Test]
+    public void ReadFromFileWithCredentialsOrATokenReadsTheSameFile()
+    {
+        // A local file ignores the credentials.
+        var withUser = new InstrumentProfileReader();
+        var withToken = new InstrumentProfileReader();
+        var withoutToken = new InstrumentProfileReader();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(withoutToken.ReadFromFile(TestIpf, (AuthToken?)null), Has.Count.EqualTo(31));
+            Assert.That(withoutToken.WasComplete(), Is.True);
+            Assert.That(withUser.ReadFromFile(TestIpf, "user", "secret"), Has.Count.EqualTo(31));
+            Assert.That(withUser.WasComplete(), Is.True);
+            Assert.That(withToken.ReadFromFile(TestIpf, AuthToken.CreateBearerToken("token")), Has.Count.EqualTo(31));
+            Assert.That(withToken.WasComplete(), Is.True);
+        });
+    }
+
+    [Test]
+    public void ReaderBeforeReadingWasNotComplete() =>
+        Assert.That(new InstrumentProfileReader().WasComplete(), Is.False);
 
     private static void AnswerEveryRequest(TcpListener listener, string status)
     {

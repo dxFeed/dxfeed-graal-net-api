@@ -245,8 +245,11 @@ internal sealed unsafe class SubscriptionNative : IDisposable
         public static void Close(nint thread, SubscriptionHandle* subHandle) =>
             ErrorCheck.SafeCall(NativeClose(thread, subHandle));
 
-        public static EventListenerHandle* CreateEventListener(nint thread, EventListenerFunc listenerFunc) =>
-            ErrorCheck.SafeCall(NativeCreateEventListener(thread, listenerFunc, IntPtr.Zero));
+        public static EventListenerHandle* CreateEventListener(nint thread, EventListenerFunc listenerFunc)
+        {
+            ErrorCheck.SafeCall(NativeCreateEventListener(thread, listenerFunc, IntPtr.Zero, out var listenerHandle));
+            return listenerHandle;
+        }
 
         public static void ReleaseEventListener(nint thread, EventListenerHandle* eventListenerHandle) =>
             ErrorCheck.SafeCall(NativeReleaseEventListener(thread, eventListenerHandle));
@@ -288,7 +291,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ErrorCheck.SafeCall(NativeRemoveSymbols(thread, subHandle, symbol));
 
         public static IEnumerable<object> GetSymbols(nint thread, SubscriptionHandle* subHandle) =>
-            ErrorCheck.SafeCall(NativeGetSymbols(thread, subHandle));
+            ErrorCheck.SafeCall(NativeGetSymbols(thread, subHandle, out var symbols), symbols);
 
         public static void SetSymbols(nint thread, SubscriptionHandle* subHandle, IEnumerable<object> symbols) =>
             ErrorCheck.SafeCall(NativeSetSymbols(thread, subHandle, symbols));
@@ -327,10 +330,10 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ErrorCheck.SafeCall(NativeDetach(thread, subHandle, feedHandle));
 
         public static bool IsClosed(nint thread, SubscriptionHandle* subHandle) =>
-            ErrorCheck.SafeCall(NativeIsClosed(thread, subHandle)) != 0;
+            ErrorCheck.SafeCall(NativeIsClosed(thread, subHandle, out var closed), closed) != 0;
 
         public static int GetEventsBatchLimit(nint thread, SubscriptionHandle* subHandle) =>
-            ErrorCheck.SafeCall(NativeGetEventsBatchLimit(thread, subHandle));
+            ErrorCheck.SafeCall(NativeGetEventsBatchLimit(thread, subHandle, out var limit), limit);
 
         public static void SetEventsBatchLimit(nint thread, SubscriptionHandle* subHandle, int eventsBatchLimit) =>
             ErrorCheck.SafeCall(NativeSetEventsBatchLimit(thread, subHandle, eventsBatchLimit));
@@ -359,7 +362,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_JavaObjectHandler_release")]
+            EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         private static extern int NativeSubscriptionRelease(
             nint thread,
             SubscriptionHandle* subHandle);
@@ -368,7 +371,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_close")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_close")]
         private static extern int NativeClose(
             nint thread,
             SubscriptionHandle* subHandle);
@@ -377,17 +380,18 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedEventListener_new")]
-        private static extern EventListenerHandle* NativeCreateEventListener(
+            EntryPoint = "dxfg_v4_DXFeedEventListener_new")]
+        private static extern int NativeCreateEventListener(
             nint thread,
             EventListenerFunc listenerFunc,
-            nint userData);
+            nint userData,
+            out EventListenerHandle* listenerHandle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_JavaObjectHandler_release")]
+            EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         private static extern int NativeReleaseEventListener(
             nint thread,
             EventListenerHandle* listenerHandle);
@@ -396,7 +400,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_addEventListener")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_addEventListener")]
         private static extern int NativeAddEventListener(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -406,7 +410,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_removeEventListener")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_removeEventListener")]
         private static extern int NativeRemoveEventListener(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -437,7 +441,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_addSymbol")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_addSymbol")]
         private static extern int NativeAddSymbol(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -448,7 +452,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_addSymbols")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_addSymbols")]
         private static extern int NativeAddSymbols(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -459,7 +463,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_removeSymbol")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_removeSymbol")]
         private static extern int NativeRemoveSymbol(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -470,7 +474,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_removeSymbols")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_removeSymbols")]
         private static extern int NativeRemoveSymbols(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -501,7 +505,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_getAggregationPeriodMillis")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getAggregationPeriodMillis")]
         private static extern int NativeGetAggregationPeriod(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -511,7 +515,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_setAggregationPeriodMillis")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_setAggregationPeriodMillis")]
         private static extern int NativeSetAggregationPeriod(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -521,17 +525,18 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_getSymbols")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
-        private static extern IEnumerable<object> NativeGetSymbols(
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getSymbols")]
+        private static extern int NativeGetSymbols(
             nint thread,
-            SubscriptionHandle* subHandle);
+            SubscriptionHandle* subHandle,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
+            out IEnumerable<object> symbols);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_setSymbols")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_setSymbols")]
         private static extern int NativeSetSymbols(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -542,7 +547,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_clear")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_clear")]
         private static extern int NativeClear(
             nint thread,
             SubscriptionHandle* subHandle);
@@ -551,7 +556,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_attach")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_attach")]
         private static extern int NativeAttach(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -561,7 +566,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_detach")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_detach")]
         private static extern int NativeDetach(
             nint thread,
             SubscriptionHandle* subHandle,
@@ -571,25 +576,27 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_isClosed")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_isClosed")]
         private static extern int NativeIsClosed(
             nint thread,
-            SubscriptionHandle* subHandle);
+            SubscriptionHandle* subHandle,
+            out int closed);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_getEventsBatchLimit")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getEventsBatchLimit")]
         private static extern int NativeGetEventsBatchLimit(
             nint thread,
-            SubscriptionHandle* subHandle);
+            SubscriptionHandle* subHandle,
+            out int eventsBatchLimit);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXFeedSubscription_setEventsBatchLimit")]
+            EntryPoint = "dxfg_v4_DXFeedSubscription_setEventsBatchLimit")]
         private static extern int NativeSetEventsBatchLimit(
             nint thread,
             SubscriptionHandle* subHandle,

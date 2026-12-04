@@ -17,7 +17,7 @@ namespace DxFeed.Graal.Net.Native.Endpoint;
 internal sealed class BuilderHandle : JavaHandle
 {
     public static BuilderHandle Create() =>
-        SafeCall(Import.New(CurrentThread));
+        SafeCall(Import.New(CurrentThread, out var builder), builder);
 
     public void WithRole(Role role) =>
         SafeCall(Import.WithRole(CurrentThread, this, role));
@@ -26,13 +26,13 @@ internal sealed class BuilderHandle : JavaHandle
         SafeCall(Import.WithProperty(CurrentThread, this, key, value));
 
     public bool SupportsProperty(string key) =>
-        SafeCall(Import.SupportsProperty(CurrentThread, this, key)) != 0;
+        SafeCall(Import.SupportsProperty(CurrentThread, this, key, out var supported), supported) != 0;
 
     public void WithExecutor(InPlaceExecutor executor) =>
         SafeCall(Import.WithExecutor(CurrentThread, this, executor));
 
     public DXEndpointHandle Build() =>
-        SafeCall(Import.Build(CurrentThread, this));
+        SafeCall(Import.Build(CurrentThread, this, out var endpoint), endpoint);
 
     private static class Import
     {
@@ -40,14 +40,14 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_newBuilder")]
-        public static extern BuilderHandle New(nint thread);
+            EntryPoint = "dxfg_v4_DXEndpoint_newBuilder")]
+        public static extern int New(nint thread, out BuilderHandle builder);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_Builder_withRole")]
+            EntryPoint = "dxfg_v4_DXEndpoint_Builder_withRole")]
         public static extern int WithRole(
             nint thread,
             BuilderHandle builder,
@@ -60,7 +60,7 @@ internal sealed class BuilderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_DXEndpoint_Builder_withProperty")]
+            EntryPoint = "dxfg_v4_DXEndpoint_Builder_withProperty")]
         public static extern int WithProperty(
             nint thread,
             BuilderHandle builder,
@@ -74,11 +74,12 @@ internal sealed class BuilderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_DXEndpoint_Builder_supportsProperty")]
+            EntryPoint = "dxfg_v4_DXEndpoint_Builder_supportsProperty")]
         public static extern int SupportsProperty(
             nint thread,
             BuilderHandle builder,
-            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))] string key);
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))] string key,
+            out int supported);
 
         // The v4 function replaces the deprecated dxfg_DXEndpoint_Builder_withExecutor: it takes the same builder and
         // executor handles and reports an error the same way (the pending exception of the thread), so SafeCall works.
@@ -96,9 +97,10 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_Builder_build")]
-        public static extern DXEndpointHandle Build(
+            EntryPoint = "dxfg_v4_DXEndpoint_Builder_build")]
+        public static extern int Build(
             nint thread,
-            BuilderHandle builder);
+            BuilderHandle builder,
+            out DXEndpointHandle endpoint);
     }
 }

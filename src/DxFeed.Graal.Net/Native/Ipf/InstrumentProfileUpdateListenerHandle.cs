@@ -22,7 +22,9 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
     private delegate void OnUpdateDelegateType(nint thread, nint iterator, GCHandle netHandle);
 
     public static InstrumentProfileUpdateListenerHandle Create(InstrumentProfileUpdateListener listener) =>
-        CreateAndRegisterFinalize(listener, handle => SafeCall(Import.New(CurrentThread, OnUpdateDelegate, handle)));
+        CreateAndRegisterFinalize(
+            listener,
+            handle => SafeCall(Import.New(CurrentThread, OnUpdateDelegate, handle, out var result), result));
 
     private static void OnUpdate(nint thread, nint iterator, GCHandle netHandle)
     {
@@ -42,10 +44,11 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_InstrumentProfileUpdateListener_new")]
-        public static extern InstrumentProfileUpdateListenerHandle New(
+            EntryPoint = "dxfg_v4_InstrumentProfileUpdateListener_new")]
+        public static extern int New(
             nint thread,
             Delegate listener,
-            GCHandle netHandle);
+            GCHandle netHandle,
+            out InstrumentProfileUpdateListenerHandle listenerHandle);
     }
 }

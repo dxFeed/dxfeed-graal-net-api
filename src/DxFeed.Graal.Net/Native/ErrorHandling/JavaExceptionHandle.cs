@@ -4,41 +4,25 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Native.Graal;
 using DxFeed.Graal.Net.Native.Interop;
 
 namespace DxFeed.Graal.Net.Native.ErrorHandling;
 
 /// <summary>
-/// Represents a handle to a Java exception object.
+/// Takes the Java exception of an isolate thread (<c>dxfg_v4_get_and_clear_thread_exception</c>)
+/// and converts it to a <see cref="JavaException"/>.
 /// </summary>
-/// <remarks>
-/// This class provides functionality for managing Java exception objects
-/// when interacting with Java code from .NET. It encapsulates native methods to interact with
-/// Java exceptions, allowing .NET code to properly handle these exceptions.
-/// The class also includes methods to check for existing Java exceptions in the current thread,
-/// retrieve and clear them, and convert them to .NET exceptions for seamless error handling
-/// across the interop boundary.
-/// </remarks>
-[SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by marshaler")]
-internal sealed class JavaExceptionHandle : JavaHandle
+internal static class JavaExceptionHandle
 {
     /// <summary>
     /// Checks for the existence of a Java exception on the current thread
     /// and throws a <see cref="JavaException"/> if one is found.
     /// </summary>
     /// <exception cref="JavaException">If a Java exception is present on the current thread.</exception>
-    public static void ThrowIfJavaThreadExceptionExists()
-    {
-        using var exceptionHandle = Import.GetAndClearThreadException(CurrentThread);
-        if (exceptionHandle.IsInvalid)
-        {
-            return;
-        }
-
-        exceptionHandle.ThrowException();
-    }
+    public static void ThrowIfJavaThreadExceptionExists() =>
+        ThrowIfJavaThreadExceptionExists(IsolateThread.CurrentThread);
 
     /// <summary>
     /// Checks for the existence of a Java exception on the given isolate thread
@@ -85,19 +69,20 @@ internal sealed class JavaExceptionHandle : JavaHandle
         }
     }
 
-    public void ThrowException()
+    /// <summary>
+    /// Takes the Java exception of the given isolate thread, if any, and releases it without throwing.
+    /// For the calls whose failure keeps the result they returned before the move to <c>dxfg_v4_*</c>,
+    /// so that the exception does not surface in a later, unrelated call.
+    /// </summary>
+    /// <param name="thread">The isolate thread of the calling thread.</param>
+    public static void ClearThreadException(nint thread)
     {
-        if (IsInvalid)
+        if (Import.GetAndClearThreadExceptionV4(thread, out var exception) == 0 && exception != 0)
         {
-            return;
+            // The release does not fail (see dxfg_v4_Exception_release).
+            _ = Import.ReleaseV4(thread, exception);
         }
-
-        throw ToJavaException(handle);
     }
-
-    /// <inheritdoc/>
-    protected override void Release() =>
-        Import.Release(CurrentThread, handle);
 
     private static JavaException ToJavaException(nint exception)
     {
@@ -117,18 +102,6 @@ internal sealed class JavaExceptionHandle : JavaHandle
     /// </summary>
     private static class Import
     {
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            EntryPoint = "dxfg_Exception_release")]
-        public static extern void Release(nint thread, nint exception);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            EntryPoint = "dxfg_get_and_clear_thread_exception_t")]
-        public static extern JavaExceptionHandle GetAndClearThreadException(nint thread);
-
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,

@@ -68,8 +68,12 @@ internal abstract class JavaHandle : SafeHandle
     protected static IsolateThread CurrentThread =>
         IsolateThread.CurrentThread;
 
+    /// <summary>
+    /// Returns the hash code of the Java object (<c>Object.hashCode</c>).
+    /// </summary>
+    /// <returns>The hash code, or <c>0</c> if the native call failed.</returns>
     public override int GetHashCode() =>
-        Import.HashCode(CurrentThread, this);
+        ErrorCheck.TryCall(Import.HashCode(CurrentThread, this, out var hashCode)) ? hashCode : 0;
 
     public override bool Equals(object? obj)
     {
@@ -78,11 +82,15 @@ internal abstract class JavaHandle : SafeHandle
             return false;
         }
 
-        return ErrorCheck.SafeCall(Import.Equals(CurrentThread, this, that)) != 0;
+        return ErrorCheck.SafeCall(Import.Equals(CurrentThread, this, that, out var equal), equal) != 0;
     }
 
+    /// <summary>
+    /// Returns the text of the Java object (<c>Object.toString</c>).
+    /// </summary>
+    /// <returns>The text, or <c>null</c> if the native call failed.</returns>
     public override string ToString() =>
-        Import.ToString(CurrentThread, this);
+        (ErrorCheck.TryCall(Import.ToString(CurrentThread, this, out var text)) ? text : null)!;
 
     /// <summary>
     /// Creates a Java handle and registers it for finalization, along with a .NET object's GCHandle.
@@ -180,7 +188,7 @@ internal abstract class JavaHandle : SafeHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_JavaObjectHandler_release")]
+            EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(
             nint thread,
             nint handle);
@@ -189,7 +197,7 @@ internal abstract class JavaHandle : SafeHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_Object_finalize")]
+            EntryPoint = "dxfg_v4_Object_finalize")]
         public static extern int RegisterFinalize(
             nint thread,
             JavaHandle javaHandle,
@@ -203,8 +211,8 @@ internal abstract class JavaHandle : SafeHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Object_hashCode")]
-        public static extern int HashCode(nint thread, JavaHandle handle);
+            EntryPoint = "dxfg_v4_Object_hashCode")]
+        public static extern int HashCode(nint thread, JavaHandle handle, out int hashCode);
 
         [DllImport(
             ImportInfo.DllName,
@@ -213,8 +221,8 @@ internal abstract class JavaHandle : SafeHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Object_equals")]
-        public static extern int Equals(nint thread, JavaHandle handle, JavaHandle other);
+            EntryPoint = "dxfg_v4_Object_equals")]
+        public static extern int Equals(nint thread, JavaHandle handle, JavaHandle other, out int equal);
 
         [DllImport(
             ImportInfo.DllName,
@@ -223,8 +231,11 @@ internal abstract class JavaHandle : SafeHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_Object_toString")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string ToString(nint thread, JavaHandle handle);
+            EntryPoint = "dxfg_v4_Object_toString")]
+        public static extern int ToString(
+            nint thread,
+            JavaHandle handle,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? text);
     }
 }
