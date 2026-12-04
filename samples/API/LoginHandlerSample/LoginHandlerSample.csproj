@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The login handler is an experimental API: the sample opts in to it. -->
+    <NoWarn>$(NoWarn);DXFEED0001</NoWarn>
+  </PropertyGroup>
+
+</Project>
