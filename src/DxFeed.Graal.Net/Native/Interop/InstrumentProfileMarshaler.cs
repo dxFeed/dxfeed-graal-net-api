@@ -156,14 +156,14 @@ internal sealed class InstrumentProfileMarshaler : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_instrument_profile_free")]
+            EntryPoint = "dxfg_v4_instrument_profile_data_release")]
         public static extern int Release(nint thread, nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_instrument_profile2_list_free")]
+            EntryPoint = "dxfg_v4_instrument_profile_data_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }
 }

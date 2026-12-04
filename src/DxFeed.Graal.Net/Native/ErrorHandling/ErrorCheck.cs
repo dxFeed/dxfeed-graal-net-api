@@ -5,6 +5,7 @@
 // </copyright>
 
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Native.Graal;
 
 namespace DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -162,6 +163,24 @@ internal static class ErrorCheck
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Checks the status of a call whose failure keeps a default result instead of throwing.
+    /// On a negative status, takes and releases the Java exception of the current thread,
+    /// so that it does not surface in a later, unrelated call.
+    /// </summary>
+    /// <param name="status">The status of a <c>dxfg_v4_*</c> call.</param>
+    /// <returns><c>true</c> if the call succeeded; otherwise, <c>false</c>.</returns>
+    public static bool TryCall(int status)
+    {
+        if (status >= 0)
+        {
+            return true;
+        }
+
+        JavaExceptionHandle.ClearThreadException(IsolateThread.CurrentThread);
+        return false;
     }
 
     /// <summary>

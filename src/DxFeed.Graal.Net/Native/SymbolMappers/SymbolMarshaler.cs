@@ -262,14 +262,14 @@ internal sealed class SymbolMarshaler : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_Symbol_release")]
+            EntryPoint = "dxfg_v4_Symbol_release")]
         public static extern int Release(nint thread, nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_CList_symbol_release")]
+            EntryPoint = "dxfg_v4_symbol_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }
 }

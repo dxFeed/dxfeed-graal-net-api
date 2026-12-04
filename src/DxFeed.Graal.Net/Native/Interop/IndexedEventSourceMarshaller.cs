@@ -108,7 +108,7 @@ internal sealed class IndexedEventSourceMarshaller : AbstractMarshaler
 
     // ToDo: waiting for the MDAPI-315
     public override void CleanUpListFromNative(IntPtr ptr) =>
-        throw new NotImplementedException(); // ErrorCheck.SafeCall(Import.ReleaseList(Isolate.CurrentThread, ptr));
+        throw new NotImplementedException();
 
     private static class Import
     {
@@ -116,15 +116,7 @@ internal sealed class IndexedEventSourceMarshaller : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_IndexedEventSource_release")]
+            EntryPoint = "dxfg_v4_IndexedEventSource_release")]
         public static extern int Release(nint thread, nint handle);
-
-        // ToDo: waiting for the MDAPI-315
-        // [DllImport(
-        //     ImportInfo.DllName,
-        //     CallingConvention = CallingConvention.Cdecl,
-        //     CharSet = CharSet.Ansi,
-        //     EntryPoint = "dxfg_CList_IndexedEventSource_release")]
-        // public static extern int ReleaseList(nint thread, nint handle);
     }
 }
