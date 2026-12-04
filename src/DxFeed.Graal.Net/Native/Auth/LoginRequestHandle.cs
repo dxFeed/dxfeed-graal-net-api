@@ -45,12 +45,6 @@ internal sealed class LoginRequestHandle : JavaHandle
         _native = native;
 
     /// <summary>
-    /// Gets a value indicating whether the request is answered: a native answer succeeded.
-    /// </summary>
-    public bool IsAnswered =>
-        Volatile.Read(ref _state) == Answered;
-
-    /// <summary>
     /// Answers the request with a token, unless it is answered or being answered.
     /// </summary>
     /// <param name="thread">The isolate thread of the calling thread.</param>

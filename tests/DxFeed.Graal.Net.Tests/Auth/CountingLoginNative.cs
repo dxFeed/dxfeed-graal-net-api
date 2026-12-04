@@ -17,8 +17,6 @@ namespace DxFeed.Graal.Net.Tests.Auth;
 /// </summary>
 internal sealed class CountingLoginNative : ILoginNative
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
-
     private readonly LoginNative _native = LoginNative.Default;
     private int _newHandlers;
     private int _setTokens;
@@ -99,7 +97,7 @@ internal sealed class CountingLoginNative : ILoginNative
         var stopwatch = Stopwatch.StartNew();
         while (!condition(this))
         {
-            Assert.That(stopwatch.Elapsed, Is.LessThan(Timeout), $"Timed out waiting for {what}");
+            Assert.That(stopwatch.Elapsed, Is.LessThan(LoginLoopback.Timeout), $"Timed out waiting for {what}");
             GC.Collect();
             GC.WaitForPendingFinalizers();
             GC.Collect();
@@ -112,13 +110,6 @@ internal sealed class CountingLoginNative : ILoginNative
     /// </summary>
     /// <param name="condition">The condition over the counts.</param>
     /// <param name="what">What the test waits for, for the message of the failure.</param>
-    public void WaitUntil(Func<CountingLoginNative, bool> condition, string what)
-    {
-        var stopwatch = Stopwatch.StartNew();
-        while (!condition(this))
-        {
-            Assert.That(stopwatch.Elapsed, Is.LessThan(Timeout), $"Timed out waiting for {what}");
-            Thread.Sleep(20);
-        }
-    }
+    public void WaitUntil(Func<CountingLoginNative, bool> condition, string what) =>
+        LoginLoopback.WaitUntil(() => condition(this), what);
 }

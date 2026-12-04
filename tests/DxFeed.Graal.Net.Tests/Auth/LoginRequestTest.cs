@@ -18,7 +18,7 @@ namespace DxFeed.Graal.Net.Tests.Auth;
 [NonParallelizable]
 public class LoginRequestTest
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = LoginLoopback.Timeout;
 
     private LoginLoopback _loopback = null!;
     private CountingLoginNative _native = null!;

@@ -33,13 +33,10 @@ namespace DxFeed.Graal.Net.Auth;
 [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
 public sealed class LoginRequest
 {
-    private readonly LoginRequestHandle _handle;
-
     internal LoginRequest(LoginRequestHandle handle) =>
-        _handle = handle;
+        Handle = handle;
 
-    internal LoginRequestHandle Handle =>
-        _handle;
+    internal LoginRequestHandle Handle { get; }
 
     /// <summary>
     /// Answers the request with a token: the connection sends it to the server.
@@ -64,7 +61,7 @@ public sealed class LoginRequest
             throw new ArgumentNullException(nameof(token));
         }
 
-        _handle.Complete(IsolateThread.CurrentThread, token.Handle);
+        Handle.Complete(IsolateThread.CurrentThread, token.Handle);
     }
 
     /// <summary>
@@ -85,5 +82,5 @@ public sealed class LoginRequest
     /// </exception>
     /// <exception cref="JavaException">If the native call failed; the request stays unanswered.</exception>
     public void Fail(string? message) =>
-        _handle.Fail(IsolateThread.CurrentThread, message);
+        Handle.Fail(IsolateThread.CurrentThread, message);
 }
