@@ -15,6 +15,9 @@ public class DaySessionTest
 {
     private const int Friday = 20240105;
 
+    private const string OneSessionADay =
+        "BIST(name=BIST;tz=Asia/Istanbul;hd=TR;sd=TR;td=12345;de=+0000;0=10001800)";
+
     private static readonly string TestIpf = Path.Combine(TestContext.CurrentContext.TestDirectory, "ipf.txt");
 
     [Test]
@@ -127,9 +130,35 @@ public class DaySessionTest
             Assert.Multiple(() =>
             {
                 Assert.That(schedule.GetName(), Is.Not.Empty);
+                Assert.That(schedule.GetName(), Is.EqualTo(schedules[0].GetName()));
                 Assert.That(schedule.GetTimeZone(), Is.Not.Empty);
+                Assert.That(schedule.GetTimeZone(), Is.EqualTo(schedules[0].GetTimeZone()));
             });
         }
+    }
+
+    [Test]
+    public void SessionLookupsWithoutAMatchGiveNothing()
+    {
+        // One regular session a day: no session is ever an after-market one.
+        var schedule = Schedule.GetInstance(OneSessionADay);
+        var session = schedule.GetDayByYearMonthDay(Friday).GetFirstSession(SessionFilter.TRADING);
+
+        Assert.That(session, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(session!.GetNextSession(SessionFilter.AFTER_MARKET), Is.Null);
+            Assert.That(session.GetPrevSession(SessionFilter.AFTER_MARKET), Is.Null);
+            Assert.That(session.TryGetNextSession(SessionFilter.AFTER_MARKET, out var next), Is.False);
+            Assert.That(next, Is.Null);
+            Assert.That(session.TryGetPrevSession(SessionFilter.AFTER_MARKET, out var prev), Is.False);
+            Assert.That(prev, Is.Null);
+            Assert.That(schedule.GetNearestSessionByTime(session.StartTime, SessionFilter.AFTER_MARKET), Is.Null);
+            Assert.That(schedule.TryGetNearestSessionByTime(session.StartTime, SessionFilter.AFTER_MARKET,
+                out var nearest), Is.False);
+            Assert.That(nearest, Is.Null);
+        });
+        Assert.DoesNotThrow(JavaExceptionHandle.ThrowIfJavaThreadExceptionExists);
     }
 
     [Test]
