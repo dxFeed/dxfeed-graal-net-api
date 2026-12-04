@@ -17,7 +17,8 @@ namespace DxFeed.Graal.Net.Native.Utils;
 internal static class SymbolParserNative
 {
     public static IEnumerable<string> Parse(string value) =>
-        ErrorCheck.SafeCall(Import.ParseSymbols(IsolateThread.CurrentThread, value)).OfType<string>();
+        ErrorCheck.SafeCall(Import.ParseSymbols(IsolateThread.CurrentThread, value, out var symbols), symbols)
+            .OfType<string>();
 
     private static class Import
     {
@@ -26,11 +27,12 @@ internal static class SymbolParserNative
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
-            EntryPoint = "dxfg_Tools_parseSymbols")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<StringMarshaler>))]
-        public static extern IEnumerable<object> ParseSymbols(
+            EntryPoint = "dxfg_v4_Tools_parseSymbols")]
+        public static extern int ParseSymbols(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string key);
+            string key,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<StringMarshaler>))]
+            out IEnumerable<object> symbols);
     }
 }

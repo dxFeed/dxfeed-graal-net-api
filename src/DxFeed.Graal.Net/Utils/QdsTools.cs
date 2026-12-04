@@ -42,7 +42,7 @@ public static class QdsTools
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_Tools_main")]
+            EntryPoint = "dxfg_v4_Tools_main")]
         public static extern int Main(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<StringMarshaler>))]

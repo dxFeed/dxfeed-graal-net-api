@@ -20,6 +20,15 @@ public class SystemPropertyTest
     }
 
     [Test]
+    public void GetPropertyOfNullKeyReturnsNullAndLeavesNoException()
+    {
+        Assert.That(SystemProperty.GetProperty(null!), Is.Null);
+
+        // A failed get takes its exception, so it cannot surface in a later call.
+        Assert.DoesNotThrow(JavaExceptionHandle.ThrowIfJavaThreadExceptionExists);
+    }
+
+    [Test]
     public void ThrowJavaExceptionWhenKeyNull() =>
         Assert.Throws<JavaException>(() => SystemProperty.SetProperty(null!, "value"));
 

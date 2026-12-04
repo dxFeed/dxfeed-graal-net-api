@@ -40,7 +40,7 @@ public sealed class InPlaceExecutor : SafeHandle
     /// </summary>
     /// <returns>A new executor instance.</returns>
     public static InPlaceExecutor Create() =>
-        ErrorCheck.SafeCall(Import.Create(IsolateThread.CurrentThread));
+        ErrorCheck.SafeCall(Import.Create(IsolateThread.CurrentThread, out var executor), executor);
 
     /// <summary>
     /// Runs all tasks queued on this executor until the queue is drained.
@@ -75,8 +75,8 @@ public sealed class InPlaceExecutor : SafeHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_ExecutorBaseOnConcurrentLinkedQueue_new")]
-        public static extern InPlaceExecutor Create(nint thread);
+            EntryPoint = "dxfg_v4_ExecutorBaseOnConcurrentLinkedQueue_new")]
+        public static extern int Create(nint thread, out InPlaceExecutor executor);
 
         [DllImport(
             ImportInfo.DllName,
@@ -85,14 +85,14 @@ public sealed class InPlaceExecutor : SafeHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_ExecutorBaseOnConcurrentLinkedQueue_processAllPendingTasks")]
-        public static extern InPlaceExecutor ProcessAllPendingTasks(nint thread, InPlaceExecutor executor);
+            EntryPoint = "dxfg_v4_ExecutorBaseOnConcurrentLinkedQueue_processAllPendingTasks")]
+        public static extern int ProcessAllPendingTasks(nint thread, InPlaceExecutor executor);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_JavaObjectHandler_release")]
+            EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(
             nint thread,
             nint handle);
