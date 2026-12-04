@@ -1,3 +1,215 @@
+## v3.2.0
+
+* **\[MDAPI-690]\[.NET]** Migrated to the Graal Native SDK 3.20.0
+  (changes since 3.19.0: https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/main/ReleaseNotes.md).
+    * QDS 3.359 and its default trading schedules: US equities trade 23/5 from Sunday 2026-12-06 21:00 ET, which opens
+      the trade date 2026-12-07. The trading day of `NewYorkETH`, `XNAS`, `EquityUS`, `ARCX` and the other US equity
+      venues, and the day of `OPRA` and `OPRA15`, end at 20:15 ET instead of midnight; the pre-market session of
+      `NewYorkETH`, `XNAS`, `EquityUS` and `ARCX` starts at 21:00 ET of the previous day. The default schedules apply to
+      every date, so with this version a trading day before 2026-12-07 ends at 20:15 ET too, and an older version gives
+      the old days and sessions after 2026-12-06 21:00 ET. New schedules: `XMOD`, `NEON`, `XCNQ`, `Gettex`,
+      `Gettex_CERT`, `OPRA_GTH_EQ`, `OPRA15_GTH_IDX` and `OPRA15_GTH_ETF`; `XTSE` is in the time zone `Canada/Eastern`
+      and has an after-market session from 16:15 to 17:00.
+    * The native libraries are built with GraalVM 25.6: GraalVM Community 25.6.5.1, and Oracle GraalVM 25.6.5.1 for
+      `DxFeed.Graal.Native.Oracle` and `DxFeed.Graal.Native.Oracle.G1`; macOS x64 stays on GraalVM Community for
+      JDK 25.0.1.
+    * `BuildInfo.Gc` gives `G1 GC` with `DxFeed.Graal.Native.Oracle.G1` instead of `null`.
+    * A dxlink endpoint no longer prints `SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder"` and two more
+      lines to stderr.
+    * An address with `[login=callback:<password>]`, a basic login of a user named `callback`, now selects a login
+      handler of the native library with that name and fails to connect, since there is none: give such a user with
+      `user=` and `password=` instead.
+    * Documented: with `DxFeed.Graal.Native.Oracle.G1`, a wrong value of a heap or GC option of `IsolateArguments`
+      (`-Xmx64q`, also `-XX:MaxHeapSize`, `-XX:ParallelGCThreads` and the others listed there) ends the process with the
+      exit code 1 instead of throwing; the Qds `connect` tool with a tape and the stream or history contract drops the
+      records that the tape cannot write in time; `DXPublisher.PublishEvents` drops the events of a closed endpoint
+      silently.
+    * README: the NuGet badge shows the latest stable version of `DxFeed.Graal.Net` on nuget.org instead of a version
+      written by the release script, and a new badge shows the version of the Graal Native SDK that the package depends
+      on; a test of the release scripts checks that this badge matches the `DxFeed.Graal.Native` version of the
+      project.
+* **\[MDAPI-679]\[.NET]** PerfTest reports the used heap and the young and full GC counts and times of the Graal isolate
+  from `RuntimeStatistics`; a value the GC does not give (a native package built with the G1 GC) is shown as `n/a`.
+* **\[MDAPI-678]\[.NET]** Added the message connectors of an endpoint: `DXEndpoint.GetConnectors()`,
+  `DXEndpoint.GetLastConnectionError()` and `DXEndpoint.AddMessageConnectorListener`.
+    * `GetConnectors()` returns an immutable snapshot of each connector (`MessageConnectorInfo`): the name, kind
+      (client socket, server socket, other) and state, the configured and current addresses, the connection counts,
+      the statistics, the I/O statistics and the last connection error. The list is empty for an endpoint that is not
+      connected, is a local hub or is closed.
+    * A connection error (`ConnectionError`) gives the time, the address, a category (DNS, connect failed, read
+      timeout, heartbeat timeout, closed by remote, TLS, I/O, other), whether a connection was dropped, and the
+      exception class and message.
+    * The listener gets a snapshot of a connector after it changes its state, on one thread of the native library
+      shared by all the endpoints; it is not called after the endpoint is closed.
+    * The I/O statistics are `null` with a native library older than Graal Native SDK 3.18.0. A library older than
+      3.14.0 gives a `NotSupportedException`, as does a library whose experimental functions (the connection errors
+      and the listener) do not match this API.
+* **\[MDAPI-677]\[.NET]** Added `BuildInfo.Get()`: how the Graal Native SDK library that runs the API was built and
+  what runs it.
+    * The version of QDS, the vendor and version of the runtime, the target machine (`-march` of native-image) and the
+      names of the garbage collectors, as text for display and records; a value the library does not know is `null`.
+    * A native library older than Graal Native SDK 3.19.0 gives a `NotSupportedException`.
+* **\[MDAPI-673]\[.NET]** Migrated to the Graal Native SDK 3.19.0
+  (changes since 3.16.0: https://github.com/dxFeed/dxfeed-graal-native-sdk/blob/main/ReleaseNotes.md).
+    * Fixed: `DXEndpoint.CloseAndAwaitTermination` no longer waits forever for an endpoint with an `InPlaceExecutor`.
+      While it waits, it runs the pending tasks of the executor on the calling thread, so the listeners of the endpoint
+      may be called on that thread.
+    * QDS 3.358: the NIO writer of a connection no longer hangs in its selector loop, the thread-local object pool no
+      longer keeps every object it hands out, and a closed RMI connection releases its responses; the address
+      properties `maxSub` (limits the subscription of a channel of a server address) and `statusPeriod`; the holidays
+      of 2027.
+    * The native library deserializes only an allow-list of classes (the dxFeed and QD classes, the JDK collections,
+      boxed values and exceptions) in the object fields of QD records and the results of `PriceLevelService`: a result
+      of another class fails the call.
+    * Control characters other than tab, line feed and carriage return in the messages of the log are written as `?`.
+* **\[MDAPI-671]\[.NET]** The package targets `netstandard2.0`, `net8.0` and `net10.0`; the `net6.0`, `net7.0` and
+  `net9.0` builds are removed. The public API is the same in every build.
+    * An application for .NET 6 or 7 now takes the `netstandard2.0` build, one for .NET 9 takes the `net8.0` build,
+      one for .NET 10 or later takes the `net10.0` build.
+    * The tests run on .NET Framework 4.6.2 and 4.8.1, .NET 8, 10 and 11, and on .NET 6 and 9 with the builds that
+      applications on them take; the repository builds with the .NET 11 SDK.
+    * The tools and the samples of the release are built for .NET 10 (they were built for .NET 8 and .NET 6), so they
+      run only on the OS versions that
+      [.NET 10 supports](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md); on macOS these
+      may be newer than the versions the library supports.
+* **\[MDAPI-670]\[.NET]** Fixed a crash on thread exit ("Attempt to execute managed code after the .NET runtime
+  thread state has been destroyed") of an application built for .NET 8 or earlier that runs on .NET 9 or later.
+    * The thread exit callback is now chosen by the runtime, not by the target framework of the application.
+* **\[MDAPI-661]\[.NET]** Added an experimental login handler, which gives the connections an auth token whenever the
+  server asks for one and renews the token without a restart: `LoginHandler` and `LoginRequest` in
+  `DxFeed.Graal.Net.Auth`.
+    * An address selects a handler with `login=callback:<name>` (`LoginHandler.Address()` adds it), for QD endpoints and
+      for dxLink. A handler is created with a callback that answers each `LoginRequest` with `Complete()` or `Fail()`,
+      during the call or later from any thread, or with an async token provider that runs on the thread pool; both take
+      an optional initial token, which is sent without a call.
+    * `LoginHandler.SetToken()` replaces the token that the next connections send; `DXEndpoint.Reconnect()` switches a
+      live connection to it at once. `Dispose()` fails the pending requests and returns when no callback runs.
+    * An exception of the callback or the provider fails the request; the failure message and the line written to
+      `Console.Error` name the type of the exception, never its message.
+    * The API is experimental: the compiler reports its use as the error `DXFEED0001`, which a project suppresses to opt
+      in (see the README section "Authentication"). It needs the Graal Native SDK 3.20.0; an older native library
+      throws `NotSupportedException`.
+    * New sample: `LoginHandlerSample`.
+* **\[MDAPI-656]\[.NET]** Added the `NetTest` tool of the NetTest specification `nettest/1` of the Graal Native SDK,
+  the event queue of a subscription, the arguments of the Graal isolate and the version of the Graal Native SDK; fixed
+  the time of a received `Quote` and the `TimeNanos` setters.
+    * `Tools NetTest p|c <address> -S <symbols> [options]` publishes generated `Trade`, `TimeAndSale` or `Quote` events
+      or receives them and measures the end-to-end lag, with the output lines, the summary file, the `/metrics`
+      endpoint and the exit codes of the NetTest of the other dxFeed APIs. It has the optional features `isolate`
+      (`-X` options), `legacy`, `quote` and `delivery` (`--delivery poll`); see the README for its differences from
+      the specification.
+        * Credentials in the address and in the `-D` properties are shown as `***` in the summary file and in the
+          messages of the tool.
+    * `EventQueue` lets a thread of the application poll the events of a `DXFeedSubscription` instead of receiving
+      them in a listener on a thread of the native library: `Poll(timeout, maxEvents)` returns the events in order, an
+      empty list after the timeout and `null` once the subscription or the queue is closed. Until the next poll the
+      lasting events (such as `Quote`) are conflated to the last event of each symbol. A native library older than
+      Graal Native SDK 3.13.0 gives a `NotSupportedException`.
+    * `IsolateArguments.Set(...)` sets the arguments that the isolate is created with (`-Xmx`, `-Xms`, `-Xmn`, `-Xss`,
+      `-XX:` options and `-D` system properties); it must be called before the first call to the API. An unknown
+      `-XX:` option fails the creation with a `GraalException`; with the native package built with the G1 garbage
+      collector, a wrong heap size ends the process instead, so check the sizes first.
+    * `SdkVersion.Get()` returns the version of the Graal Native SDK release of the loaded native library, such as
+      `3.19.0`; it also creates the isolate, so it shows at a chosen point whether the isolate arguments are accepted.
+    * `DXPublisher.PublishEvents` publishes through the v4 functions of the native library.
+    * The `Time` and `TimeNanos` of a received `Quote` lost their milliseconds, since the bid and ask times arrive in
+      whole seconds; they now keep the milliseconds of the native event.
+    * The `TimeNanos` setters of `Trade`, `TradeETH`, `TimeAndSale`, `OptionSale` and the orders (`Order`,
+      `AnalyticOrder`, `SpreadOrder`, `OtcMarketsOrder`) set `Time` to the milliseconds of the given nanoseconds
+      instead of their nanosecond part.
+* **\[MDAPI-591]\[.NET]** On .NET 9 and later, a thread that has called the API detaches from the isolate when it
+  exits again.
+    * An application that calls the API from many short-lived threads no longer leaks an entry in the thread list of
+      the isolate for each thread, so attaching new threads does not get slower over time.
+    * The thread exit callback is now `graal_detach_thread` of the native library itself, so no managed code runs when
+      a thread exits. .NET Framework keeps the managed callback.
+    * A thread keeps its isolate thread, so a call asks the native library for it only on the first call of the
+      thread.
+* **\[MDAPI-532]\[.NET]** Added `RuntimeStatistics.Get()`: the runtime statistics of the Graal isolate that runs the
+  API and of its process.
+    * The heap (used, committed, max, and the eden, survivor and old pools), the young and full GC counts and times,
+      the threads (live, peak, daemon, started), the CPU time of the process, the uptime, the allocated bytes and the
+      available processors.
+    * A value is `-1` when the platform or the garbage collector does not give it: the pool and GC values with a native
+      package built with the G1 GC, the allocated bytes with GraalVM 25.5.
+    * The values are read one by one, not as an atomic snapshot; the counts and times are cumulative since the isolate
+      started.
+    * A native library older than Graal Native SDK 3.17.0 gives a `NotSupportedException`.
+* **\[MDAPI-231]\[.NET]** Added the unitary order sources `OrderSource.COMPOSITE`, `REGIONAL` and `AGGREGATE` of the
+  Java and C++ APIs, which represent both sides of a book; a subscription without a source uses them instead of the
+  `_BID` / `_ASK` pairs when the system property `dxscheme.unitaryOrderSource` is `true`.
+    * Fixed: `OrderSource.IsSpecialSourceId` accepts the ids 1–9 as in Java, so `OrderBase.EventSource` reads the
+      source of an order from these sources instead of throwing `ArgumentException`.
+    * Added the built-in sources `dex`, `bzx`, `ocea`, `IGC` / `igc`, `EDX` / `edx`, `NUAM` / `nuam`, `MOON` / `moon`,
+      `OTCM` / `otcm`, `BOSS` / `boss` and `NEO` / `neo`; `NUAM` has a full order book.
+* **\[MDAPI-166]\[.NET]** Added the glossary types of the Java and C++ APIs in the `DxFeed.Graal.Net.Glossary`
+  namespace: `AdditionalUnderlyings`, `CFI` and `PriceIncrements`, which work with the `AdditionalUnderlyings`, `CFI`
+  and `PriceIncrements` texts of `InstrumentProfile`.
+    * `AdditionalUnderlyings` parses the text (`Parse`), builds it from symbols and SPCs (`FromMap`) and gives the SPC
+      of a symbol (`GetSpc`); the static `GetSpc(text, symbol)` reads the SPC without creating an object.
+    * `CFI` parses a CFI code (`Parse`, `FromIntCode`), gives its category, group and type predicates, and deciphers
+      the code into `CFI.Value` and `CFI.Attribute` objects (`Decipher`, `Describe`).
+    * `PriceIncrements` parses the increments (`Parse`, `FromIncrement`, `FromIncrements`), gives the increment and
+      precision of a price, and rounds (`RoundPrice`) and steps (`IncrementPrice`) prices; the new `RoundingMode`
+      enum has the values of `java.math.RoundingMode`.
+    * The objects are immutable and thread-safe and need no disposal. A `null` or empty input gives `Empty`. Invalid
+      input throws `ArgumentException`, and `RoundingMode.Unnecessary` on an inexact price throws
+      `ArithmeticException`, with the Java exception as the inner exception.
+* **\[MDAPI-102]\[.NET]** Added the events `SymbolsAdded`, `SymbolsRemoved`, `SubscriptionClosed` and
+  `ConfigurationChanged` to `DXFeedSubscription`, as `ObservableSubscriptionChangeListener` of the Java API, and made
+  `Close()` the end of life of a subscription, as in the C++ API.
+    * A new `SymbolsAdded` handler first receives the symbols that the subscription already has. The handlers run
+      synchronously on the thread that changes the subscription.
+    * `Close()` raises `SubscriptionClosed` once and removes all handlers; a closed subscription is released by its
+      feed. `Close()` is thread-safe, and calling it again does nothing.
+    * Behaviour change: `Dispose()` now closes the subscription through `Close()`, so it raises `SubscriptionClosed`,
+      and then releases the native resources. Before, it already closed the subscription natively, without events.
+    * The listeners and handlers are not called after `Close()` returns: it waits for their calls in progress on other
+      threads, and the events that arrive later are dropped. Called on a thread inside a listener or a handler of any
+      subscription, it does not wait, so those calls may still end after it returns.
+    * On a closed subscription, adding an event listener or a handler does nothing and does not throw.
+* **\[MDAPI-101]\[.NET]** Added the public constructors of `DXFeedSubscription` and attaching a subscription to
+  feeds: `DXFeed.AttachSubscription`, `DXFeed.DetachSubscription`, `DXFeed.DetachSubscriptionAndClear`,
+  `DXFeedSubscription.Attach` and `DXFeedSubscription.Detach`, as in the Java and C++ APIs.
+    * A constructed subscription receives no events until it is attached to a feed; it may be attached to several
+      feeds. Attaching it twice, attaching a closed one or detaching one that is not attached does nothing.
+    * A feed keeps an attached subscription alive until it is detached or closed or the endpoint closes; `Close()`
+      detaches a subscription from every feed. The feed of a closed endpoint holds no subscription.
+    * `Attach`, `Detach` and `Close()` are thread-safe: concurrent calls never leave a feed holding a subscription
+      that is not attached, also when they are called from listeners and handlers.
+    * `DetachSubscriptionAndClear` keeps the symbols of the subscription; with a local hub endpoint its listeners
+      receive no empty events.
+    * `DXFeedSubscription` is no longer sealed, so a class may derive from it; it has no virtual members to override.
+* **\[MDAPI-100]\[.NET]** Added `DXFeedTimeSeriesSubscription` and `DXFeed.CreateTimeSeriesSubscription`, as in the
+  Java and C++ APIs, to subscribe to time series events (`Candle`, `TimeAndSale` and other `ITimeSeriesEvent` types)
+  from a given time.
+    * `FromTime` is the time in milliseconds since the Unix epoch; `SetFromTime(DateTimeOffset)` sets it from a
+      `DateTimeOffset`. A new subscription has `long.MaxValue` and receives no events until the time is set.
+    * The symbols are subscribed as `TimeSeriesSubscriptionSymbol` with the current from-time. Setting a new time
+      subscribes them again and raises `SymbolsAdded` with the new time; setting the same time does nothing.
+    * `CreateTimeSeriesSubscription` throws `ArgumentException` for an event type that is not a time series one.
+* **\[MDAPI-99]\[.NET]** Added `DXFeed.GetLastEventsAsync` and `DXFeed.GetIndexedEventsAsync`, as
+  `DXFeed.getLastEventsPromises` and `DXFeed.getIndexedEventsPromise` of the Java API, and made
+  `DXFeed.GetLastEventAsync` and `DXFeed.GetTimeSeriesAsync` complete by a callback.
+    * `GetLastEventsAsync` requests the last events of several symbols in one bulk request and returns them in the
+      order of the symbols. The task succeeds, fails or is cancelled as a whole: the first failure cancels the requests
+      of the other symbols. An empty collection of symbols gives an empty list without a request.
+    * `GetIndexedEventsAsync` requests a consistent snapshot of the indexed events of a symbol and source.
+    * Behaviour change: `GetLastEventAsync` and `GetTimeSeriesAsync` now complete as soon as the result arrives, by a
+      callback of the request, instead of polling it every 100 ms. The cancellation token cancels the request and
+      ends the task at once.
+    * The tasks of all four methods are completed by the executor of the endpoint. With an endpoint built with an
+      `InPlaceExecutor`, a task completes only while that executor runs its tasks (`ProcessAllPendingTasks`): if it is
+      never run, the task stays pending until the token is cancelled.
+* **\[MDAPI-98]\[.NET]** Added `DXFeed.GetTimeSeriesIfSubscribed`, as `DXFeed.getTimeSeriesIfSubscribed` of the Java
+  API: it returns the time-series events of a symbol in a time range from the local cache of the feed, without a
+  request to the uplink.
+    * The result is an empty list when there is no subscription to the events or they have not arrived yet.
+* **\[MDAPI-97]\[.NET]** Added `DXFeed.GetIndexedEventsIfSubscribed`, as `DXFeed.getIndexedEventsIfSubscribed` of the
+  Java API: it returns the indexed events of a symbol and source from the local cache of the feed, without a request
+  to the uplink.
+    * The result is an empty list when there is no subscription to the events or they have not arrived yet.
+
 ## v3.1.0
 
 * **\[MDAPI-523]\[.NET]** Migrated to the Graal Native SDK 3.16.0
