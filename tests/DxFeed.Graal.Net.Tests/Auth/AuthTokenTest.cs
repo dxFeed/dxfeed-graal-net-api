@@ -5,6 +5,7 @@
 // </copyright>
 
 using DxFeed.Graal.Net.Auth;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 
 namespace DxFeed.Graal.Net.Tests.Auth;
 
@@ -29,6 +30,15 @@ public class AuthTokenTest
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
             Assert.That(authToken.ToString(), Is.EqualTo(str));
         });
+    }
+
+    [Test]
+    public void ValueOf_ShouldThrowJavaException_WhenStringIsMalformed()
+    {
+        Assert.Throws<JavaException>(() => AuthToken.ValueOf("NoSchemeSeparator"));
+
+        // The exception was taken: no stale exception is left on the thread.
+        Assert.DoesNotThrow(JavaExceptionHandle.ThrowIfJavaThreadExceptionExists);
     }
 
     [Test]

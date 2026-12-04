@@ -20,6 +20,48 @@ public class DXFeedIfSubscribedTest
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     [Test]
+    public void GetLastEventIfSubscribedReturnsTheCachedEvent()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        using var sub = feed.CreateSubscription(typeof(Quote));
+        var received = new CountdownEvent(1);
+        sub.AddEventListener(events => received.Signal(events.Count()));
+        sub.AddSymbols("A");
+
+        endpoint.GetPublisher().PublishEvents(new Quote("A") { BidPrice = 12.5 });
+        WaitFor(received);
+
+        var quote = feed.GetLasEventIfSubscribed<Quote>("A");
+
+        Assert.That(quote, Is.Not.Null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(quote!.EventSymbol, Is.EqualTo("A"));
+            Assert.That(quote.BidPrice, Is.EqualTo(12.5));
+        });
+    }
+
+    [Test]
+    public void GetLastEventIfSubscribedIsNullWithoutSubscription()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var feed = endpoint.GetFeed();
+        endpoint.GetPublisher().PublishEvents(new Quote("A") { BidPrice = 12.5 });
+
+        Assert.That(feed.GetLasEventIfSubscribed<Quote>("A"), Is.Null);
+    }
+
+    [Test]
+    public void GetLastEventIfSubscribedIsNullOnAnErrorAndLeavesNoPendingException()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+
+        Assert.That(endpoint.GetFeed().GetLasEventIfSubscribed<Quote>(null!), Is.Null);
+        Assert.DoesNotThrow(JavaExceptionHandle.ThrowIfJavaThreadExceptionExists);
+    }
+
+    [Test]
     public void GetIndexedEventsIfSubscribedReturnsTheCachedEvents()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);
