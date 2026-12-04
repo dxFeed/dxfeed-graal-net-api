@@ -22,7 +22,8 @@ internal sealed class StateChangeListenerHandle : JavaHandle
     private delegate void OnStateChangesDelegateType(IntPtr thread, State oldState, State newState, GCHandle handle);
 
     public static StateChangeListenerHandle Create(StateChangeListener listener) =>
-        CreateAndRegisterFinalize(listener, handle => SafeCall(Import.New(CurrentThread, OnStateChangesDelegate, handle)));
+        CreateAndRegisterFinalize(listener, handle =>
+            SafeCall(Import.New(CurrentThread, OnStateChangesDelegate, handle, out var javaListener), javaListener));
 
     private static void OnStateChanges(IntPtr thread, State oldState, State newState, GCHandle handle)
     {
@@ -49,10 +50,11 @@ internal sealed class StateChangeListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_PropertyChangeListener_new")]
-        public static extern StateChangeListenerHandle New(
+            EntryPoint = "dxfg_v4_PropertyChangeListener_new")]
+        public static extern int New(
             nint thread,
             Delegate listener,
-            GCHandle handle);
+            GCHandle handle,
+            out StateChangeListenerHandle listenerHandle);
     }
 }

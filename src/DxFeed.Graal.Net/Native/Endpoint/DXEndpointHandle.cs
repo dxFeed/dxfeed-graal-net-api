@@ -48,7 +48,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
         SafeCall(Import.AwaitNotConnected(CurrentThread, this));
 
     public int GetState() =>
-        SafeCall(Import.GetState(CurrentThread, this));
+        SafeCall(Import.GetState(CurrentThread, this, out var state), state);
 
     public void AddStateChangeListener(StateChangeListenerHandle listener) =>
         SafeCall(Import.AddStateChangeListener(CurrentThread, this, listener));
@@ -56,11 +56,14 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
     public void RemoveStateChangeListener(StateChangeListenerHandle listener) =>
         SafeCall(Import.RemoveStateChangeListener(CurrentThread, this, listener));
 
-    public FeedHandle* GetFeed() =>
-        SafeCall(Import.GetFeed(CurrentThread, this));
+    public FeedHandle* GetFeed()
+    {
+        SafeCall(Import.GetFeed(CurrentThread, this, out var feed));
+        return feed;
+    }
 
     public DXPublisherHandle GetPublisher() =>
-        SafeCall(Import.GetPublisher(CurrentThread, this));
+        SafeCall(Import.GetPublisher(CurrentThread, this, out var publisher), publisher);
 
     public void Executor(InPlaceExecutor executor) =>
         SafeCall(Import.Executor(CurrentThread, this, executor));
@@ -71,7 +74,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_close")]
+            EntryPoint = "dxfg_v4_DXEndpoint_close")]
         public static extern int Close(
             nint thread,
             DXEndpointHandle endpoint);
@@ -80,7 +83,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_closeAndAwaitTermination")]
+            EntryPoint = "dxfg_v4_DXEndpoint_closeAndAwaitTermination")]
         public static extern int CloseAndAwaitTermination(
             nint thread,
             DXEndpointHandle endpoint);
@@ -92,7 +95,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_DXEndpoint_user")]
+            EntryPoint = "dxfg_v4_DXEndpoint_user")]
         public static extern int SetUser(
             nint thread,
             DXEndpointHandle endpoint,
@@ -105,7 +108,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_DXEndpoint_password")]
+            EntryPoint = "dxfg_v4_DXEndpoint_password")]
         public static extern int SetPassword(
             nint thread,
             DXEndpointHandle endpoint,
@@ -118,7 +121,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_DXEndpoint_connect")]
+            EntryPoint = "dxfg_v4_DXEndpoint_connect")]
         public static extern int Connect(
             nint thread,
             DXEndpointHandle endpoint,
@@ -128,7 +131,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_reconnect")]
+            EntryPoint = "dxfg_v4_DXEndpoint_reconnect")]
         public static extern int Reconnect(
             nint thread,
             DXEndpointHandle endpoint);
@@ -137,7 +140,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_disconnect")]
+            EntryPoint = "dxfg_v4_DXEndpoint_disconnect")]
         public static extern int Disconnect(
             nint thread,
             DXEndpointHandle endpoint);
@@ -146,7 +149,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_disconnectAndClear")]
+            EntryPoint = "dxfg_v4_DXEndpoint_disconnectAndClear")]
         public static extern int DisconnectAndClear(
             nint thread,
             DXEndpointHandle endpoint);
@@ -155,7 +158,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_awaitProcessed")]
+            EntryPoint = "dxfg_v4_DXEndpoint_awaitProcessed")]
         public static extern int AwaitProcessed(
             nint thread,
             DXEndpointHandle endpoint);
@@ -164,7 +167,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_awaitNotConnected")]
+            EntryPoint = "dxfg_v4_DXEndpoint_awaitNotConnected")]
         public static extern int AwaitNotConnected(
             nint thread,
             DXEndpointHandle endpoint);
@@ -173,16 +176,17 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_getState")]
+            EntryPoint = "dxfg_v4_DXEndpoint_getState")]
         public static extern int GetState(
             nint thread,
-            DXEndpointHandle endpoint);
+            DXEndpointHandle endpoint,
+            out int state);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_addStateChangeListener")]
+            EntryPoint = "dxfg_v4_DXEndpoint_addStateChangeListener")]
         public static extern int AddStateChangeListener(
             nint thread,
             DXEndpointHandle endpoint,
@@ -192,7 +196,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_removeStateChangeListener")]
+            EntryPoint = "dxfg_v4_DXEndpoint_removeStateChangeListener")]
         public static extern int RemoveStateChangeListener(
             nint thread,
             DXEndpointHandle endpoint,
@@ -202,19 +206,21 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_getFeed")]
-        public static extern FeedHandle* GetFeed(
+            EntryPoint = "dxfg_v4_DXEndpoint_getFeed")]
+        public static extern int GetFeed(
             nint thread,
-            DXEndpointHandle endpoint);
+            DXEndpointHandle endpoint,
+            out FeedHandle* feed);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_DXEndpoint_getPublisher")]
-        public static extern DXPublisherHandle GetPublisher(
+            EntryPoint = "dxfg_v4_DXEndpoint_getPublisher")]
+        public static extern int GetPublisher(
             nint thread,
-            DXEndpointHandle endpoint);
+            DXEndpointHandle endpoint,
+            out DXPublisherHandle publisher);
 
         [DllImport(
             ImportInfo.DllName,

@@ -15,46 +15,48 @@ namespace DxFeed.Graal.Net.Native.Auth;
 internal sealed class AuthTokenHandle : JavaHandle
 {
     public static AuthTokenHandle ValueOf(string str) =>
-        ErrorCheck.SafeCall(Import.ValueOf(CurrentThread, str));
+        ErrorCheck.SafeCall(Import.ValueOf(CurrentThread, str, out var authToken), authToken);
 
     public static AuthTokenHandle CreateBasicToken(string userPassword) =>
-        ErrorCheck.SafeCall(Import.CreateBasicToken(CurrentThread, userPassword));
+        ErrorCheck.SafeCall(Import.CreateBasicToken(CurrentThread, userPassword, out var authToken), authToken);
 
     public static AuthTokenHandle CreateBasicToken(string user, string password) =>
-        ErrorCheck.SafeCall(Import.CreateBasicToken(CurrentThread, user, password));
+        ErrorCheck.SafeCall(Import.CreateBasicToken(CurrentThread, user, password, out var authToken), authToken);
 
     public static AuthTokenHandle? CreateBasicTokenOrNull(string? user, string? password)
     {
-        var handle = ErrorCheck.SafeCall(Import.CreateBasicTokenOrNull(CurrentThread, user, password));
+        var status = Import.CreateBasicTokenOrNull(CurrentThread, user, password, out var authToken);
+        var handle = ErrorCheck.SafeCall(status, authToken);
         return handle.IsInvalid ? null : handle;
     }
 
     public static AuthTokenHandle CreateBearerToken(string token) =>
-        ErrorCheck.SafeCall(Import.CreateBearerToken(CurrentThread, token));
+        ErrorCheck.SafeCall(Import.CreateBearerToken(CurrentThread, token, out var authToken), authToken);
 
     public static AuthTokenHandle? CreateBearerTokenOrNull(string? token)
     {
-        var handle = ErrorCheck.SafeCall(Import.CreateBearerTokenOrNull(CurrentThread, token));
+        var status = Import.CreateBearerTokenOrNull(CurrentThread, token, out var authToken);
+        var handle = ErrorCheck.SafeCall(status, authToken);
         return handle.IsInvalid ? null : handle;
     }
 
     public static AuthTokenHandle CreateCustomToken(string scheme, string value) =>
-        ErrorCheck.SafeCall(Import.CreateCustomToken(CurrentThread, scheme, value));
+        ErrorCheck.SafeCall(Import.CreateCustomToken(CurrentThread, scheme, value, out var authToken), authToken);
 
     public string GetHttpAuthorization() =>
-        ErrorCheck.SafeCall(Import.GetHttpAuthorization(CurrentThread, this));
+        ErrorCheck.SafeCall(Import.GetHttpAuthorization(CurrentThread, this, out var value), value);
 
     public string? GetUser() =>
-        ErrorCheck.SafeCall(Import.GetUser(CurrentThread, this));
+        ErrorCheck.SafeCall(Import.GetUser(CurrentThread, this, out var value), value);
 
     public string? GetPassword() =>
-        ErrorCheck.SafeCall(Import.GetPassword(CurrentThread, this));
+        ErrorCheck.SafeCall(Import.GetPassword(CurrentThread, this, out var value), value);
 
     public string GetScheme() =>
-        ErrorCheck.SafeCall(Import.GetScheme(CurrentThread, this));
+        ErrorCheck.SafeCall(Import.GetScheme(CurrentThread, this, out var value), value);
 
     public string GetValue() =>
-        ErrorCheck.SafeCall(Import.GetValue(CurrentThread, this));
+        ErrorCheck.SafeCall(Import.GetValue(CurrentThread, this, out var value), value);
 
     private static class Import
     {
@@ -65,11 +67,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_valueOf")]
-        public static extern AuthTokenHandle ValueOf(
+            EntryPoint = "dxfg_v4_AuthToken_valueOf")]
+        public static extern int ValueOf(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string str);
+            string str,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -78,11 +81,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createBasicToken")]
-        public static extern AuthTokenHandle CreateBasicToken(
+            EntryPoint = "dxfg_v4_AuthToken_createBasicToken")]
+        public static extern int CreateBasicToken(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string userPassword);
+            string userPassword,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -91,13 +95,14 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createBasicToken2")]
-        public static extern AuthTokenHandle CreateBasicToken(
+            EntryPoint = "dxfg_v4_AuthToken_createBasicTokenWithUserAndPassword")]
+        public static extern int CreateBasicToken(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
             string user,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string password);
+            string password,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -106,13 +111,14 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createBasicTokenOrNull")]
-        public static extern AuthTokenHandle CreateBasicTokenOrNull(
+            EntryPoint = "dxfg_v4_AuthToken_createBasicTokenOrNull")]
+        public static extern int CreateBasicTokenOrNull(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
             string? user,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string? password);
+            string? password,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -121,11 +127,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createBearerToken")]
-        public static extern AuthTokenHandle CreateBearerToken(
+            EntryPoint = "dxfg_v4_AuthToken_createBearerToken")]
+        public static extern int CreateBearerToken(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string? token);
+            string? token,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -134,11 +141,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createBearerTokenOrNull")]
-        public static extern AuthTokenHandle CreateBearerTokenOrNull(
+            EntryPoint = "dxfg_v4_AuthToken_createBearerTokenOrNull")]
+        public static extern int CreateBearerTokenOrNull(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string? token);
+            string? token,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -147,13 +155,14 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_createCustomToken")]
-        public static extern AuthTokenHandle CreateCustomToken(
+            EntryPoint = "dxfg_v4_AuthToken_createCustomToken")]
+        public static extern int CreateCustomToken(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
             string scheme,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string value);
+            string value,
+            out AuthTokenHandle authToken);
 
         [DllImport(
             ImportInfo.DllName,
@@ -162,9 +171,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_getHttpAuthorization")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string GetHttpAuthorization(nint thread, AuthTokenHandle authToken);
+            EntryPoint = "dxfg_v4_AuthToken_getHttpAuthorization")]
+        public static extern int GetHttpAuthorization(
+            nint thread,
+            AuthTokenHandle authToken,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string httpAuthorization);
 
         [DllImport(
             ImportInfo.DllName,
@@ -173,9 +185,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_getUser")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string? GetUser(nint thread, AuthTokenHandle authToken);
+            EntryPoint = "dxfg_v4_AuthToken_getUser")]
+        public static extern int GetUser(
+            nint thread,
+            AuthTokenHandle authToken,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? user);
 
         [DllImport(
             ImportInfo.DllName,
@@ -184,9 +199,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_getPassword")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string? GetPassword(nint thread, AuthTokenHandle authToken);
+            EntryPoint = "dxfg_v4_AuthToken_getPassword")]
+        public static extern int GetPassword(
+            nint thread,
+            AuthTokenHandle authToken,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? password);
 
         [DllImport(
             ImportInfo.DllName,
@@ -195,9 +213,12 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_getScheme")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string GetScheme(nint thread, AuthTokenHandle authToken);
+            EntryPoint = "dxfg_v4_AuthToken_getScheme")]
+        public static extern int GetScheme(
+            nint thread,
+            AuthTokenHandle authToken,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string scheme);
 
         [DllImport(
             ImportInfo.DllName,
@@ -206,8 +227,11 @@ internal sealed class AuthTokenHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_AuthToken_getValue")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string GetValue(nint thread, AuthTokenHandle authToken);
+            EntryPoint = "dxfg_v4_AuthToken_getValue")]
+        public static extern int GetValue(
+            nint thread,
+            AuthTokenHandle authToken,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string value);
     }
 }
