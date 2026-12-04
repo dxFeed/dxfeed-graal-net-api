@@ -265,6 +265,11 @@ public sealed class DXEndpoint : IDisposable
     private readonly Lazy<DXPublisher> _publisher;
 
     /// <summary>
+    /// Lazy initialization of the <see cref="OnDemandService"/> instance.
+    /// </summary>
+    private readonly Lazy<OnDemandService> _onDemandService;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="DXEndpoint"/>
     /// class with specified <see cref="DXEndpointWrapper"/>, <see cref="Role"/> and properties.
     /// </summary>
@@ -279,6 +284,7 @@ public sealed class DXEndpoint : IDisposable
 
         _feed = new Lazy<DXFeed>(() => new DXFeed(_endpointNative.GetFeed()));
         _publisher = new Lazy<DXPublisher>(() => new DXPublisher(_endpointNative.GetPublisher()));
+        _onDemandService = new Lazy<OnDemandService>(CreateOnDemandService);
         RootRefs.Add(this);
     }
 
@@ -313,7 +319,7 @@ public sealed class DXEndpoint : IDisposable
 
         /// <summary>
         /// <c>OnDemandFeed</c> endpoint is similar to <see cref="Feed"/>, but it is designed to be used with
-        /// <c>OnDemandService</c> for historical data replay only.
+        /// <see cref="OnDemandService"/> for historical data replay only.
         /// </summary>
         OnDemandFeed,
 
@@ -437,8 +443,15 @@ public sealed class DXEndpoint : IDisposable
     /// </summary>
     public void Close()
     {
-        _endpointNative.Close();
-        CloseInner();
+        try
+        {
+            CloseOnDemandService();
+        }
+        finally
+        {
+            _endpointNative.Close();
+            CloseInner();
+        }
     }
 
     /// <summary>
@@ -458,8 +471,15 @@ public sealed class DXEndpoint : IDisposable
     /// </summary>
     public void CloseAndAwaitTermination()
     {
-        _endpointNative.CloseAndAwaitTermination();
-        CloseInner();
+        try
+        {
+            CloseOnDemandService();
+        }
+        finally
+        {
+            _endpointNative.CloseAndAwaitTermination();
+            CloseInner();
+        }
     }
 
     /// <summary>
@@ -760,6 +780,14 @@ public sealed class DXEndpoint : IDisposable
     public void Executor(InPlaceExecutor executor) =>
         _endpointNative.Executor(executor);
 
+    /// <summary>
+    /// Gets the <see cref="OnDemandService"/> of this endpoint; <see cref="OnDemandService.GetInstance(DXEndpoint)"/>
+    /// checks the role.
+    /// </summary>
+    /// <returns>The <see cref="OnDemandService"/>.</returns>
+    internal OnDemandService GetOnDemandService() =>
+        _onDemandService.Value;
+
     internal IReadOnlyList<MessageConnectorInfo> GetConnectors(FeatureNative features)
     {
         features.Require(FeatureNative.MessageConnectors, MessageConnectorsSinceVersion);
@@ -798,11 +826,37 @@ public sealed class DXEndpoint : IDisposable
         _endpointNative.RemoveMessageConnectorListener(listener);
     }
 
+    private OnDemandService CreateOnDemandService()
+    {
+        var service = new OnDemandService(this, _endpointNative.GetOnDemandService());
+        if (IsClosed())
+        {
+            // The service of a closed endpoint never notifies its handlers.
+            service.Close();
+        }
+
+        return service;
+    }
+
+    /// <summary>
+    /// Stops the notifications of the <see cref="OnDemandService"/>, before the native close, so that no handler is
+    /// invoked after the endpoint is closed.
+    /// </summary>
+    private void CloseOnDemandService()
+    {
+        if (_onDemandService.IsValueCreated)
+        {
+            _onDemandService.Value.Close();
+        }
+    }
+
     /// <summary>
     /// Closes all associated resources with this <see cref="DXEndpoint"/>.
     /// </summary>
     private void CloseInner()
     {
+        // Again after the native close, for a service created while the endpoint was closing.
+        CloseOnDemandService();
         if (_feed.IsValueCreated)
         {
             _feed.Value.Close();

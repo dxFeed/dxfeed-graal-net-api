@@ -11,6 +11,7 @@ using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Native.OnDemand;
 using DxFeed.Graal.Net.Native.Publisher;
 using static DxFeed.Graal.Net.Api.DXEndpoint;
 
@@ -146,6 +147,9 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
 
     public DXPublisherHandle GetPublisher() =>
         publisher.Value;
+
+    public OnDemandServiceHandle GetOnDemandService() =>
+        OnDemandServiceHandle.GetInstance(endpoint);
 
     public void Executor(InPlaceExecutor executor)
     {
