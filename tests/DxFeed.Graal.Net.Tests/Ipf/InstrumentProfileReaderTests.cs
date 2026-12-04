@@ -4,14 +4,20 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Ipf;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 
 namespace DxFeed.Graal.Net.Tests.Ipf;
 
 [TestFixture]
 public class InstrumentProfileReaderTests
 {
+    private const string PasswordMarker = "NotARealPassword";
+
     private static readonly string TestIpf = Path.Combine(TestContext.CurrentContext.TestDirectory, "ipf.txt");
 
     [Test]
@@ -66,6 +72,36 @@ public class InstrumentProfileReaderTests
         });
     }
 
+    [TestCase("404 Not Found")]
+    [TestCase("401 Unauthorized")]
+    public void FailedReadDoesNotShowThePasswordOfItsAddress(string status)
+    {
+        var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            _ = Task.Run(() => AnswerEveryRequest(listener, status));
+            var address = $"http://reader:{PasswordMarker}@127.0.0.1:{port}/all.ipf";
+
+            var exception = Assert.Catch(() => new InstrumentProfileReader().ReadFromFile(address));
+
+            // Boolean checks on purpose: a failed string constraint would print the exception text with the password.
+#pragma warning disable NUnit2011
+            Assert.Multiple(() =>
+            {
+                Assert.That(exception, Is.TypeOf<JavaException>());
+                Assert.That(exception!.ToString().Contains(PasswordMarker), Is.False);
+                Assert.That(exception.ToString().Contains("http://****@127.0.0.1"), Is.True);
+            });
+#pragma warning restore NUnit2011
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
+
     [Test]
     public void ReadFromFileWithCredentialsOrATokenReadsTheSameFile()
     {
@@ -88,4 +124,28 @@ public class InstrumentProfileReaderTests
     [Test]
     public void ReaderBeforeReadingWasNotComplete() =>
         Assert.That(new InstrumentProfileReader().WasComplete(), Is.False);
+
+    private static void AnswerEveryRequest(TcpListener listener, string status)
+    {
+        var response = Encoding.ASCII.GetBytes(
+            $"HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        try
+        {
+            while (true)
+            {
+                using var client = listener.AcceptTcpClient();
+                var stream = client.GetStream();
+                _ = stream.Read(new byte[8192], 0, 8192);
+                stream.Write(response, 0, response.Length);
+            }
+        }
+        catch (SocketException)
+        {
+            // The listener is stopped.
+        }
+        catch (ObjectDisposedException)
+        {
+            // The listener is stopped.
+        }
+    }
 }
