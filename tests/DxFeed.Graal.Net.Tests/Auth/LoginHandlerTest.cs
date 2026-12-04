@@ -66,6 +66,28 @@ public class LoginHandlerTest
             Is.EqualTo($"dxlink:wss://host/dxlink-ws[login=callback:{handler.Name}]"));
     }
 
+    [Test]
+    public void ADxLinkAddressWithOptionsGetsTheLoginPropertyAtTheEndOfItsBlock()
+    {
+        using var handler = new LoginHandler(Ignore);
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                handler.Address("dxlink:wss://host:443/dxlink-ws[reconnectDelay=1]"),
+                Is.EqualTo($"dxlink:wss://host:443/dxlink-ws[reconnectDelay=1,login=callback:{handler.Name}]"));
+            Assert.That(
+                handler.Address("dxlink:ws://127.0.0.1:8080/dxlink-ws"),
+                Is.EqualTo($"dxlink:ws://127.0.0.1:8080/dxlink-ws[login=callback:{handler.Name}]"));
+        });
+    }
+
+    [Test]
+    public void ADxLinkAddressWithALoginPropertyIsRejected()
+    {
+        using var handler = new LoginHandler(Ignore);
+        Assert.Throws<ArgumentException>(() => handler.Address("dxlink:wss://host/dxlink-ws[login=callback:other]"));
+    }
+
     [TestCase("")]
     [TestCase("  ")]
     [TestCase("host:7300[login=entitle:abc]")]

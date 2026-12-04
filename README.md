@@ -37,6 +37,7 @@ the [Overview](#overview) section.<br>
 - [Usage](#usage)
     * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
+    * [Authentication](#authentication)
 - [Tools](#tools)
     * [NetTest](#nettest)
 - [Samples](#samples)
@@ -381,6 +382,67 @@ Quote{AAPL, eventTime=0, time=20231130-135604.000+03:00, timeNanoPart=0, sequenc
 
 To familiarize with the dxLink protocol, please click [here](https://demo.dxfeed.com/dxlink-ws/debug/#/protocol).
 
+### Authentication
+
+An endpoint logs in to a server that requires it in one of these ways:
+
+- with the fixed credentials of a user: `DXEndpoint.User()` and `DXEndpoint.Password()` before `Connect()`;
+- with a token in the address: `demo.dxfeed.com:7300[login=entitle:<token>]` for a QD endpoint,
+  `dxlink:wss://demo.dxfeed.com/dxlink-ws[login=dxlink:<token>]` for dxLink; a new token needs a new `Connect()` with
+  the new address;
+- with a [LoginHandler](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Auth.LoginHandler.html)
+  (experimental), which gives the connection a token whenever the server asks for one and renews the token without a
+  new address. The address selects the handler with `login=callback:<name>`; `LoginHandler.Address()` adds it.
+
+```csharp
+using System.Threading;
+using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Auth;
+
+// FetchTokenAsync stands for the token service of the application, such as an HTTP request to an identity provider.
+// The provider runs on the thread pool, once per login request of the server.
+using var handler = new LoginHandler(
+    async (string reason, CancellationToken cancellation) => await FetchTokenAsync(cancellation));
+// The endpoint is declared after the handler, so it is closed before the handler is disposed.
+using var endpoint = DXEndpoint.Create().Connect(handler.Address("demo.dxfeed.com:7300"));
+
+// Before the token expires: later connections send the new token, and Reconnect() switches the live one at once.
+handler.SetToken(await FetchTokenAsync(CancellationToken.None));
+endpoint.Reconnect();
+```
+
+- The handler can be a callback instead, `new LoginHandler((LoginRequest request, string reason) => ...)`, which
+  answers each request with `request.Complete(token)` or `request.Fail(message)`, during the call or later from any
+  thread. It runs on the thread that reads the connection, so it must not block. Give the parameters of the lambda
+  their types: a lambda with untyped parameters whose body only throws binds to the provider overload.
+- The reason is the text of the server: `LOGIN Required` at the first login and `Access denied` after a rejected token
+  for a QD endpoint, `UNAUTHORIZED` in both cases for dxLink. Answer a dxLink request with a token only when it is
+  known to be valid: a rejected token sent again is rejected again.
+- A failed or unanswered request leaves the connection without data until the server closes it (after its
+  authentication timeout, 5 minutes by default). To try again sooner, call `SetToken()`, then `Reconnect()`.
+- An exception of the callback or the provider fails the request. The failure message and the line written to
+  `Console.Error` name the type of the exception, never its message, which may hold a token.
+- Dispose the handler after the endpoints that use it are closed or connected to an address that does not select it.
+- A `dxlink:` address needs the properties shown in [How to connect to dxLink](#how-to-connect-to-dxlink).
+- The login handlers need the Graal Native SDK 3.20.0 or later; with an older native library the constructor throws
+  `NotSupportedException`.
+
+Since the Graal Native SDK 3.20.0, an address with `[login=callback:<name>]` always selects the login handler with that
+name: it no longer means the basic login of a user named `callback`. Give such a user with `DXEndpoint.User()` and
+`DXEndpoint.Password()`.
+
+`LoginHandler` and `LoginRequest` are experimental: they may change in a future version, and the compiler reports
+their use as the error `DXFEED0001`. To opt in, suppress the diagnostic in the project file:
+
+```xml
+<PropertyGroup>
+  <NoWarn>$(NoWarn);DXFEED0001</NoWarn>
+</PropertyGroup>
+```
+
+or in the code with `#pragma warning disable DXFEED0001`.
+See [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample).
+
 ## Tools
 
 [Tools](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/)
@@ -480,6 +542,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   subscribe to market data events, and handle periodic token updates
 - [x] [ConnectSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/ConnectSample)
   demonstrates how to connect to the endpoint and subscribe to various market events
+- [x] [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample)
+  demonstrates how a login handler gives a connection an auth token whenever the server asks for one and renews
+  the token without a restart (experimental API)
 - [x] [PrintQuoteEventsSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PrintQuoteEventsSample)
   demonstrates how to subscribe to the `Quote` event, using a `DxFeed` instance singleton
   and `dxfeed.system.properties` file
