@@ -35,6 +35,10 @@ public static class TimeUtil
     /// </summary>
     public const long Day = 24 * Hour;
 
+    private static readonly long MinUnixTimeMs = DateTimeOffset.MinValue.ToUnixTimeMilliseconds();
+
+    private static readonly long MaxUnixTimeMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
+
     /// <summary>
     /// Returns correct number of seconds with proper handling negative values and overflows.
     /// Idea is that number of milliseconds shall be within [0..999] interval
@@ -62,4 +66,12 @@ public static class TimeUtil
     /// <returns>The number of milliseconds.</returns>
     public static int GetMillisFromTime(long timeMillis) =>
         (int)MathUtil.FloorMod(timeMillis, Second);
+
+    /// <summary>
+    /// Converts milliseconds since the epoch to a UTC time, clamped to the range of <see cref="DateTimeOffset"/>.
+    /// </summary>
+    /// <param name="unixTimeMs">The milliseconds since the epoch.</param>
+    /// <returns>The time.</returns>
+    internal static DateTimeOffset ToDateTimeOffset(long unixTimeMs) =>
+        DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(Math.Max(unixTimeMs, MinUnixTimeMs), MaxUnixTimeMs));
 }
