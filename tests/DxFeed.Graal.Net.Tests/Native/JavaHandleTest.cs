@@ -29,6 +29,7 @@ public class JavaHandleTest
             Assert.That(a, Is.Not.EqualTo(b));
             Assert.That(a, Is.Not.EqualTo(new object()));
             Assert.That(a.GetHashCode(), Is.EqualTo(sameAsA.GetHashCode()));
+            Assert.That(a.GetHashCode(), Is.Not.EqualTo(b.GetHashCode()));
             Assert.That(a.ToString(), Is.Not.Empty);
             Assert.That(a.ToString(), Is.EqualTo(sameAsA.ToString()));
         });
