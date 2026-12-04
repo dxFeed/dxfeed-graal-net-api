@@ -72,9 +72,12 @@ public class InstrumentProfileReaderTests
         // A local file ignores the credentials.
         var withUser = new InstrumentProfileReader();
         var withToken = new InstrumentProfileReader();
+        var withoutToken = new InstrumentProfileReader();
 
         Assert.Multiple(() =>
         {
+            Assert.That(withoutToken.ReadFromFile(TestIpf, (AuthToken?)null), Has.Count.EqualTo(31));
+            Assert.That(withoutToken.WasComplete(), Is.True);
             Assert.That(withUser.ReadFromFile(TestIpf, "user", "secret"), Has.Count.EqualTo(31));
             Assert.That(withUser.WasComplete(), Is.True);
             Assert.That(withToken.ReadFromFile(TestIpf, AuthToken.CreateBearerToken("token")), Has.Count.EqualTo(31));
