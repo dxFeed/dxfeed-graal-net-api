@@ -14,12 +14,22 @@ namespace DxFeed.Graal.Net.Tests.Native;
 [TestFixture]
 public class TextMessageMapperTest
 {
+    // DXFG_EVENT_TEXT_MESSAGE in dxfg_event_clazz_t of Graal Native SDK 3.20.0.
+    [Test]
+    public void TheEventCodeIsTheOneOfTheHeader() =>
+        Assert.That((int)EventCodeNative.TextMessage, Is.EqualTo(20));
+
+    [Test]
+    public unsafe void ReleasingANullPointerDoesNothing() =>
+        Assert.DoesNotThrow(() => new TextMessageMapper().Release((EventTypeNative*)0));
+
     [Test]
     public unsafe void TheStructHasTheLayoutOfTheHeader()
     {
         // dxfg_text_message_t on a 64-bit platform: clazz (4 and 4 of padding), event_symbol (8), event_time (8),
         // time_sequence (8), text (8). The fields of a record struct are compiler-generated, so the offset of
         // time_sequence is checked through memory and the one of text follows from the size.
+        Assume.That(IntPtr.Size, Is.EqualTo(8), "The offsets are the ones of a 64-bit platform");
         const long Marker = 0x0102030405060708L;
         var native = new TextMessageNative { TimeSequence = Marker };
         var atOffset24 = *(long*)((byte*)&native + 24);
