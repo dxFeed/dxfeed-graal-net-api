@@ -209,6 +209,19 @@ public class DXEndpointConnectorListenerTest
                     ? throw new InvalidOperationException("snapshot failure")
                     : MessageConnectorNative.ReadConnector(thread, connector, true, true));
             feed.Connect(Address);
+
+            // Fast changes may come as one call: the connecting and the connected states of a loopback connection
+            // often do, and then the failed snapshot was the only call. A new connection after it makes the later
+            // calls; Reconnect() would wait for the reconnect delay.
+            var stopwatch = Stopwatch.StartNew();
+            while (Volatile.Read(ref reads) == 0)
+            {
+                Assert.That(stopwatch.Elapsed, Is.LessThan(Timeout), "The listener was not called");
+                Thread.Sleep(20);
+            }
+
+            feed.Disconnect();
+            feed.Connect(Address);
             WaitFor(calls, c => c.State == MessageConnectorState.Connected);
         });
 
