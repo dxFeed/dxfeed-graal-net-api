@@ -50,7 +50,7 @@ public static class SystemProperty
     /// The string value of the system property, or <c>null</c> if there is no property with that key.
     /// </returns>
     public static string? GetProperty(string key) =>
-        Import.SystemGetProperty(Isolate.CurrentThread, key);
+        TryCall(Import.SystemGetProperty(Isolate.CurrentThread, key, out var value)) ? value : null;
 
     /// <summary>
     /// Sets the system property for the specified key within the provided thread context.
@@ -71,7 +71,7 @@ public static class SystemProperty
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_system_set_property")]
+            EntryPoint = "dxfg_v4_system_set_property")]
         public static extern int SystemSetProperty(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
@@ -86,11 +86,12 @@ public static class SystemProperty
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_system_get_property")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string? SystemGetProperty(
+            EntryPoint = "dxfg_v4_system_get_property")]
+        public static extern int SystemGetProperty(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string key);
+            string key,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? value);
     }
 }

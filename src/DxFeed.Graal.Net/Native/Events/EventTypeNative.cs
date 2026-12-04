@@ -27,7 +27,7 @@ internal record struct EventTypeNative(
     {
         unsafe
         {
-            SafeCall(Import.Release(Isolate.CurrentThread, (EventTypeNative*)nativeEvent));
+            SafeCall(Import.ReleaseV4(Isolate.CurrentThread, (EventTypeNative*)nativeEvent));
         }
     }
 
@@ -35,7 +35,7 @@ internal record struct EventTypeNative(
     {
         unsafe
         {
-            SafeCall(Import.ReleaseList(Isolate.CurrentThread, (ListNative<EventTypeNative>*)nativeEventList));
+            SafeCall(Import.ReleaseListV4(Isolate.CurrentThread, (ListNative<EventTypeNative>*)nativeEventList));
         }
     }
 
@@ -71,20 +71,6 @@ internal record struct EventTypeNative(
             ImportInfo.DllName,
             EntryPoint = "dxfg_v4_EventType_release")]
         public static extern unsafe int ReleaseV4(
-            nint thread,
-            EventTypeNative* nativeEvent);
-
-        [DllImport(
-            ImportInfo.DllName,
-            EntryPoint = "dxfg_CList_EventType_release")]
-        public static extern unsafe int ReleaseList(
-            nint thread,
-            ListNative<EventTypeNative>* eventList);
-
-        [DllImport(
-            ImportInfo.DllName,
-            EntryPoint = "dxfg_EventType_release")]
-        public static extern unsafe int Release(
             nint thread,
             EventTypeNative* nativeEvent);
     }
