@@ -200,8 +200,9 @@ public class OnDemandServicePropertyChangedTest
         });
     }
 
-    [Test]
-    public void AfterTheEndpointIsClosedNoHandlerIsCalled()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void AfterTheEndpointIsClosedNoHandlerIsCalled(bool awaitTermination)
     {
         var calls = 0;
         using var replaying = new ManualResetEventSlim();
@@ -219,7 +220,15 @@ public class OnDemandServicePropertyChangedTest
         Assert.That(replaying.Wait(Timeout), Is.True, "The replay was not reported");
 
         // The close waits for a call in progress, and the running replay reports its time many times a second.
-        _endpoint.Close();
+        if (awaitTermination)
+        {
+            _endpoint.CloseAndAwaitTermination();
+        }
+        else
+        {
+            _endpoint.Close();
+        }
+
         var callsAtClose = Volatile.Read(ref calls);
         Thread.Sleep(Quiet);
 

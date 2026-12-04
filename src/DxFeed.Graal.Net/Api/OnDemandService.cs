@@ -6,6 +6,7 @@
 
 using System;
 using System.ComponentModel;
+using DxFeed.Graal.Net.Native.Auth;
 using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.OnDemand;
 using DxFeed.Graal.Net.Utils;
@@ -278,6 +279,8 @@ public sealed class OnDemandService : INotifyPropertyChanged
     /// Stops the notifications and releases the native listener. Called when the endpoint is closed;
     /// no handler is invoked after it returns, except on the thread of a notification in progress that closes the
     /// endpoint.
+    /// It never throws, so that the endpoint is closed: a failure of the native release is written to the standard
+    /// error output (its type and stack frames, never a message).
     /// </summary>
     internal void Close()
     {
@@ -289,7 +292,14 @@ public sealed class OnDemandService : INotifyPropertyChanged
             listener = DetachListener();
         }
 
-        Release(listener);
+        try
+        {
+            Release(listener);
+        }
+        catch (Exception e)
+        {
+            LoginErrors.Write("Failed to release the on-demand service property change listener", e);
+        }
     }
 
     private void AddHandler(PropertyChangedEventHandler? handler)
