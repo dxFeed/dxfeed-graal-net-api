@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Events.Candles;
 using DxFeed.Graal.Net.Native.Events.Market;
+using DxFeed.Graal.Net.Native.Events.Misc;
 using DxFeed.Graal.Net.Native.Events.Options;
 using DxFeed.Graal.Net.Native.Interop;
 
@@ -36,6 +37,7 @@ internal static class EventMapper
     private static readonly OtcMarketsOrderMapper OtcMarketsOrderMapper = new();
     private static readonly SeriesMapper SeriesMapper = new();
     private static readonly OptionSaleMapper OptionSaleMapper = new();
+    private static readonly TextMessageMapper TextMessageMapper = new();
 
     /// <summary>
     /// Creates a specific collection of <see cref="IEventType"/> from a <see cref="ListNative{T}"/> unsafe pointer.
@@ -171,6 +173,7 @@ internal static class EventMapper
             EventCodeNative.SpreadOrder => SpreadOrderMapper,
             EventCodeNative.Series => SeriesMapper,
             EventCodeNative.OptionSale => OptionSaleMapper,
+            EventCodeNative.TextMessage => TextMessageMapper,
             EventCodeNative.DailyCandle => throw new NotImplementedException(),
             EventCodeNative.OrderBase => throw new NotImplementedException(),
             EventCodeNative.Configuration =>throw new NotImplementedException(),

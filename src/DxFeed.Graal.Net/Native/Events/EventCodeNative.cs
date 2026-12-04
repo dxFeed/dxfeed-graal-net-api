@@ -114,4 +114,9 @@ public enum EventCodeNative
     /// <see cref="OptionSale"/>.
     /// </summary>
     OptionSale,
+
+    /// <summary>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.TextMessage"/>.
+    /// </summary>
+    TextMessage,
 }
