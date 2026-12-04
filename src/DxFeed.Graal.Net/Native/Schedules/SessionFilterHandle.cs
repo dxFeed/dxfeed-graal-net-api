@@ -15,7 +15,7 @@ namespace DxFeed.Graal.Net.Native.Schedules;
 internal sealed class SessionFilterHandle : JavaHandle
 {
     public static SessionFilterHandle GetInstance(int id) =>
-        SafeCall(Import.GetInstance(CurrentThread, id));
+        SafeCall(Import.GetInstance(CurrentThread, id, out var result), result);
 
     private static class Import
     {
@@ -23,7 +23,7 @@ internal sealed class SessionFilterHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_SessionFilter_getInstance")]
-        public static extern SessionFilterHandle GetInstance(nint thread, int id);
+            EntryPoint = "dxfg_v4_SessionFilter_getInstance")]
+        public static extern int GetInstance(nint thread, int id, out SessionFilterHandle sessionFilter);
     }
 }
