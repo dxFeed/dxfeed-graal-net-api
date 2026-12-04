@@ -8,6 +8,7 @@ using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.Endpoint;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Tests.Native;
 
@@ -115,7 +116,7 @@ public class MessageConnectorNativeTest
     [Test]
     public void TheErrorTimeIsUtcWithMilliseconds() =>
         Assert.That(
-            MessageConnectorNative.ToTime(1767323045678),
+            TimeUtil.ToDateTimeOffset(1767323045678),
             Is.EqualTo(new DateTimeOffset(2026, 1, 2, 3, 4, 5, 678, TimeSpan.Zero)));
 
     [Test]
@@ -123,8 +124,8 @@ public class MessageConnectorNativeTest
     {
         Assert.Multiple(() =>
         {
-            Assert.That(MessageConnectorNative.ToTime(long.MaxValue).Year, Is.EqualTo(9999));
-            Assert.That(MessageConnectorNative.ToTime(long.MinValue).Year, Is.EqualTo(1));
+            Assert.That(TimeUtil.ToDateTimeOffset(long.MaxValue).Year, Is.EqualTo(9999));
+            Assert.That(TimeUtil.ToDateTimeOffset(long.MinValue).Year, Is.EqualTo(1));
         });
     }
 

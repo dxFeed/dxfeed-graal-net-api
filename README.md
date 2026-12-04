@@ -550,6 +550,8 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample)
   demonstrates how a login handler gives a connection an auth token whenever the server asks for one and renews
   the token without a restart (experimental API)
+- [x] [OnDemandSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/OnDemandSample)
+  demonstrates how to replay the tick-by-tick history of market data with `OnDemandService`
 - [x] [PrintQuoteEventsSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PrintQuoteEventsSample)
   demonstrates how to subscribe to the `Quote` event, using a `DxFeed` instance singleton
   and `dxfeed.system.properties` file

@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Endpoint;
 
@@ -20,9 +21,6 @@ namespace DxFeed.Graal.Net.Native.Endpoint;
 /// </summary>
 internal static unsafe class MessageConnectorNative
 {
-    private static readonly long MinUnixTimeMs = DateTimeOffset.MinValue.ToUnixTimeMilliseconds();
-    private static readonly long MaxUnixTimeMs = DateTimeOffset.MaxValue.ToUnixTimeMilliseconds();
-
     /// <summary>
     /// Reads the snapshots of the current connectors of the endpoint, in the order the native library lists them.
     /// The native list and its handles are released before the call returns.
@@ -169,14 +167,6 @@ internal static unsafe class MessageConnectorNative
             _ => ConnectionErrorCategory.Other,
         };
 
-    /// <summary>
-    /// Converts milliseconds since the epoch to a UTC time, clamped to the range of <see cref="DateTimeOffset"/>.
-    /// </summary>
-    /// <param name="unixTimeMs">The milliseconds since the epoch.</param>
-    /// <returns>The time.</returns>
-    internal static DateTimeOffset ToTime(long unixTimeMs) =>
-        DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(Math.Max(unixTimeMs, MinUnixTimeMs), MaxUnixTimeMs));
-
     internal static MessageConnectorStatistics ToStatistics(in MessageConnectorStatsNative stats) =>
         new(
             stats.ReadBytes,
@@ -208,7 +198,7 @@ internal static unsafe class MessageConnectorNative
     /// <returns>The copy.</returns>
     internal static ConnectionError ToConnectionError(in ConnectionErrorNative error) =>
         new(
-            ToTime(error.Time),
+            TimeUtil.ToDateTimeOffset(error.Time),
             Utf8StringMarshaler.PtrToStringUTF8(error.Address) ?? string.Empty,
             ToCategory(error.Category),
             error.Dropped != 0,
