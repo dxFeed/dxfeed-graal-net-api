@@ -65,7 +65,11 @@ internal abstract class Program
 
         // Adds [login=callback:<name>] to the address, so the connection asks this handler for its tokens.
         var address = handler.Address(server != null ? server.Address : args[0]);
-        Console.WriteLine($"Connecting to {address}");
+
+        // An address from the command line may carry a user and a password, so the sample prints only its own.
+        Console.WriteLine(server != null
+            ? $"Connecting to {address}"
+            : $"Connecting through the handler {handler.Name}");
         endpoint.Connect(address);
 
         for (var second = 1; second <= seconds; ++second)
