@@ -60,7 +60,7 @@ internal sealed class AuthOrderSourceHandle : JavaHandle
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "dxfg_AuthOrderSource_getByIds")]
+        EntryPoint = "dxfg_v4_AuthOrderSource_getByIds")]
     private static extern unsafe int NativeGetByIds(
         nint thread,
         AuthOrderSourceHandle authOrderSource,
@@ -69,7 +69,7 @@ internal sealed class AuthOrderSourceHandle : JavaHandle
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
-        EntryPoint = "dxfg_symbols_by_order_source_id_map_entry_list_free")]
+        EntryPoint = "dxfg_v4_symbols_by_order_source_id_map_entry_list_release")]
     private static extern unsafe int ReleaseListWrapper(
         nint thread,
         ListNative<IntPtr>* list);

@@ -27,60 +27,10 @@ public class NativeImportsTest
         "dxfg_DXPublisher_publishEvents",
     };
 
-    /// <summary>
-    /// Deprecated functions still in use while the move to <c>dxfg_v4_*</c> is in progress.
-    /// Each change that moves an area removes its entries; the list must end empty.
-    /// </summary>
-    private static readonly string[] PendingDeprecated =
-    {
-        "dxfg_AuthOrderSource_getByIds",
-        "dxfg_CList_String_release",
-        "dxfg_InstrumentProfileCollector_addUpdateListener",
-        "dxfg_InstrumentProfileCollector_getLastUpdateTime",
-        "dxfg_InstrumentProfileCollector_new",
-        "dxfg_InstrumentProfileCollector_removeUpdateListener",
-        "dxfg_InstrumentProfileCollector_updateInstrumentProfile2",
-        "dxfg_InstrumentProfileCollector_view",
-        "dxfg_InstrumentProfileConnection_close",
-        "dxfg_InstrumentProfileConnection_createConnection",
-        "dxfg_InstrumentProfileConnection_getAddress",
-        "dxfg_InstrumentProfileConnection_getLastModified",
-        "dxfg_InstrumentProfileConnection_getUpdatePeriod",
-        "dxfg_InstrumentProfileConnection_setUpdatePeriod",
-        "dxfg_InstrumentProfileConnection_start",
-        "dxfg_InstrumentProfileCustomFields_getDateField",
-        "dxfg_InstrumentProfileCustomFields_getField",
-        "dxfg_InstrumentProfileCustomFields_getNonEmptyFieldNames",
-        "dxfg_InstrumentProfileCustomFields_getNumericField",
-        "dxfg_InstrumentProfileCustomFields_new",
-        "dxfg_InstrumentProfileCustomFields_new3",
-        "dxfg_InstrumentProfileCustomFields_setDateField",
-        "dxfg_InstrumentProfileCustomFields_setField",
-        "dxfg_InstrumentProfileCustomFields_setNumericField",
-        "dxfg_InstrumentProfileReader_getLastModified",
-        "dxfg_InstrumentProfileReader_new",
-        "dxfg_InstrumentProfileReader_readFromFile8",
-        "dxfg_InstrumentProfileReader_readFromFile9",
-        "dxfg_InstrumentProfileReader_resolveSourceURL",
-        "dxfg_InstrumentProfileReader_wasComplete",
-        "dxfg_InstrumentProfileUpdateListener_new",
-        "dxfg_Iterable_InstrumentProfile_hasNext",
-        "dxfg_Iterable_InstrumentProfile_next2",
-        "dxfg_JavaObjectHandler_clone",
-        "dxfg_PriceLevelChecker_validate",
-        "dxfg_PriceLevelService_close",
-        "dxfg_PriceLevelService_getAuthOrderSource",
-        "dxfg_PriceLevelService_getOrders",
-        "dxfg_PriceLevelService_getQuotes",
-        "dxfg_PriceLevelService_new",
-        "dxfg_instrument_profile2_list_free",
-        "dxfg_symbols_by_order_source_id_map_entry_list_free",
-    };
-
     [Test]
-    public void NoDeprecatedImportOutsideTheLists()
+    public void NoDeprecatedImportOutsideTheAllowList()
     {
-        var allowed = new HashSet<string>(AllowedDeprecated.Concat(PendingDeprecated), StringComparer.Ordinal);
+        var allowed = new HashSet<string>(AllowedDeprecated, StringComparer.Ordinal);
         var offenders = DeprecatedEntryPoints()
             .Where(entryPoint => !allowed.Contains(entryPoint))
             .ToList();
@@ -92,7 +42,7 @@ public class NativeImportsTest
     public void EveryListedImportStillExists()
     {
         var used = new HashSet<string>(DeprecatedEntryPoints(), StringComparer.Ordinal);
-        var stale = AllowedDeprecated.Concat(PendingDeprecated)
+        var stale = AllowedDeprecated
             .Where(entryPoint => !used.Contains(entryPoint))
             .ToList();
 
