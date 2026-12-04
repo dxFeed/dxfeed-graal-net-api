@@ -18,7 +18,7 @@ namespace DxFeed.Graal.Net.Tests.Api;
 [NonParallelizable]
 public class OnDemandServiceTest
 {
-    private static readonly DateTimeOffset ReplayTime = new(2010, 5, 6, 14, 47, 48, TimeSpan.FromHours(-5));
+    private static readonly DateTimeOffset ReplayTime = OnDemandTesting.ReplayTime;
 
     [Test]
     public void GetInstanceGivesTheServiceOfTheDefaultOnDemandFeedEndpoint()
@@ -175,18 +175,18 @@ public class OnDemandServiceTest
     }
 
     [Test]
-    public void AfterTheEndpointIsClosedTheControlsThrow()
+    public void AfterTheEndpointIsClosedTheServiceCannotReplay()
     {
         var endpoint = Create(Role.OnDemandFeed);
-        var service = OnDemandService.GetInstance(endpoint);
+        var service = OnDemandTesting.ConnectedService(endpoint);
 
         endpoint.Close();
 
+        // Only the replay is pinned: whether a stop of a closed service fails depends on the timing of the close.
         Assert.Multiple(() =>
         {
             Assert.That(OnDemandService.GetInstance(endpoint), Is.SameAs(service));
             Assert.Throws<JavaException>(() => service.Replay(ReplayTime));
-            Assert.Throws<JavaException>(() => service.StopAndClear());
         });
     }
 

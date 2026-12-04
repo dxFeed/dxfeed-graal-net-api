@@ -19,9 +19,9 @@ namespace DxFeed.Graal.Net.Tests.Api;
 [NonParallelizable]
 public class OnDemandServicePropertyChangedTest
 {
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Timeout = OnDemandTesting.Timeout;
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(500);
-    private static readonly DateTimeOffset ReplayTime = new(2010, 5, 6, 14, 47, 48, TimeSpan.FromHours(-5));
+    private static readonly DateTimeOffset ReplayTime = OnDemandTesting.ReplayTime;
 
     private DXEndpoint _endpoint = null!;
     private OnDemandService _service = null!;
@@ -252,10 +252,14 @@ public class OnDemandServicePropertyChangedTest
     private static T WaitFor<T>(BlockingCollection<T> items, Func<T, bool> predicate)
     {
         var deadline = DateTime.UtcNow + Timeout;
-        while (items.TryTake(out var item, deadline - DateTime.UtcNow > TimeSpan.Zero
-                   ? deadline - DateTime.UtcNow
-                   : TimeSpan.Zero))
+        while (true)
         {
+            var left = deadline - DateTime.UtcNow;
+            if (!items.TryTake(out var item, left > TimeSpan.Zero ? left : TimeSpan.Zero))
+            {
+                break;
+            }
+
             if (predicate(item))
             {
                 return item;

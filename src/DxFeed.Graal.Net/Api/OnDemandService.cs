@@ -43,7 +43,6 @@ namespace DxFeed.Graal.Net.Api;
 /// </example>
 public sealed class OnDemandService : INotifyPropertyChanged
 {
-    private readonly DXEndpoint _endpoint;
     private readonly OnDemandServiceHandle _handle;
     private readonly object _lock = new();
     private volatile PropertyChangedEventHandler? _handlers;
@@ -52,7 +51,7 @@ public sealed class OnDemandService : INotifyPropertyChanged
 
     internal OnDemandService(DXEndpoint endpoint, OnDemandServiceHandle handle)
     {
-        _endpoint = endpoint;
+        Endpoint = endpoint;
         _handle = handle;
     }
 
@@ -76,8 +75,8 @@ public sealed class OnDemandService : INotifyPropertyChanged
     /// handler must be quick.
     /// </para>
     /// <para>
-    /// An exception thrown by a handler is written to <see cref="Console.Error"/> (its type and stack trace) and does
-    /// not stop other handlers. A handler may add and remove handlers. No handler is invoked after the endpoint is
+    /// An exception thrown by a handler is written to <see cref="Console.Error"/> (its type and stack frames, never a
+    /// message) and does not stop other handlers. A handler may add and remove handlers. No handler is invoked after the endpoint is
     /// closed. While the event has handlers, the endpoint references this service and its handlers.
     /// </para>
     /// </remarks>
@@ -90,8 +89,7 @@ public sealed class OnDemandService : INotifyPropertyChanged
     /// <summary>
     /// Gets the endpoint this service belongs to.
     /// </summary>
-    public DXEndpoint Endpoint =>
-        _endpoint;
+    public DXEndpoint Endpoint { get; }
 
     /// <summary>
     /// Gets a value indicating whether the on-demand historical data replay mode is supported.
@@ -288,9 +286,7 @@ public sealed class OnDemandService : INotifyPropertyChanged
         {
             _closed = true;
             _handlers = null;
-            listener = _listener;
-            _listener = null;
-            listener?.Deactivate();
+            listener = DetachListener();
         }
 
         Release(listener);
@@ -341,17 +337,28 @@ public sealed class OnDemandService : INotifyPropertyChanged
         lock (_lock)
         {
             _handlers -= handler;
-            if (_handlers == null && _listener != null)
+            if (_handlers == null)
             {
-                listener = _listener;
-                _listener = null;
-                listener.Deactivate();
+                listener = DetachListener();
             }
         }
 
         // The native release waits for a notification in progress, whose handler may add or remove a handler,
         // so it runs outside the lock.
         Release(listener);
+    }
+
+    /// <summary>
+    /// Takes the attached listener and stops its notifications. Called under the lock;
+    /// the caller then passes the listener to <see cref="Release"/> outside the lock.
+    /// </summary>
+    /// <returns>The listener, or <c>null</c> if none is attached.</returns>
+    private OnDemandPropertyChangeListenerHandle? DetachListener()
+    {
+        var listener = _listener;
+        _listener = null;
+        listener?.Deactivate();
+        return listener;
     }
 
     private void Release(OnDemandPropertyChangeListenerHandle? listener)

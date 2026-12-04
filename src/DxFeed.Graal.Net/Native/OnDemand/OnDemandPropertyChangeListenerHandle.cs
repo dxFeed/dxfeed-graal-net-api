@@ -6,6 +6,8 @@
 
 using System;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Native.Auth;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
@@ -104,11 +106,11 @@ internal sealed unsafe class OnDemandPropertyChangeListenerHandle : JavaHandle
     internal static string? ToPropertyName(string? javaName) =>
         javaName switch
         {
-            "replaySupported" => "IsReplaySupported",
-            "replay" => "IsReplay",
-            "clear" => "IsClear",
-            "speed" => "Speed",
-            "time" => "Time",
+            "replaySupported" => nameof(OnDemandService.IsReplaySupported),
+            "replay" => nameof(OnDemandService.IsReplay),
+            "clear" => nameof(OnDemandService.IsClear),
+            "speed" => nameof(OnDemandService.Speed),
+            "time" => nameof(OnDemandService.Time),
             _ => javaName,
         };
 
@@ -128,14 +130,13 @@ internal sealed unsafe class OnDemandPropertyChangeListenerHandle : JavaHandle
         };
 
     /// <summary>
-    /// Writes an exception thrown by a handler to the standard error output: its type and stack trace only, because
-    /// the message may carry user data.
+    /// Writes an exception thrown by a handler to the standard error output: its type and stack frames only, because
+    /// the message, and the messages of the causes of a <see cref="ErrorHandling.JavaException"/>, may carry user data.
+    /// It never throws.
     /// </summary>
     /// <param name="e">The exception.</param>
     internal static void ReportHandlerException(Exception e) =>
-        Console.Error.WriteLine(
-            $"Exception in an on-demand service property change handler: {e.GetType().FullName}{Environment.NewLine}" +
-            e.StackTrace);
+        LoginErrors.Write("Exception in an on-demand service property change handler", e);
 
     /// <inheritdoc/>
     protected override void Release()

@@ -5,6 +5,7 @@
 // </copyright>
 
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.OnDemand;
 
 namespace DxFeed.Graal.Net.Tests.Native;
@@ -64,6 +65,48 @@ public class OnDemandNativeTest
             Assert.That(ToValue(new() { Kind = OnDemandPropertyValueNative.KindTime, TimeValue = long.MaxValue }),
                 Is.EqualTo(new DateTimeOffset(DateTimeOffset.MaxValue.UtcDateTime.AddTicks(
                     -(DateTimeOffset.MaxValue.UtcTicks % TimeSpan.TicksPerMillisecond)))));
+        });
+    }
+
+    [Test]
+    [NonParallelizable]
+    public void AHandlerExceptionIsReportedWithoutAnyMessage()
+    {
+        const string Marker = "on-demand-handler-marker";
+        var java = string.Join(
+            "\n",
+            "\tat com.example.Replay.start(Replay.java:10)",
+            $"Caused by: java.io.IOException: {Marker}",
+            "\tat com.example.Net.read(Net.java:30)");
+        JavaException thrown;
+        try
+        {
+            throw new JavaException(Marker, "java.lang.IllegalStateException", java);
+        }
+        catch (JavaException e)
+        {
+            thrown = e;
+        }
+
+        var error = new StringWriter();
+        var oldError = Console.Error;
+        Console.SetError(error);
+        try
+        {
+            OnDemandPropertyChangeListenerHandle.ReportHandlerException(thrown);
+        }
+        finally
+        {
+            Console.SetError(oldError);
+        }
+
+        var output = error.ToString();
+        Assert.Multiple(() =>
+        {
+            Assert.That(output, Does.Not.Contain(Marker), "A message reached the report");
+            Assert.That(output, Does.Contain(typeof(JavaException).FullName));
+            Assert.That(output, Does.Contain("Caused by: java.io.IOException"));
+            Assert.That(output, Does.Contain("\tat com.example.Replay.start(Replay.java:10)"));
         });
     }
 

@@ -17,7 +17,15 @@ internal static class OnDemandTesting
 {
     public const string Address = "(ondemand:127.0.0.1:1)";
 
-    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// The start of the replay in the tests: a few seconds of the "Flash Crash" of 6 May 2010.
+    /// </summary>
+    public static readonly DateTimeOffset ReplayTime = new(2010, 5, 6, 14, 47, 48, TimeSpan.FromHours(-5));
+
+    /// <summary>
+    /// How long the tests wait for the native service.
+    /// </summary>
+    public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// Connects the endpoint to <see cref="Address"/> and waits until its service supports the replay.

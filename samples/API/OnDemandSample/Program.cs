@@ -24,9 +24,11 @@ internal abstract class Program
     public static void Main(string[] args)
     {
         var address = args.Length > 0 ? args[0] : "(ondemand:demo.dxfeed.com:7680)";
-        var user = args.Length > 2 ? args[1] : "demo";
-        var password = args.Length > 2 ? args[2] : "demo";
-        var symbol = args.Length is 2 or > 3 ? args[^1] : "ACN";
+        var hasCredentials = args.Length >= 3;
+        var user = hasCredentials ? args[1] : "demo";
+        var password = hasCredentials ? args[2] : "demo";
+        var hasSymbol = args.Length == 2 || args.Length >= 4;
+        var symbol = hasSymbol ? args[^1] : "ACN";
 
         using var endpoint = DXEndpoint.NewBuilder()
             .WithRole(DXEndpoint.Role.OnDemandFeed)
