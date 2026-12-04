@@ -23,6 +23,15 @@ public class CredentialsTest
     [TestCase(
         "Cannot read http://a:b@one/x\n\tCaused by: http://c:d@two/y",
         "Cannot read http://****@one/x\n\tCaused by: http://****@two/y")]
+    [TestCase("http://u:pa;ss@host/x", "http://****@host/x")]
+    [TestCase("http://u:a,b&c(d)?e@host/x", "http://****@host/x")]
+    [TestCase("http://u:p@ss@host/x", "http://****@host/x")]
+    [TestCase(
+        "java.io.IOException: http://host/x?token=abc\n\tat A.b(A.java:1)",
+        "java.io.IOException: http://host/x?token=****\n\tat A.b(A.java:1)")]
+    [TestCase(
+        "http://host/x?user=demo\r\n\tat A.b(A.java:1)",
+        "http://host/x?user=****\r\n\tat A.b(A.java:1)")]
     public void CredentialsAreReplacedByAMask(string text, string expected) =>
         Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
 
@@ -31,6 +40,9 @@ public class CredentialsTest
     [TestCase("http://host/path?q=1")]
     [TestCase("mail me at someone@host")]
     [TestCase("authtoken=abc")]
+    [TestCase("tcp://h1:7300,tcp://h2:7301")]
+    [TestCase("(tcp://h1:7300)(tcp://h2:7301)")]
+    [TestCase("demo:7300[tls]")]
     [TestCase("")]
     public void TextWithoutCredentialsStaysAsItIs(string text) =>
         Assert.That(Credentials.Hide(text), Is.EqualTo(text));
@@ -45,12 +57,13 @@ public class CredentialsTest
         var exception = new JavaException(
             "http://demo:pass@host/x.ipf",
             "java.io.FileNotFoundException",
-            "java.io.FileNotFoundException: http://demo:pass@host/x.ipf\n\tat Some.method(Some.java:1)\n");
+            "java.io.FileNotFoundException: http://demo:pass@host/x.ipf?token=abc\n\tat Some.method(Some.java:1)\n");
 
         Assert.Multiple(() =>
         {
             Assert.That(exception.Message, Does.Contain("http://****@host/x.ipf"));
-            Assert.That(exception.JavaStackTrace, Does.Contain("http://****@host/x.ipf"));
+            Assert.That(exception.JavaStackTrace, Does.Contain("http://****@host/x.ipf?token=****\n"));
+            Assert.That(exception.JavaStackTrace, Does.Contain("\tat Some.method(Some.java:1)\n"));
             Assert.That(exception.JavaClassName, Is.EqualTo("java.io.FileNotFoundException"));
             Assert.That(exception.ToString(), Does.Not.Contain("pass@"));
         });

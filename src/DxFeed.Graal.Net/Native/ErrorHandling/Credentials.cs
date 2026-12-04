@@ -17,17 +17,19 @@ namespace DxFeed.Graal.Net.Native.ErrorHandling;
 /// the <c>user</c>, <c>password</c>, <c>login</c> and <c>token</c> properties and query parameters
 /// (<c>host:port[user=u,password=p]</c> becomes <c>host:port[user=****,password=****]</c>).
 /// Java masks <c>user</c> and <c>password</c> only; <c>login</c> and <c>token</c> are masked here too.
+/// Unlike Java, a property value ends at a line break, so the stack frames after it stay,
+/// and the user info may contain <c>, ; &amp; ( ) ?</c>, so a password with them is masked whole.
 /// </remarks>
 internal static class Credentials
 {
     private const string Mask = "****";
 
     private static readonly Regex Properties = new(
-        @"([\[\(\?,;&]\s*(?:user|password|login|token)\s*=)([^\]\),;&]+)",
+        @"([\[\(\?,;&]\s*(?:user|password|login|token)\s*=)([^\]\),;&\r\n]+)",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private static readonly Regex UserInfo = new(
-        @"(://)([^/\?\[\]\(\),;&\s]+)(@)",
+        @"(://)([^/\[\]\s]+)(@)",
         RegexOptions.CultureInvariant);
 
     /// <summary>
