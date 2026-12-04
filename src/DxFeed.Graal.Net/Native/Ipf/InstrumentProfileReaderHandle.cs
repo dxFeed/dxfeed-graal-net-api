@@ -22,16 +22,16 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
     private static readonly InstrumentProfileMarshaler _marshaler = new();
 
     public static string? ResolveSourceUrl(string address) =>
-        SafeCall(Import.ResolveSourceUrl(CurrentThread, address));
+        SafeCall(Import.ResolveSourceUrl(CurrentThread, address, out var url), url);
 
     public static InstrumentProfileReaderHandle Create() =>
-        SafeCall(Import.NativeCreate(CurrentThread));
+        SafeCall(Import.NativeCreate(CurrentThread, out var reader), reader);
 
     public long GetLastModified() =>
-        SafeCall(Import.GetLastModified(CurrentThread, this));
+        SafeCall(Import.GetLastModified(CurrentThread, this, out var lastModified), lastModified);
 
     public bool WasComplete() =>
-        SafeCall(Import.WasComplete(CurrentThread, this)) != 0;
+        SafeCall(Import.WasComplete(CurrentThread, this, out var complete), complete) != 0;
 
     public unsafe List<InstrumentProfile> ReadFromFile(string address, string? user, string? password)
     {
@@ -74,37 +74,40 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileReader_resolveSourceURL")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string? ResolveSourceUrl(
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_resolveSourceURL")]
+        public static extern int ResolveSourceUrl(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string address);
+            string address,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string? url);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_InstrumentProfileReader_new")]
-        public static extern InstrumentProfileReaderHandle NativeCreate(nint thread);
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_new")]
+        public static extern int NativeCreate(nint thread, out InstrumentProfileReaderHandle reader);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_InstrumentProfileReader_getLastModified")]
-        public static extern long GetLastModified(
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_getLastModified")]
+        public static extern int GetLastModified(
             nint thread,
-            InstrumentProfileReaderHandle reader);
+            InstrumentProfileReaderHandle reader,
+            out long lastModified);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_InstrumentProfileReader_wasComplete")]
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_wasComplete")]
         public static extern int WasComplete(
             nint thread,
-            InstrumentProfileReaderHandle reader);
+            InstrumentProfileReaderHandle reader,
+            out int complete);
 
         [DllImport(
             ImportInfo.DllName,
@@ -113,7 +116,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileReader_readFromFile8")]
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_readFromFileWithUserAndPassword")]
         public static extern unsafe int ReadFromFile(
             nint thread,
             InstrumentProfileReaderHandle reader,
@@ -132,7 +135,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileReader_readFromFile9")]
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_readFromFileWithToken")]
         public static extern unsafe int ReadFromFile(
             nint thread,
             InstrumentProfileReaderHandle reader,
@@ -148,7 +151,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_instrument_profile2_list_free")]
+            EntryPoint = "dxfg_v4_instrument_profile_data_list_release")]
         public static extern unsafe int ReleaseListWrapper(
             nint thread,
             ListNative<IntPtr>* list);

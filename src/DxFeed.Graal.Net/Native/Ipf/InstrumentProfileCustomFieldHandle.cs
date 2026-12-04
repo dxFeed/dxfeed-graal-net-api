@@ -121,7 +121,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_new")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_new")]
         public static extern int New(
             nint thread,
             out InstrumentProfileCustomFieldHandle handle);
@@ -133,7 +133,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_new3")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_newCopy")]
         public static extern int New(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -146,7 +146,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_getField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_getField")]
         public static extern int GetField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -162,7 +162,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_setField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_setField")]
         public static extern int SetField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -178,7 +178,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_getNumericField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_getNumericField")]
         public static extern int GetNumericField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -193,7 +193,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_setNumericField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_setNumericField")]
         public static extern int SetNumericField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -208,7 +208,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_getDateField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_getDateField")]
         public static extern int GetDateField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -223,7 +223,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_setDateField")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_setDateField")]
         public static extern int SetDateField(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -238,7 +238,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_InstrumentProfileCustomFields_getNonEmptyFieldNames")]
+            EntryPoint = "dxfg_v4_InstrumentProfileCustomFields_getNonEmptyFieldNames")]
         public static extern unsafe int GetNonEmptyFieldsNames(
             nint thread,
             InstrumentProfileCustomFieldHandle handle,
@@ -251,7 +251,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ExactSpelling = true,
             BestFitMapping = false,
             ThrowOnUnmappableChar = true,
-            EntryPoint = "dxfg_JavaObjectHandler_clone")]
+            EntryPoint = "dxfg_v4_JavaObjectHandler_clone")]
         public static extern int CloneHandle(
             nint thread,
             IntPtr handle,
@@ -261,7 +261,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_CList_String_release")]
+            EntryPoint = "dxfg_v4_string_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }
 }

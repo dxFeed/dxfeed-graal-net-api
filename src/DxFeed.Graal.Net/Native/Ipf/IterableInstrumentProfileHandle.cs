@@ -38,7 +38,7 @@ internal sealed class IterableInstrumentProfileHandle : JavaHandle
     }
 
     public bool HasNext() =>
-        ErrorCheck.SafeCall(NativeHasNext(CurrentThread, this)) != 0;
+        ErrorCheck.SafeCall(NativeHasNext(CurrentThread, this, out var hasNext), hasNext) != 0;
 
     public InstrumentProfile? Next()
     {
@@ -61,10 +61,11 @@ internal sealed class IterableInstrumentProfileHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_Iterable_InstrumentProfile_hasNext")]
+        EntryPoint = "dxfg_v4_Iterable_InstrumentProfile_hasNext")]
     private static extern int NativeHasNext(
         nint thread,
-        IterableInstrumentProfileHandle iterable);
+        IterableInstrumentProfileHandle iterable,
+        out int hasNext);
 
     [DllImport(
         ImportInfo.DllName,
@@ -73,7 +74,7 @@ internal sealed class IterableInstrumentProfileHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_Iterable_InstrumentProfile_next2")]
+        EntryPoint = "dxfg_v4_Iterable_InstrumentProfile_next")]
     private static extern int NativeNext(
         nint thread,
         IterableInstrumentProfileHandle handle,

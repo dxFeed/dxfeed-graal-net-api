@@ -107,7 +107,7 @@ internal sealed class PriceLevelServiceHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_PriceLevelService_new")]
+        EntryPoint = "dxfg_v4_PriceLevelService_new")]
     private static extern int NativeCreate(
         nint thread,
         [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
@@ -121,7 +121,7 @@ internal sealed class PriceLevelServiceHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_PriceLevelService_getOrders")]
+        EntryPoint = "dxfg_v4_PriceLevelService_getOrdersWithCaller")]
     private static extern unsafe int NativeGetOrders(
         nint thread,
         PriceLevelServiceHandle service,
@@ -141,7 +141,7 @@ internal sealed class PriceLevelServiceHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_PriceLevelService_getAuthOrderSource")]
+        EntryPoint = "dxfg_v4_PriceLevelService_getAuthOrderSource")]
     private static extern int NativeGetAuthOrderSource(
         nint thread,
         PriceLevelServiceHandle service,
@@ -154,7 +154,7 @@ internal sealed class PriceLevelServiceHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_PriceLevelService_getQuotes")]
+        EntryPoint = "dxfg_v4_PriceLevelService_getQuotesWithCaller")]
     private static extern unsafe int NativeGetQuotes(
         nint thread,
         PriceLevelServiceHandle service,
@@ -173,7 +173,7 @@ internal sealed class PriceLevelServiceHandle : JavaHandle
         ExactSpelling = true,
         BestFitMapping = false,
         ThrowOnUnmappableChar = true,
-        EntryPoint = "dxfg_PriceLevelService_close")]
+        EntryPoint = "dxfg_v4_PriceLevelService_close")]
     private static extern int NativeClose(
         nint thread,
         PriceLevelServiceHandle service);
