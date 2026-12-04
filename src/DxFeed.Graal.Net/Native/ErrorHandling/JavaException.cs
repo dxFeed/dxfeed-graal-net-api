@@ -15,6 +15,9 @@ namespace DxFeed.Graal.Net.Native.ErrorHandling;
 /// <remarks>
 /// This class encapsulates detailed information about Java exceptions,
 /// including the class name, message, and stack trace from the originating Java exception.
+/// Credentials in the message and the Java stack trace, such as the user info of a URL
+/// or the values of the <c>user</c>, <c>password</c>, <c>login</c> and <c>token</c> properties,
+/// are replaced by <c>****</c>.
 /// </remarks>
 [Serializable]
 public sealed class JavaException : Exception
@@ -26,10 +29,10 @@ public sealed class JavaException : Exception
     /// <param name="className">The class name of the Java exception.</param>
     /// <param name="stackTrace">The stack trace of the Java exception.</param>
     public JavaException(string? message, string? className, string? stackTrace)
-        : base(CreateErrorMessage(message, className))
+        : base(CreateErrorMessage(Credentials.Hide(message), className))
     {
         JavaClassName = className;
-        JavaStackTrace = stackTrace;
+        JavaStackTrace = Credentials.Hide(stackTrace);
     }
 
 #if NET8_0_OR_GREATER
