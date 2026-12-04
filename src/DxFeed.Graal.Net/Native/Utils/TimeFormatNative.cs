@@ -13,29 +13,34 @@ namespace DxFeed.Graal.Net.Native.Utils;
 
 internal sealed class TimeFormatNative : JavaHandle
 {
-    internal static TimeFormatNative Default() => ErrorCheck.SafeCall(Import.TimeFormatDefault(CurrentThread));
+    internal static TimeFormatNative Default() =>
+        ErrorCheck.SafeCall(Import.TimeFormatDefault(CurrentThread, out var result), result);
 
-    internal static TimeFormatNative GMT() => ErrorCheck.SafeCall(Import.TimeFormatGMT(CurrentThread));
+    internal static TimeFormatNative GMT() =>
+        ErrorCheck.SafeCall(Import.TimeFormatGMT(CurrentThread, out var result), result);
 
     internal static TimeFormatNative WithTimeZone(string timeZoneId)
     {
         var nativeTimeZone = TimeZoneNative.Create(timeZoneId);
-        return ErrorCheck.SafeCall(Import.TimeFormatWithTimeZone(CurrentThread, nativeTimeZone));
+        return ErrorCheck.SafeCall(
+            Import.TimeFormatWithTimeZone(CurrentThread, nativeTimeZone, out var result), result);
     }
 
-    internal TimeFormatNative WithMillis() => ErrorCheck.SafeCall(Import.TimeFormatWithMillis(CurrentThread, this));
+    internal TimeFormatNative WithMillis() =>
+        ErrorCheck.SafeCall(Import.TimeFormatWithMillis(CurrentThread, this, out var result), result);
 
-    internal TimeFormatNative AsFullIso() => ErrorCheck.SafeCall(Import.TimeFormatAsFullIso(CurrentThread, this));
+    internal TimeFormatNative AsFullIso() =>
+        ErrorCheck.SafeCall(Import.TimeFormatAsFullIso(CurrentThread, this, out var result), result);
 
     internal DateTimeOffset Parse(string value)
     {
-        var result = ErrorCheck.SafeCall(Import.Parse(CurrentThread, this, value));
-        return DateTimeOffset.FromUnixTimeMilliseconds(result);
+        var millis = ErrorCheck.SafeCall(Import.Parse(CurrentThread, this, value, out var result), result);
+        return DateTimeOffset.FromUnixTimeMilliseconds(millis);
     }
 
     internal string Format(long value)
     {
-        return ErrorCheck.SafeCall(Import.Format(CurrentThread, this, value));
+        return ErrorCheck.SafeCall(Import.Format(CurrentThread, this, value, out var result), result);
     }
 
     private static class Import
@@ -44,96 +49,102 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeFormat_DEFAULT")]
-        public static extern TimeFormatNative TimeFormatDefault(nint thread);
+            EntryPoint = "dxfg_v4_TimeFormat_DEFAULT")]
+        public static extern int TimeFormatDefault(nint thread, out TimeFormatNative timeFormat);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeFormat_GMT")]
-        public static extern TimeFormatNative TimeFormatGMT(nint thread);
+            EntryPoint = "dxfg_v4_TimeFormat_GMT")]
+        public static extern int TimeFormatGMT(nint thread, out TimeFormatNative timeFormat);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeFormat_getInstance")]
-        public static extern TimeFormatNative TimeFormatWithTimeZone(
+            EntryPoint = "dxfg_v4_TimeFormat_getInstance")]
+        public static extern int TimeFormatWithTimeZone(
             nint thread,
-            TimeZoneNative timeZone);
+            TimeZoneNative timeZone,
+            out TimeFormatNative timeFormat);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeFormat_withMillis")]
-        public static extern TimeFormatNative TimeFormatWithMillis(
+            EntryPoint = "dxfg_v4_TimeFormat_withMillis")]
+        public static extern int TimeFormatWithMillis(
             nint thread,
-            TimeFormatNative timeFormat);
+            TimeFormatNative timeFormat,
+            out TimeFormatNative formatWithMillis);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeFormat_asFullIso")]
-        public static extern TimeFormatNative TimeFormatAsFullIso(
+            EntryPoint = "dxfg_v4_TimeFormat_asFullIso")]
+        public static extern int TimeFormatAsFullIso(
             nint thread,
-            TimeFormatNative timeFormat);
+            TimeFormatNative timeFormat,
+            out TimeFormatNative fullIsoFormat);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
-            EntryPoint = "dxfg_TimeFormat_parse")]
-        public static extern long Parse(
+            EntryPoint = "dxfg_v4_TimeFormat_parse")]
+        public static extern int Parse(
             nint thread,
             TimeFormatNative handle,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string key);
+            string key,
+            out long time);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
-            EntryPoint = "dxfg_TimeFormat_format")]
-        [return: MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-        public static extern string Format(
+            EntryPoint = "dxfg_v4_TimeFormat_format")]
+        public static extern int Format(
             nint thread,
             TimeFormatNative handle,
-            long value);
+            long value,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            out string formatted);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
-            EntryPoint = "dxfg_TimeZone_getDefault")]
-        public static extern TimeZoneNative TimeZoneDefault(nint thread);
+            EntryPoint = "dxfg_v4_TimeZone_getDefault")]
+        public static extern int TimeZoneDefault(nint thread, out TimeZoneNative timeZone);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
-            EntryPoint = "dxfg_TimeZone_getTimeZone")]
-        public static extern TimeZoneNative TimeZoneWithID(
+            EntryPoint = "dxfg_v4_TimeZone_getTimeZone")]
+        public static extern int TimeZoneWithID(
             nint thread,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
-            string key);
+            string key,
+            out TimeZoneNative timeZone);
     }
 
     private sealed class TimeZoneNative : JavaHandle
     {
         internal static TimeZoneNative Default()
         {
-            return ErrorCheck.SafeCall(Import.TimeZoneDefault(CurrentThread));
+            return ErrorCheck.SafeCall(Import.TimeZoneDefault(CurrentThread, out var result), result);
         }
 
         internal static TimeZoneNative Create(string timeZoneId)
         {
-            return ErrorCheck.SafeCall(Import.TimeZoneWithID(CurrentThread, timeZoneId));
+            return ErrorCheck.SafeCall(Import.TimeZoneWithID(CurrentThread, timeZoneId, out var result), result);
         }
     }
 }
