@@ -420,6 +420,11 @@ endpoint.Reconnect();
   known to be valid: a rejected token sent again is rejected again.
 - A failed or unanswered request leaves the connection without data until the server closes it (after its
   authentication timeout, 5 minutes by default). To try again sooner, call `SetToken()`, then `Reconnect()`.
+- A connection that starts while the handler has no current token, and gets the login request of a QD server only
+  after another connection of the handler has received a token, sends no token and does not call the handler: it gets
+  no data until the server closes it after its authentication timeout. This happens when several endpoints of one
+  handler connect at the same time; give the handler an initial token, or connect the other endpoints after the first
+  one has logged in.
 - An exception of the callback or the provider fails the request. The failure message and the line written to
   `Console.Error` name the type of the exception, never its message, which may hold a token.
 - Dispose the handler after the endpoints that use it are closed or connected to an address that does not select it.
