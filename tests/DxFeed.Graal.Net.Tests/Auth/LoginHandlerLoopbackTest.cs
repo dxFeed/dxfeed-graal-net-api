@@ -344,12 +344,13 @@ public class LoginHandlerLoopbackTest
         });
         using var loopback = new LoginLoopback();
         var first = loopback.ConnectFeed(handler);
+        Assert.That(loopback.DataFlows(first), Is.True, "No data on the first endpoint");
+
+        // The second endpoint connects once the handler has a current token. A connection that starts before the first
+        // token and gets the login request of the server after it sends nothing until the server closes it (QDS
+        // LoginManager); the README documents it.
         var second = loopback.ConnectFeed(handler);
-        Assert.Multiple(() =>
-        {
-            Assert.That(loopback.DataFlows(first), Is.True, "No data on the first endpoint");
-            Assert.That(loopback.DataFlows(second), Is.True, "No data on the second endpoint");
-        });
+        Assert.That(loopback.DataFlows(second), Is.True, "No data on the second endpoint");
 
         handler.Dispose();
         var before = Volatile.Read(ref calls);
