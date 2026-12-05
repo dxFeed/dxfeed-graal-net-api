@@ -723,7 +723,7 @@ messages; the log of the native library on stderr is not filtered and may still 
   [NuamTrade](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTrade.html)
   represent extensions of `Order`, `TimeAndSale` and `Trade` for the symbols traded on the Nuam Exchange
 
-- [ ] [DailyCandle](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/candle/DailyCandle.html)
+- [x] [DailyCandle](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Candles.DailyCandle.html)
   is an obsolete subclass of `Candle` with the same fields, kept for compatibility
 
 ### Subscription Symbols

@@ -40,7 +40,7 @@ public enum EventCodeNative
     Candle,
 
     /// <summary>
-    /// <b>Deprecated. Doesn't need to be implemented.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Candles.DailyCandle"/>.
     /// </summary>
     DailyCandle,
 
