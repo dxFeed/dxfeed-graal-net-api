@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -129,16 +130,16 @@ public class Summary : MarketEvent, ILastingEvent
     public override string ToString() =>
         "Summary{" + StringUtil.EncodeNullableString(EventSymbol) +
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
-        ", day=" + DayUtil.GetYearMonthDayByDayId(DayId) +
-        ", dayOpen=" + DayOpenPrice +
-        ", dayHigh=" + DayHighPrice +
-        ", dayLow=" + DayLowPrice +
-        ", dayClose=" + DayClosePrice +
+        ", day=" + DayUtil.GetYearMonthDayByDayId(DayId).ToString(CultureInfo.InvariantCulture) +
+        ", dayOpen=" + DayOpenPrice.ToString(CultureInfo.InvariantCulture) +
+        ", dayHigh=" + DayHighPrice.ToString(CultureInfo.InvariantCulture) +
+        ", dayLow=" + DayLowPrice.ToString(CultureInfo.InvariantCulture) +
+        ", dayClose=" + DayClosePrice.ToString(CultureInfo.InvariantCulture) +
         ", dayCloseType=" + DayClosePriceType +
-        ", prevDay=" + DayUtil.GetYearMonthDayByDayId(PrevDayId) +
-        ", prevDayClose=" + PrevDayClosePrice +
+        ", prevDay=" + DayUtil.GetYearMonthDayByDayId(PrevDayId).ToString(CultureInfo.InvariantCulture) +
+        ", prevDayClose=" + PrevDayClosePrice.ToString(CultureInfo.InvariantCulture) +
         ", prevDayCloseType=" + PrevDayClosePriceType +
-        ", prevDayVolume=" + PrevDayVolume +
-        ", openInterest=" + OpenInterest +
+        ", prevDayVolume=" + PrevDayVolume.ToString(CultureInfo.InvariantCulture) +
+        ", openInterest=" + OpenInterest.ToString(CultureInfo.InvariantCulture) +
         "}";
 }

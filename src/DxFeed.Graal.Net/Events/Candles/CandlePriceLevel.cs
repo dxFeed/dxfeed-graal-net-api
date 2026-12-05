@@ -55,7 +55,7 @@ public class CandlePriceLevel : ICandleSymbolProperty
         Value = value;
         _stringRepresentation = new(() =>
             Value.Equals((long)Value)
-                ? $"{(long)Value}"
+                ? $"{((long)Value).ToString(CultureInfo.InvariantCulture)}"
                 : $"{Value.ToString(CultureInfo.InvariantCulture)}");
     }
 

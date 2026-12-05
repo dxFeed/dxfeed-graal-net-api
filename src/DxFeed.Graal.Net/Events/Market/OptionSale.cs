@@ -275,13 +275,13 @@ public class OptionSale : MarketEvent, IIndexedEvent
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", index=0x" + Index.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", timeNanoPart=" + TimeNanoPart +
-        ", sequence=" + Sequence +
+        ", timeNanoPart=" + TimeNanoPart.ToString(CultureInfo.InvariantCulture) +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
         ", exchange=" + StringUtil.EncodeChar(ExchangeCode) +
-        ", price=" + Price +
-        ", size=" + Size +
-        ", bid=" + BidPrice +
-        ", ask=" + AskPrice +
+        ", price=" + Price.ToString(CultureInfo.InvariantCulture) +
+        ", size=" + Size.ToString(CultureInfo.InvariantCulture) +
+        ", bid=" + BidPrice.ToString(CultureInfo.InvariantCulture) +
+        ", ask=" + AskPrice.ToString(CultureInfo.InvariantCulture) +
         ", ESC='" + StringUtil.EncodeNullableString(ExchangeSaleConditions) + "'" +
         ", TTE=" + StringUtil.EncodeChar(TradeThroughExempt) +
         ", side=" + AggressorSide +
@@ -289,9 +289,9 @@ public class OptionSale : MarketEvent, IIndexedEvent
         ", ETH=" + IsExtendedTradingHours +
         ", validTick=" + IsValidTick +
         ", type=" + Type +
-        ", underlyingPrice=" + UnderlyingPrice +
-        ", volatility=" + Volatility +
-        ", delta=" + Delta +
+        ", underlyingPrice=" + UnderlyingPrice.ToString(CultureInfo.InvariantCulture) +
+        ", volatility=" + Volatility.ToString(CultureInfo.InvariantCulture) +
+        ", delta=" + Delta.ToString(CultureInfo.InvariantCulture) +
         ", optionSymbol='" + StringUtil.EncodeNullableString(OptionSymbol) + "'" +
         "}";
 }
