@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:TimeAndSalesSample"
+        WindowStartupLocation="CenterScreen"
+        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
+        Width="800" Height="600"
+        x:Class="TimeAndSalesSample.MainWindow"
+        Title="DXFeed Time &amp; Sales">
+
+    <Grid RowDefinitions="Auto,*">
+
+        <Grid Grid.Row="0" Margin="10" ColumnDefinitions="Auto,Auto,*">
+            <TextBlock Grid.Column="0" Text="Symbol" Margin="5" FontSize="12" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" x:Name="SymbolTextBox" Text="AAPL" FontSize="12" Width="180" Margin="5"
+                     KeyDown="OnKeyDown" LostFocus="OnLostFocus" />
+            <TextBlock Grid.Column="2" x:Name="DescriptionTextBlock" Margin="5" FontSize="12"
+                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        </Grid>
+
+        <DataGrid Grid.Row="1" x:Name="TimeAndSalesTable" x:DataType="local:TimeAndSaleRow"
+                  Margin="1" FontSize="12" BorderThickness="1" BorderBrush="Gray"
+                  IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                  GridLinesVisibility="Horizontal">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Time" Binding="{Binding Time}" />
+                <DataGridTextColumn Header="Index" Binding="{Binding Index}" />
+                <DataGridTextColumn Header="EX" Binding="{Binding ExchangeCode}" />
+                <DataGridTextColumn Header="Price" Binding="{Binding Price}" />
+                <DataGridTextColumn Header="Size" Binding="{Binding Size}" />
+                <DataGridTextColumn Header="Bid" Binding="{Binding BidPrice}" />
+                <DataGridTextColumn Header="Ask" Binding="{Binding AskPrice}" />
+                <DataGridTextColumn Header="SC" Binding="{Binding SaleConditions}" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+    </Grid>
+
+</Window>
