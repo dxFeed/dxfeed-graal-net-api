@@ -605,6 +605,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to subscribe to the Order event and handle snapshots and updates
 - [x] [MultipleMarketDepthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/MultipleMarketDepthSample)
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
+- [x] [SimpleOrderBookSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/SimpleOrderBookSample)
+  demonstrates how to build an order book of a symbol and an order source from the `Order` events of
+  `IndexedTxModel` and print its top levels with the scope of each order
 
 ### Schedule
 
