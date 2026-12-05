@@ -42,6 +42,7 @@ internal static class EventMapper
     private static readonly SeriesMapper SeriesMapper = new();
     private static readonly OptionSaleMapper OptionSaleMapper = new();
     private static readonly TextMessageMapper TextMessageMapper = new();
+    private static readonly TextConfigurationMapper TextConfigurationMapper = new();
 
     /// <summary>
     /// Creates a specific collection of <see cref="IEventType"/> from a <see cref="ListNative{T}"/> unsafe pointer.
@@ -178,6 +179,7 @@ internal static class EventMapper
             EventCodeNative.Series => SeriesMapper,
             EventCodeNative.OptionSale => OptionSaleMapper,
             EventCodeNative.TextMessage => TextMessageMapper,
+            EventCodeNative.TextConfiguration => TextConfigurationMapper,
             EventCodeNative.DailyCandle => DailyCandleMapper,
             EventCodeNative.OrderBase => throw new NotImplementedException(),
             EventCodeNative.Configuration =>throw new NotImplementedException(),

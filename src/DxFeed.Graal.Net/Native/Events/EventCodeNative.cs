@@ -119,4 +119,34 @@ public enum EventCodeNative
     /// <see cref="DxFeed.Graal.Net.Events.Misc.TextMessage"/>.
     /// </summary>
     TextMessage,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    MarketMaker,
+
+    /// <summary>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.TextConfiguration"/>.
+    /// </summary>
+    TextConfiguration,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamOrder,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamTimeAndSale,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamTrade,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    OrderImbalance,
 }

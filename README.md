@@ -715,7 +715,7 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [ ] [OrderImbalance](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OrderImbalance.html)
   provides the order book statistics during auctions
 
-- [ ] [TextConfiguration](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/misc/TextConfiguration.html)
+- [x] [TextConfiguration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextConfiguration.html)
   is a configuration event with a text payload
 
 - [ ] [NuamOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamOrder.html),
