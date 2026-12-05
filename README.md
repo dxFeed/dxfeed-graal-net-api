@@ -706,8 +706,25 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [TextMessage](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextMessage.html)
   is a message event with a text payload: it is neither lasting nor indexed, so the messages are never conflated
 
-- [ ] [OtcMarketsOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OtcMarketsOrder.html) represents an
-  extension of `Order` for the symbols traded on the OTC Markets
+- [x] [OtcMarketsOrder](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OtcMarketsOrder.html)
+  represents an extension of `Order` for the symbols traded on the OTC Markets
+
+- [ ] [MarketMaker](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/MarketMaker.html)
+  is a snapshot of the aggregated top quotes of a market participant, such as a market maker, for a symbol
+
+- [ ] [OrderImbalance](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OrderImbalance.html)
+  provides the order book statistics during auctions
+
+- [ ] [TextConfiguration](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/misc/TextConfiguration.html)
+  is a configuration event with a text payload
+
+- [ ] [NuamOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamOrder.html),
+  [NuamTimeAndSale](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTimeAndSale.html) and
+  [NuamTrade](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTrade.html)
+  represent extensions of `Order`, `TimeAndSale` and `Trade` for the symbols traded on the Nuam Exchange
+
+- [ ] [DailyCandle](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/candle/DailyCandle.html)
+  is an obsolete subclass of `Candle` with the same fields, kept for compatibility
 
 ### Subscription Symbols
 
