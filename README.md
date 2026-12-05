@@ -39,6 +39,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
     * [Authentication](#authentication)
 - [Tools](#tools)
+    * [Diagnose](#diagnose)
     * [NetTest](#nettest)
 - [Samples](#samples)
 - [Current State](#current-state)
@@ -460,6 +461,9 @@ the [requirements](#requirements) of the library (on macOS, for example).
 
 The tools:
 
+* [Diagnose](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Diagnose/DiagnoseTool.cs)
+  checks the way to the data of an address step by step (DNS, TCP, the endpoint, the events) and prints a verdict with a
+  hint: the first step when there is no data; see [Diagnose](#diagnose) below
 * [Connect](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Connect/ConnectTool.cs)
   connects to the specified address(es) and subscribes to the specified events with the specified symbol
 * [Dump](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Dump/DumpTool.cs)
@@ -485,6 +489,36 @@ To run tools on macOS, it may be necessary to unquarantine them:
 ```
 sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 ```
+
+### Diagnose
+
+When there is no data, start with `Tools Diagnose`: it checks the way to the data of an address step by step and prints
+a verdict, as the Diagnose tools of the C++, Go and Rust APIs do.
+
+```shell
+Tools Diagnose demo.dxfeed.com:7300 Quote,Trade AAPL,IBM --report diagnose.txt
+```
+
+It prints the versions (API, Graal Native SDK, QD, platform), resolves each host of the address to its IP addresses
+and tries a TCP connect to each, connects an endpoint and prints its states and connection errors, subscribes for 10
+seconds (`--duration <seconds>`, from 1 to 3600) and prints the first events of each type, their flags, the number of
+events per type, the time of the last event per symbol and the receive time minus the event time. The verdict:
+
+- `DATA`: the events came for all types and symbols; `PARTIAL DATA`: for some of them (the others are listed);
+- `CONNECTED, NO DATA`: connected, but no events: likely not entitled or not in the endpoint filter; check the endpoint
+  IPF (a symbol that does not trade now is silent too);
+- `CANNOT CONNECT`: with the last connection error; `CANNOT RESOLVE`: the host name does not resolve.
+
+`--compare <address2>` runs the same check for a second address and compares the two. `--report <file>` writes the
+output to a file that can be attached to a question to the support. `-p <key=value,...>` sets the properties of the
+endpoint. The exit code is 0 for `DATA`, 2 for `PARTIAL DATA`, 3 for `CONNECTED, NO DATA`, 4 for `CANNOT CONNECT`, 5 for
+`CANNOT RESOLVE` (with `--compare`, the worse of the two) and 1 for a wrong argument or an error.
+
+Logins, user names, passwords and tokens are hidden (`***`) in the output, the report and the messages: the values of
+`login`, `user`, `auth`, the keys that end with `password`, `token`, `secret` and the like, `user:password@` before a
+host, and the credentials of the addresses and the properties wherever they occur. An error is named by its type (a
+socket error code, the Java class of a connection error), never by the message of an exception. The log of the native
+library goes to stderr as before and is not a part of the report.
 
 ### NetTest
 
