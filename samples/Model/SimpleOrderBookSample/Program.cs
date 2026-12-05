@@ -76,7 +76,8 @@ Examples:
         }
         catch (ArgumentException)
         {
-            return Fail($"Invalid source: {args[1]}");
+            // No argument values in the messages: a misplaced argument may be an address with a token.
+            return Fail("Invalid source (argument #2)");
         }
 
         string? address = null;
@@ -97,7 +98,7 @@ Examples:
                 if (!double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) ||
                     !double.IsFinite(seconds) || seconds < 0)
                 {
-                    return Fail($"Invalid value of --duration: {args[i]}");
+                    return Fail("Invalid value of --duration");
                 }
 
                 duration = TimeSpan.FromSeconds(seconds);
@@ -108,7 +109,7 @@ Examples:
 
                 if (scope == null)
                 {
-                    return Fail($"Unknown scope: {arg.Substring(6)}");
+                    return Fail("Unknown scope");
                 }
             }
             else if (address == null)
