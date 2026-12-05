@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -168,16 +169,16 @@ public class Quote : MarketEvent, ILastingEvent
         "Quote{" + StringUtil.EncodeNullableString(EventSymbol) +
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", timeNanoPart=" + TimeNanoPart +
-        ", sequence=" + Sequence +
+        ", timeNanoPart=" + TimeNanoPart.ToString(CultureInfo.InvariantCulture) +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
         ", bidTime=" + TimeFormat.Default.WithMillis().Format(BidTime) +
         ", bidExchange=" + StringUtil.EncodeChar(BidExchangeCode) +
-        ", bidPrice=" + BidPrice +
-        ", bidSize=" + BidSize +
+        ", bidPrice=" + BidPrice.ToString(CultureInfo.InvariantCulture) +
+        ", bidSize=" + BidSize.ToString(CultureInfo.InvariantCulture) +
         ", askTime=" + TimeFormat.Default.WithMillis().Format(AskTime) +
         ", askExchange=" + StringUtil.EncodeChar(AskExchangeCode) +
-        ", askPrice=" + AskPrice +
-        ", askSize=" + AskSize +
+        ", askPrice=" + AskPrice.ToString(CultureInfo.InvariantCulture) +
+        ", askSize=" + AskSize.ToString(CultureInfo.InvariantCulture) +
         '}';
 
     private void RecomputeTimeMillisPart()

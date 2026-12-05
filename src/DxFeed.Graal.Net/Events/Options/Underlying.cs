@@ -176,11 +176,11 @@ public class Underlying : MarketEvent, ITimeSeriesEvent, ILastingEvent
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", sequence=" + Sequence +
-        ", volatility=" + Volatility +
-        ", frontVolatility=" + FrontVolatility +
-        ", backVolatility=" + BackVolatility +
-        ", callVolume=" + CallVolume +
-        ", putVolume=" + PutVolume +
-        ", putCallRatio=" + PutCallRatio;
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
+        ", volatility=" + Volatility.ToString(CultureInfo.InvariantCulture) +
+        ", frontVolatility=" + FrontVolatility.ToString(CultureInfo.InvariantCulture) +
+        ", backVolatility=" + BackVolatility.ToString(CultureInfo.InvariantCulture) +
+        ", callVolume=" + CallVolume.ToString(CultureInfo.InvariantCulture) +
+        ", putVolume=" + PutVolume.ToString(CultureInfo.InvariantCulture) +
+        ", putCallRatio=" + PutCallRatio.ToString(CultureInfo.InvariantCulture);
 }

@@ -148,13 +148,13 @@ public class Greeks : MarketEvent, ITimeSeriesEvent, ILastingEvent
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", sequence=" + Sequence +
-        ", price=" + Price +
-        ", volatility=" + Volatility +
-        ", delta=" + Delta +
-        ", gamma=" + Gamma +
-        ", theta=" + Theta +
-        ", rho=" + Rho +
-        ", vega=" + Vega +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
+        ", price=" + Price.ToString(CultureInfo.InvariantCulture) +
+        ", volatility=" + Volatility.ToString(CultureInfo.InvariantCulture) +
+        ", delta=" + Delta.ToString(CultureInfo.InvariantCulture) +
+        ", gamma=" + Gamma.ToString(CultureInfo.InvariantCulture) +
+        ", theta=" + Theta.ToString(CultureInfo.InvariantCulture) +
+        ", rho=" + Rho.ToString(CultureInfo.InvariantCulture) +
+        ", vega=" + Vega.ToString(CultureInfo.InvariantCulture) +
         "}";
 }

@@ -474,8 +474,7 @@ public class OrderSource : IndexedEventSource
     private const int PubNuamOrder = 0x0020;
 
     /// <summary>
-    /// The binary flags representing the <c>OrderImbalance</c> event of the Java API, which the .NET API does not
-    /// have yet. It is kept so that the sources have the same flags as in Java.
+    /// The binary flags representing <see cref="OrderImbalance"/>.
     /// </summary>
     private const int PubOrderImbalance = 0x0040;
 
@@ -567,11 +566,12 @@ public class OrderSource : IndexedEventSource
     /// <summary>
     /// Gets type mask by specified event type.
     /// </summary>
-    /// <param name="eventType">The type of event.</param>
+    /// <param name="eventType">
+    /// The type of event: <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
+    /// <see cref="SpreadOrder"/> or <see cref="OrderImbalance"/>.
+    /// </param>
     /// <returns>Returns type mask.</returns>
-    /// <exception cref="ArgumentException">
-    /// If the eventType does not inherit OrderBase. <see cref="OrderBase"/>.
-    /// </exception>
+    /// <exception cref="ArgumentException">If the eventType is not one of the types above.</exception>
     public static int GetEventTypeMask(Type eventType)
     {
         if (eventType == typeof(Order))
@@ -590,6 +590,10 @@ public class OrderSource : IndexedEventSource
         {
             return PubSpreadOrder;
         }
+        if (eventType == typeof(OrderImbalance))
+        {
+            return PubOrderImbalance;
+        }
 
         throw new ArgumentException($"Invalid order event type: {eventType}");
     }
@@ -600,14 +604,15 @@ public class OrderSource : IndexedEventSource
     /// Subscription on such sources is observed via instances of <see cref="IndexedEventSubscriptionSymbol{T}"/> class.
     /// </summary>
     /// <param name="eventType">
-    /// Typeof <see cref="Order"/> or <see cref="AnalyticOrder"/> or <see cref="SpreadOrder"/>.
+    /// Typeof <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
+    /// <see cref="SpreadOrder"/> or <see cref="OrderImbalance"/>.
     /// </param>
     /// <returns>
-    /// <c>true</c> if <see cref="Order"/> , <see cref="AnalyticOrder"/>  and <see cref="SpreadOrder"/>
-    /// events can be directly published with this source.
+    /// <c>true</c> if the events of the given type can be directly published with this source.
     /// </returns>
     /// <exception cref="ArgumentException">
-    /// If eventType differs from <see cref="Order"/> , <see cref="AnalyticOrder"/>, <see cref="SpreadOrder"/>.
+    /// If eventType differs from <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
+    /// <see cref="SpreadOrder"/> and <see cref="OrderImbalance"/>.
     /// </exception>
     public bool IsPublishable(Type eventType) =>
         (_pubFlags & GetEventTypeMask(eventType)) != 0;

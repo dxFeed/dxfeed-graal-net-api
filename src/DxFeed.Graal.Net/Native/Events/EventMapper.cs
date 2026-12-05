@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Native.Events.Candles;
 using DxFeed.Graal.Net.Native.Events.Market;
 using DxFeed.Graal.Net.Native.Events.Misc;
@@ -25,7 +26,10 @@ internal static class EventMapper
     private static readonly ProfileMapper ProfileMapper = new();
     private static readonly SummaryMapper SummaryMapper = new();
     private static readonly GreeksMapper GreeksMapper = new();
-    private static readonly CandleMapper CandleMapper = new();
+    private static readonly CandleMapper<Candle> CandleMapper = new();
+#pragma warning disable CS0618 // DailyCandle is obsolete, as in Java, but still delivered.
+    private static readonly CandleMapper<DailyCandle> DailyCandleMapper = new();
+#pragma warning restore CS0618
     private static readonly UnderlyingMapper UnderlyingMapper = new();
     private static readonly TheoPriceMapper TheoPriceMapper = new();
     private static readonly TradeMapper TradeMapper = new();
@@ -38,6 +42,9 @@ internal static class EventMapper
     private static readonly SeriesMapper SeriesMapper = new();
     private static readonly OptionSaleMapper OptionSaleMapper = new();
     private static readonly TextMessageMapper TextMessageMapper = new();
+    private static readonly TextConfigurationMapper TextConfigurationMapper = new();
+    private static readonly MarketMakerMapper MarketMakerMapper = new();
+    private static readonly OrderImbalanceMapper OrderImbalanceMapper = new();
 
     /// <summary>
     /// Creates a specific collection of <see cref="IEventType"/> from a <see cref="ListNative{T}"/> unsafe pointer.
@@ -174,7 +181,10 @@ internal static class EventMapper
             EventCodeNative.Series => SeriesMapper,
             EventCodeNative.OptionSale => OptionSaleMapper,
             EventCodeNative.TextMessage => TextMessageMapper,
-            EventCodeNative.DailyCandle => throw new NotImplementedException(),
+            EventCodeNative.TextConfiguration => TextConfigurationMapper,
+            EventCodeNative.MarketMaker => MarketMakerMapper,
+            EventCodeNative.OrderImbalance => OrderImbalanceMapper,
+            EventCodeNative.DailyCandle => DailyCandleMapper,
             EventCodeNative.OrderBase => throw new NotImplementedException(),
             EventCodeNative.Configuration =>throw new NotImplementedException(),
             EventCodeNative.Message => throw new NotImplementedException(),

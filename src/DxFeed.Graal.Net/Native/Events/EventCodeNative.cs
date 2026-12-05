@@ -40,7 +40,7 @@ public enum EventCodeNative
     Candle,
 
     /// <summary>
-    /// <b>Deprecated. Doesn't need to be implemented.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Candles.DailyCandle"/>.
     /// </summary>
     DailyCandle,
 
@@ -119,4 +119,34 @@ public enum EventCodeNative
     /// <see cref="DxFeed.Graal.Net.Events.Misc.TextMessage"/>.
     /// </summary>
     TextMessage,
+
+    /// <summary>
+    /// <see cref="DxFeed.Graal.Net.Events.Market.MarketMaker"/>.
+    /// </summary>
+    MarketMaker,
+
+    /// <summary>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.TextConfiguration"/>.
+    /// </summary>
+    TextConfiguration,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamOrder,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamTimeAndSale,
+
+    /// <summary>
+    /// <b>Not implemented yet.</b>
+    /// </summary>
+    NuamTrade,
+
+    /// <summary>
+    /// <see cref="DxFeed.Graal.Net.Events.Market.OrderImbalance"/>.
+    /// </summary>
+    OrderImbalance,
 }

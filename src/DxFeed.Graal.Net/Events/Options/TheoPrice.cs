@@ -148,12 +148,12 @@ public class TheoPrice : MarketEvent, ITimeSeriesEvent, ILastingEvent
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", sequence=" + Sequence +
-        ", price=" + Price +
-        ", underlyingPrice=" + UnderlyingPrice +
-        ", delta=" + Delta +
-        ", gamma=" + Gamma +
-        ", dividend=" + Dividend +
-        ", interest=" + Interest +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
+        ", price=" + Price.ToString(CultureInfo.InvariantCulture) +
+        ", underlyingPrice=" + UnderlyingPrice.ToString(CultureInfo.InvariantCulture) +
+        ", delta=" + Delta.ToString(CultureInfo.InvariantCulture) +
+        ", gamma=" + Gamma.ToString(CultureInfo.InvariantCulture) +
+        ", dividend=" + Dividend.ToString(CultureInfo.InvariantCulture) +
+        ", interest=" + Interest.ToString(CultureInfo.InvariantCulture) +
         "}";
 }

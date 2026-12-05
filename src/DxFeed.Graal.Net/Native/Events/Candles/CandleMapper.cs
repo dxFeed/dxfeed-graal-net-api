@@ -9,28 +9,33 @@ using DxFeed.Graal.Net.Events.Candles;
 
 namespace DxFeed.Graal.Net.Native.Events.Candles;
 
-internal sealed class CandleMapper : EventTypeMapper<Candle, CandleNative>
+/// <summary>
+/// The mapper of <see cref="Candle"/> and of its subclasses, which have the same native struct.
+/// </summary>
+/// <typeparam name="TCandle">The <see cref="Candle"/> or a subclass of it.</typeparam>
+internal sealed class CandleMapper<TCandle> : EventTypeMapper<TCandle, CandleNative>
+    where TCandle : Candle, new()
 {
     public override unsafe IEventType FromNative(EventTypeNative* eventType) =>
         Convert((CandleNative*)eventType);
 
     public override unsafe EventTypeNative* ToNative(IEventType eventType) =>
-        (EventTypeNative*)Convert((Candle)eventType);
+        (EventTypeNative*)Convert((TCandle)eventType);
 
     public override unsafe IEventType FillFromNative(EventTypeNative* nativeEventType, IEventType eventType) =>
-        Fill((CandleNative*)nativeEventType, (Candle)eventType);
+        Fill((CandleNative*)nativeEventType, (TCandle)eventType);
 
     public override unsafe void Release(EventTypeNative* eventType) =>
         ReleaseEventType(eventType);
 
-    protected override unsafe Candle Convert(CandleNative* eventType)
+    protected override unsafe TCandle Convert(CandleNative* eventType)
     {
-        var candle = new Candle();
+        var candle = new TCandle();
         Fill(eventType, candle);
         return candle;
     }
 
-    protected override unsafe CandleNative* Convert(Candle eventType)
+    protected override unsafe CandleNative* Convert(TCandle eventType)
     {
         var ptr = AllocEventType();
         *ptr = new()
@@ -53,7 +58,7 @@ internal sealed class CandleMapper : EventTypeMapper<Candle, CandleNative>
         return ptr;
     }
 
-    private static unsafe Candle Fill(CandleNative* eventType, Candle candle)
+    private static unsafe TCandle Fill(CandleNative* eventType, TCandle candle)
     {
         AssignEventType((EventTypeNative*)eventType, candle);
         candle.EventFlags = eventType->EventFlags;

@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -185,15 +186,15 @@ public class Profile : MarketEvent, ILastingEvent
         ", statusReason='" + StringUtil.EncodeNullableString(StatusReason) + "'" +
         ", haltStartTime=" + TimeFormat.Default.WithMillis().Format(HaltStartTime) +
         ", haltEndTime=" + TimeFormat.Default.WithMillis().Format(HaltEndTime) +
-        ", highLimitPrice=" + HighLimitPrice +
-        ", lowLimitPrice=" + LowLimitPrice +
-        ", high52WeekPrice=" + High52WeekPrice +
-        ", low52WeekPrice=" + Low52WeekPrice +
-        ", beta=" + Beta +
-        ", earningsPerShare=" + EarningsPerShare +
-        ", dividendFrequency=" + DividendFrequency +
-        ", exDividendAmount=" + ExDividendAmount +
-        ", exDividendDay=" + DayUtil.GetYearMonthDayByDayId(ExDividendDayId) +
-        ", shares=" + Shares +
-        ", freeFloat=" + FreeFloat;
+        ", highLimitPrice=" + HighLimitPrice.ToString(CultureInfo.InvariantCulture) +
+        ", lowLimitPrice=" + LowLimitPrice.ToString(CultureInfo.InvariantCulture) +
+        ", high52WeekPrice=" + High52WeekPrice.ToString(CultureInfo.InvariantCulture) +
+        ", low52WeekPrice=" + Low52WeekPrice.ToString(CultureInfo.InvariantCulture) +
+        ", beta=" + Beta.ToString(CultureInfo.InvariantCulture) +
+        ", earningsPerShare=" + EarningsPerShare.ToString(CultureInfo.InvariantCulture) +
+        ", dividendFrequency=" + DividendFrequency.ToString(CultureInfo.InvariantCulture) +
+        ", exDividendAmount=" + ExDividendAmount.ToString(CultureInfo.InvariantCulture) +
+        ", exDividendDay=" + DayUtil.GetYearMonthDayByDayId(ExDividendDayId).ToString(CultureInfo.InvariantCulture) +
+        ", shares=" + Shares.ToString(CultureInfo.InvariantCulture) +
+        ", freeFloat=" + FreeFloat.ToString(CultureInfo.InvariantCulture);
 }

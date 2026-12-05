@@ -179,14 +179,14 @@ public class Series : MarketEvent, IIndexedEvent
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", index=0x" + Index.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", sequence=" + Sequence +
-        ", expiration=" + DayUtil.GetYearMonthDayByDayId(Expiration) +
-        ", volatility=" + Volatility +
-        ", callVolume=" + CallVolume +
-        ", putVolume=" + PutVolume +
-        ", putCallRatio=" + PutCallRatio +
-        ", forwardPrice=" + ForwardPrice +
-        ", dividend=" + Dividend +
-        ", interest=" + Interest +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
+        ", expiration=" + DayUtil.GetYearMonthDayByDayId(Expiration).ToString(CultureInfo.InvariantCulture) +
+        ", volatility=" + Volatility.ToString(CultureInfo.InvariantCulture) +
+        ", callVolume=" + CallVolume.ToString(CultureInfo.InvariantCulture) +
+        ", putVolume=" + PutVolume.ToString(CultureInfo.InvariantCulture) +
+        ", putCallRatio=" + PutCallRatio.ToString(CultureInfo.InvariantCulture) +
+        ", forwardPrice=" + ForwardPrice.ToString(CultureInfo.InvariantCulture) +
+        ", dividend=" + Dividend.ToString(CultureInfo.InvariantCulture) +
+        ", interest=" + Interest.ToString(CultureInfo.InvariantCulture) +
         "}";
 }

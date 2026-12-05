@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Globalization;
 using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Events.Market;
@@ -193,16 +194,16 @@ public abstract class TradeBase : MarketEvent, ILastingEvent
         StringUtil.EncodeNullableString(EventSymbol) +
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", timeNanoPart=" + TimeNanoPart +
-        ", sequence=" + Sequence +
+        ", timeNanoPart=" + TimeNanoPart.ToString(CultureInfo.InvariantCulture) +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
         ", exchange=" + StringUtil.EncodeChar(ExchangeCode) +
-        ", price=" + Price +
-        ", change=" + Change +
-        ", size=" + Size +
-        ", tradeId=" + TradeId +
-        ", day=" + DayUtil.GetYearMonthDayByDayId(DayId) +
-        ", dayVolume=" + DayVolume +
-        ", dayTurnover=" + DayTurnover +
+        ", price=" + Price.ToString(CultureInfo.InvariantCulture) +
+        ", change=" + Change.ToString(CultureInfo.InvariantCulture) +
+        ", size=" + Size.ToString(CultureInfo.InvariantCulture) +
+        ", tradeId=" + TradeId.ToString(CultureInfo.InvariantCulture) +
+        ", day=" + DayUtil.GetYearMonthDayByDayId(DayId).ToString(CultureInfo.InvariantCulture) +
+        ", dayVolume=" + DayVolume.ToString(CultureInfo.InvariantCulture) +
+        ", dayTurnover=" + DayTurnover.ToString(CultureInfo.InvariantCulture) +
         ", direction=" + TickDirection +
         ", ETH=" + IsExtendedTradingHours;
 }

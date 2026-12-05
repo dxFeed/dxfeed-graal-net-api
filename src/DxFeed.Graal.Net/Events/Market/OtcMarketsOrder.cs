@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -137,8 +138,8 @@ public class OtcMarketsOrder : Order
     public override string ToString() =>
         "OtcMarketsOrder{" + BaseFieldsToString() +
         ", marketMaker='" + StringUtil.EncodeNullableString(MarketMaker) + "'" +
-        ", QAP=" + QuoteAccessPayment +
-        ", open=" + Open +
+        ", QAP=" + QuoteAccessPayment.ToString(CultureInfo.InvariantCulture) +
+        ", open=" + Open.ToString(CultureInfo.InvariantCulture) +
         ", unsolicited=" + Unsolicited +
         ", priceType=" + OtcMarketsPriceType +
         ", saturated=" + Saturated +

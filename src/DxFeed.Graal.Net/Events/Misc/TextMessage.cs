@@ -5,6 +5,7 @@
 // </copyright>
 
 using System;
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -126,7 +127,7 @@ public class TextMessage : IEventType
         "TextMessage{" + StringUtil.EncodeNullableString(EventSymbol) +
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
-        ", sequence=" + Sequence +
+        ", sequence=" + Sequence.ToString(CultureInfo.InvariantCulture) +
         ", text='" + StringUtil.EncodeNullableString(Text) + "'" +
         "}";
 }

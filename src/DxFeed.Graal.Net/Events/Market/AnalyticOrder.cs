@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Globalization;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Utils;
 
@@ -86,9 +87,9 @@ public class AnalyticOrder : Order
     public override string ToString() =>
         "AnalyticOrder{" + BaseFieldsToString() +
         ", marketMaker='" + StringUtil.EncodeNullableString(MarketMaker) + "'" +
-        ", icebergPeakSize=" + IcebergPeakSize +
-        ", icebergHiddenSize=" + IcebergHiddenSize +
-        ", icebergExecutedSize=" + IcebergExecutedSize +
+        ", icebergPeakSize=" + IcebergPeakSize.ToString(CultureInfo.InvariantCulture) +
+        ", icebergHiddenSize=" + IcebergHiddenSize.ToString(CultureInfo.InvariantCulture) +
+        ", icebergExecutedSize=" + IcebergExecutedSize.ToString(CultureInfo.InvariantCulture) +
         ", icebergType=" + IcebergType +
         "}";
 }

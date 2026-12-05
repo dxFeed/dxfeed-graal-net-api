@@ -67,7 +67,7 @@ public class CandlePeriod : ICandleSymbolProperty
             }
 
             return Value.Equals((long)Value)
-                ? $"{(long)Value}{type}"
+                ? $"{((long)Value).ToString(CultureInfo.InvariantCulture)}{type}"
                 : $"{Value.ToString(CultureInfo.InvariantCulture)}{type}";
         });
     }
