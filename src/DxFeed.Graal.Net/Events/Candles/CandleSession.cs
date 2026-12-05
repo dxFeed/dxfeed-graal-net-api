@@ -146,7 +146,9 @@ public class CandleSession : ICandleSymbolProperty
     /// </summary>
     /// <param name="symbol">The candle symbol string.</param>
     /// <returns>
-    /// Returns candle symbol string with the normalized representation of the candle session attribute.
+    /// Returns candle symbol string with the normalized representation of the candle session attribute:
+    /// the attribute of the <see cref="Default"/> session is removed, the attribute of the <see cref="Regular"/>
+    /// session is written as <c>tho=true</c>.
     /// </returns>
     public static string? NormalizeAttributeForSymbol(string? symbol)
     {
@@ -156,36 +158,28 @@ public class CandleSession : ICandleSymbolProperty
             return symbol;
         }
 
-        try
+        if (!IsRegular(a))
         {
-            var b = bool.Parse(a);
-            switch (b)
-            {
-                case false:
-                    MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
-                    break;
-                case true when !a.Equals(Regular.ToString(), StringComparison.Ordinal):
-                    return MarketEventSymbols.ChangeAttributeStringByKey(symbol, AttributeKey, Regular.ToString());
-            }
+            return MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
+        }
 
-            return symbol;
-        }
-        catch (ArgumentException)
-        {
-            return symbol;
-        }
+        return a.Equals(Regular.ToString(), StringComparison.Ordinal)
+            ? symbol
+            : MarketEventSymbols.ChangeAttributeStringByKey(symbol, AttributeKey, Regular.ToString());
     }
 
     /// <summary>
     /// Gets candle session of the given candle symbol string.
     /// The result is <see cref="Default"/> if the symbol does not have candle session attribute.
+    /// As in Java, only <c>true</c> in any case means the <see cref="Regular"/> session;
+    /// any other value means the <see cref="Default"/> session.
     /// </summary>
     /// <param name="symbol">The candle symbol string.</param>
     /// <returns>The candle session attribute of the given candle symbol string.</returns>
     public static CandleSession GetAttributeForSymbol(string? symbol)
     {
         var s = MarketEventSymbols.GetAttributeStringByKey(symbol, AttributeKey);
-        return s != null && bool.Parse(s) ? Regular : Default;
+        return s != null && IsRegular(s) ? Regular : Default;
     }
 
     /// <summary>
@@ -231,4 +225,8 @@ public class CandleSession : ICandleSymbolProperty
     /// <returns>The string representation.</returns>
     public string ToFullString() =>
         $"{AttributeKey}={Value}";
+
+    // As Java Boolean.parseBoolean: only "true" in any case is true; nothing throws.
+    private static bool IsRegular(string attribute) =>
+        attribute.Equals(Regular.ToString(), StringComparison.OrdinalIgnoreCase);
 }
