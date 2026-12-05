@@ -173,7 +173,7 @@ public class CandleAlignment : ICandleSymbolProperty
             var other = Parse(a);
             if (other == Default)
             {
-                MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
+                return MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
             }
 
             if (!a.Equals(other.ToString(), StringComparison.Ordinal))
