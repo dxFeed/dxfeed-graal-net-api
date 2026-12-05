@@ -709,7 +709,7 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [OtcMarketsOrder](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OtcMarketsOrder.html)
   represents an extension of `Order` for the symbols traded on the OTC Markets
 
-- [ ] [MarketMaker](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/MarketMaker.html)
+- [x] [MarketMaker](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.MarketMaker.html)
   is a snapshot of the aggregated top quotes of a market participant, such as a market maker, for a symbol
 
 - [ ] [OrderImbalance](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OrderImbalance.html)

@@ -121,7 +121,7 @@ public enum EventCodeNative
     TextMessage,
 
     /// <summary>
-    /// <b>Not implemented yet.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Market.MarketMaker"/>.
     /// </summary>
     MarketMaker,
 
