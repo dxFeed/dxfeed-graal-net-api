@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DxFeed.Graal.Net.Events;
@@ -23,6 +24,21 @@ public class DXPublisher
     /// Publisher native wrapper.
     /// </summary>
     private readonly DXPublisherHandle publisher;
+
+    /// <summary>
+    /// Lock for <see cref="_subscriptions"/> and <see cref="_closed"/>.
+    /// </summary>
+    private readonly object _subscriptionsLock = new();
+
+    /// <summary>
+    /// The subscriptions returned by <see cref="GetSubscription"/>, one per event type.
+    /// </summary>
+    private readonly Dictionary<Type, DXPublisherSubscription> _subscriptions = new();
+
+    /// <summary>
+    /// Whether the endpoint of this publisher is closed.
+    /// </summary>
+    private bool _closed;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DXPublisher"/> class with specified publisher native.
@@ -65,6 +81,78 @@ public class DXPublisher
     /// <param name="events">The collection of events to publish.</param>
     public void PublishEvents(IEnumerable<IEventType> events) =>
         PublishEvents(events.ToArray());
+
+    /// <summary>
+    /// Gets the observable set of the symbols that the feeds subscribe to for the event type: a data provider uses it
+    /// to publish events only for the symbols its clients want.
+    /// <br/>
+    /// The same publisher returns the same subscription for the same event type. It is closed when the endpoint of
+    /// this publisher is closed; on a closed endpoint this method returns a closed subscription.
+    /// <br/>
+    /// For more details see
+    /// <a href="https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXPublisher.html#getSubscription-java.lang.Class-">Javadoc</a>.
+    /// </summary>
+    /// <example>
+    /// Publishes a profile for each subscribed symbol:
+    /// <code>
+    /// var publisher = endpoint.GetPublisher();
+    /// publisher.GetSubscription(typeof(Profile)).SymbolsAdded += (_, e) =&gt;
+    ///     publisher.PublishEvents(e.Symbols.OfType&lt;string&gt;().Select(s =&gt; new Profile(s) { Description = "Test symbol" }));
+    /// </code>
+    /// </example>
+    /// <param name="eventType">The event type.</param>
+    /// <returns>The subscription of this publisher for the event type.</returns>
+    /// <exception cref="ArgumentNullException">If <paramref name="eventType"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If <paramref name="eventType"/> is not a supported event type.</exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed.</exception>
+    public DXPublisherSubscription GetSubscription(Type eventType)
+    {
+        if (eventType == null)
+        {
+            throw new ArgumentNullException(nameof(eventType));
+        }
+
+        var eventCode = EventCodeAttribute.GetEventCode(eventType);
+        lock (_subscriptionsLock)
+        {
+            if (!_subscriptions.TryGetValue(eventType, out var subscription))
+            {
+                subscription = new DXPublisherSubscription(
+                    eventType,
+                    _closed ? null : publisher.GetSubscription(eventCode));
+                _subscriptions.Add(eventType, subscription);
+            }
+
+            return subscription;
+        }
+    }
+
+    /// <summary>
+    /// Closes the subscriptions of this publisher after the native close of its endpoint, and makes
+    /// <see cref="GetSubscription"/> return closed ones. Later calls close only the subscriptions added since.
+    /// </summary>
+    internal void Close()
+    {
+        List<DXPublisherSubscription> subscriptions;
+        lock (_subscriptionsLock)
+        {
+            _closed = true;
+            subscriptions = new List<DXPublisherSubscription>(_subscriptions.Values);
+        }
+
+        foreach (var subscription in subscriptions)
+        {
+            try
+            {
+                subscription.Close();
+            }
+            catch (Exception e)
+            {
+                // ToDo Add log entry.
+                Console.Error.WriteLine($"Exception when a publisher subscription is closed: {e}");
+            }
+        }
+    }
 
     /// <summary>
     /// Publishes events through the deprecated native entry point <c>dxfg_DXPublisher_publishEvents</c>.

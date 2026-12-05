@@ -12,7 +12,8 @@ namespace DxFeed.Graal.Net.Api.Osub;
 
 /// <summary>
 /// Provides the symbols of the <see cref="DXFeedSubscription.SymbolsAdded"/> and
-/// <see cref="DXFeedSubscription.SymbolsRemoved"/> events.
+/// <see cref="DXFeedSubscription.SymbolsRemoved"/> events, and of the <see cref="DXPublisherSubscription.SymbolsAdded"/>
+/// and <see cref="DXPublisherSubscription.SymbolsRemoved"/> events.
 /// </summary>
 public sealed class SymbolsChangedEventArgs : EventArgs
 {
