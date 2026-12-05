@@ -40,9 +40,18 @@ public class OrderImbalanceTest
     [Test]
     public void EveryEnumValueSurvivesTheFlags()
     {
-        foreach (var side in Enum.GetValues(typeof(ImbalanceSide)).Cast<ImbalanceSide>())
+        var sides = new[]
         {
-            foreach (var auctionType in Enum.GetValues(typeof(AuctionType)).Cast<AuctionType>())
+            ImbalanceSide.Undefined, ImbalanceSide.Buy, ImbalanceSide.Sell, ImbalanceSide.NoImbalance,
+            ImbalanceSide.InsufficientOrders, ImbalanceSide.Paused,
+        };
+        var auctionTypes = new[]
+        {
+            AuctionType.Undefined, AuctionType.Opening, AuctionType.Closing, AuctionType.Reopening, AuctionType.Other,
+        };
+        foreach (var side in sides)
+        {
+            foreach (var auctionType in auctionTypes)
             {
                 var imbalance = new OrderImbalance { ImbalanceSide = side, AuctionType = auctionType };
                 Assert.That((imbalance.ImbalanceSide, imbalance.AuctionType), Is.EqualTo((side, auctionType)));

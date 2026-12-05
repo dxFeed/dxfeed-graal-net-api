@@ -7,6 +7,7 @@
 using System.Globalization;
 using System.Reflection;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Events.Market;
 
 namespace DxFeed.Graal.Net.Tests.Events;
@@ -47,6 +48,23 @@ public class EventToStringCultureTest
         {
             Assert.That(text, Does.Contain("high52WeekPrice=360.83"));
             Assert.That(text, Does.Contain("highLimitPrice=NaN"));
+        });
+    }
+
+    [Test]
+    public void TheCandleSymbolAttributesDoNotDependOnTheCulture()
+    {
+        // A whole value is printed as a long, a fractional one as a double: both must be invariant.
+        var wholePriceLevel = CandlePriceLevel.ValueOf(-2);
+        var priceLevel = CandlePriceLevel.ValueOf(-0.5);
+        var period = CandlePeriod.ValueOf(1.5, CandleType.Minute);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Format(wholePriceLevel, HostileCulture()), Is.EqualTo("-2"));
+            Assert.That(Format(priceLevel, HostileCulture()), Is.EqualTo("-0.5"));
+            Assert.That(Format(period, HostileCulture()), Is.EqualTo(Format(period, CultureInfo.InvariantCulture)));
+            Assert.That(Format(period, HostileCulture()), Does.StartWith("1.5"));
         });
     }
 
