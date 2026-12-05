@@ -38,22 +38,23 @@ namespace DxFeed.Graal.Net.Api;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The notifications of one subscription never run at the same time. The handlers of the changes made by the feeds
-/// are invoked on a thread of the executor of the endpoint, the replay of <c>+=</c> (see <see cref="SymbolsAdded"/>)
-/// on the thread that adds the handler, and <see cref="SubscriptionClosed"/> on the thread that closes the endpoint.
-/// A handler may publish events. Do not block in a handler.
+/// The handlers of the changes made by the feeds are invoked on a thread of the executor of the endpoint. The replay
+/// of <c>+=</c> (see <see cref="SymbolsAdded"/>) runs on the thread that adds the handler, and
+/// <see cref="SubscriptionClosed"/> on the thread that closes the endpoint, so either may run at the same time as
+/// a notification of a change. A handler may publish events. Do not block in a handler.
 /// </para>
 /// <para>
 /// An exception thrown by a handler is written to <see cref="Console.Error"/> and does not stop other handlers.
 /// Adding a handler to a closed subscription does nothing. Adding the same handler twice invokes it twice;
-/// <c>-=</c> removes one of them, and a removed handler is never invoked again.
+/// <c>-=</c> removes one of them. A removed handler is not invoked by the notifications that start after <c>-=</c>
+/// returns; a notification already in progress on another thread may still reach it.
 /// </para>
 /// <para>
 /// A handler is referenced by the native library until it is removed or the endpoint is closed.
 /// </para>
 /// <para>
-/// When <see cref="DXEndpoint.Close"/> is called from a handler of this subscription, it does not wait for the
-/// handlers in progress on other threads, which may still end after it returns.
+/// When <see cref="DXEndpoint.Close"/> is called from a handler of any publisher subscription, it does not wait for
+/// the handlers in progress on other threads, which may still end after it returns.
 /// </para>
 /// </remarks>
 public sealed class DXPublisherSubscription : IObservableSubscription

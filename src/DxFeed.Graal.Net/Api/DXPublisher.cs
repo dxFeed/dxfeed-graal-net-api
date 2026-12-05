@@ -36,7 +36,12 @@ public class DXPublisher
     private readonly Dictionary<Type, DXPublisherSubscription> _subscriptions = new();
 
     /// <summary>
-    /// Whether the endpoint of this publisher is closed.
+    /// Checks whether the endpoint of this publisher is closed.
+    /// </summary>
+    private readonly Func<bool> _isEndpointClosed;
+
+    /// <summary>
+    /// Whether <see cref="Close"/> was called.
     /// </summary>
     private bool _closed;
 
@@ -44,8 +49,12 @@ public class DXPublisher
     /// Initializes a new instance of the <see cref="DXPublisher"/> class with specified publisher native.
     /// </summary>
     /// <param name="publisher">The specified publisher native.</param>
-    internal DXPublisher(DXPublisherHandle publisher) =>
+    /// <param name="isEndpointClosed">Checks whether the endpoint of the publisher is closed.</param>
+    internal DXPublisher(DXPublisherHandle publisher, Func<bool> isEndpointClosed)
+    {
         this.publisher = publisher;
+        _isEndpointClosed = isEndpointClosed;
+    }
 
     /// <summary>
     /// Gets a default application-wide singleton instance of <see cref="DXPublisher"/>.
@@ -117,9 +126,11 @@ public class DXPublisher
         {
             if (!_subscriptions.TryGetValue(eventType, out var subscription))
             {
+                // The endpoint is checked too: a publisher created while its endpoint was closing may never be
+                // closed by the endpoint.
                 subscription = new DXPublisherSubscription(
                     eventType,
-                    _closed ? null : publisher.GetSubscription(eventCode));
+                    _closed || _isEndpointClosed() ? null : publisher.GetSubscription(eventCode));
                 _subscriptions.Add(eventType, subscription);
             }
 

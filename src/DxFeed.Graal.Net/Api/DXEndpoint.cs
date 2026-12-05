@@ -283,7 +283,7 @@ public sealed class DXEndpoint : IDisposable
         _name = name;
 
         _feed = new Lazy<DXFeed>(() => new DXFeed(_endpointNative.GetFeed()));
-        _publisher = new Lazy<DXPublisher>(CreatePublisher);
+        _publisher = new Lazy<DXPublisher>(() => new DXPublisher(_endpointNative.GetPublisher(), IsClosed));
         _onDemandService = new Lazy<OnDemandService>(CreateOnDemandService);
         RootRefs.Add(this);
     }
@@ -824,18 +824,6 @@ public sealed class DXEndpoint : IDisposable
     {
         features.RequireExperimental(FeatureNative.MessageConnectors, MessageConnectorsSinceVersion);
         _endpointNative.RemoveMessageConnectorListener(listener);
-    }
-
-    private DXPublisher CreatePublisher()
-    {
-        var publisher = new DXPublisher(_endpointNative.GetPublisher());
-        if (IsClosed())
-        {
-            // The publisher of a closed endpoint returns closed subscriptions.
-            publisher.Close();
-        }
-
-        return publisher;
     }
 
     private OnDemandService CreateOnDemandService()
