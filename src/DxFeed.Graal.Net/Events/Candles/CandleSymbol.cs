@@ -77,6 +77,11 @@ public class CandleSymbol
     public CandlePriceLevel? PriceLevel { get; internal set; }
 
     /// <summary>
+    /// Gets data type attribute of this symbol.
+    /// </summary>
+    public CandleDataType? DataType { get; internal set; }
+
+    /// <summary>
     /// Converts the given string symbol into the candle symbol object.
     /// </summary>
     /// <param name="symbol">The string symbol.</param>
@@ -139,6 +144,7 @@ public class CandleSymbol
         symbol = CandlePeriod.NormalizeAttributeForSymbol(symbol);
         symbol = CandleAlignment.NormalizeAttributeForSymbol(symbol);
         symbol = CandlePriceLevel.NormalizeAttributeForSymbol(symbol);
+        symbol = CandleDataType.NormalizeAttributeForSymbol(symbol);
         return symbol;
     }
 
@@ -151,5 +157,6 @@ public class CandleSymbol
         Period ??= CandlePeriod.GetAttributeForSymbol(Symbol);
         Alignment ??= CandleAlignment.GetAttributeForSymbol(Symbol);
         PriceLevel ??= CandlePriceLevel.GetAttributeForSymbol(Symbol);
+        DataType ??= CandleDataType.GetAttributeForSymbol(Symbol);
     }
 }

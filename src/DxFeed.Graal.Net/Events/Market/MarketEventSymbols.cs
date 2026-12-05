@@ -5,6 +5,11 @@
 // </copyright>
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DxFeed.Graal.Net.Events.Market;
 
@@ -36,6 +41,22 @@ namespace DxFeed.Graal.Net.Events.Market;
 /// </summary>
 public static class MarketEventSymbols
 {
+    /// <summary>
+    /// The regular expression (a character class) that all exchange codes of regional events must match.
+    /// The value of this constant is "[0-9A-Za-z]".
+    /// </summary>
+    public const string ExchangesPattern = "[0-9A-Za-z]";
+
+    /// <summary>
+    /// All exchange codes that match <see cref="ExchangesPattern"/>, in the order of their character codes.
+    /// </summary>
+    public const string SupportedExchanges = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+
+    /// <summary>
+    /// Default exchange codes (if no overrides are specified): the upper case letters from 'A' to 'Z'.
+    /// </summary>
+    public const string DefaultExchanges = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
     private const char ExchangeSeparator = '&';
     private const char AttributesOpen = '{';
     private const char AttributesClose = '}';
@@ -224,6 +245,150 @@ public static class MarketEventSymbols
         return RemoveAttributeInternal(symbol, GetLengthWithoutAttributesInternal(symbol), key);
     }
 
+    /// <summary>
+    /// Builds canonical spread symbol for specified spread components.
+    /// The canonical representation uses special prefix, leg ordering and formatting:
+    /// the legs go by ratio from the largest to the smallest, and the legs with the same ratio go by symbol
+    /// (in reverse order for a negative ratio), as in "=2*A+B-C".
+    /// <br/>
+    /// Spread legs with zero ratio are ignored (not included in the spread symbol).
+    /// If spread is empty then empty string (with zero length) is returned.
+    /// If spread consists of one leg with ratio of 1 then pure leg symbol is returned.
+    /// <br/>
+    /// A ratio is printed as an integer when it is one, otherwise as Java <c>Double.toString</c> prints it,
+    /// for example "0.5", "1.0E-5" or "3.0E9". Legs with <see cref="double.NaN"/> ratio go last, by symbol.
+    /// </summary>
+    /// <param name="spread">The map of spread leg symbols to their ratios in the spread.</param>
+    /// <returns>The canonical spread symbol for specified spread components.</returns>
+    /// <exception cref="ArgumentNullException">If spread is null.</exception>
+    /// <example>
+    /// <code>
+    /// var spread = new Dictionary&lt;string, double&gt; { ["AAPL"] = 1, ["MSFT"] = -1 };
+    /// MarketEventSymbols.BuildSpreadSymbol(spread); // "=AAPL-MSFT"
+    /// </code>
+    /// </example>
+    public static string BuildSpreadSymbol(IReadOnlyDictionary<string, double> spread)
+    {
+        if (spread == null)
+        {
+            throw new ArgumentNullException(nameof(spread));
+        }
+
+        var legs = spread.Where(leg => leg.Value != 0).ToList();
+        if (legs.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        if (legs.Count == 1 && legs[0].Value == 1)
+        {
+            return legs[0].Key;
+        }
+
+        legs.Sort(CompareSpreadLegs);
+        var sb = new StringBuilder("=");
+        foreach (var leg in legs)
+        {
+            var ratio = leg.Value;
+            if (ratio < 0)
+            {
+                sb.Append('-');
+            }
+            else if (sb.Length > 1)
+            {
+                sb.Append('+'); // Plus only when not first.
+            }
+
+            ratio = Math.Abs(ratio);
+            if (ratio != 1)
+            {
+                // Java prints the ratio as an int when the (int) cast keeps its value.
+                sb.Append(ratio <= int.MaxValue && ratio == Math.Truncate(ratio)
+                    ? ((int)ratio).ToString(CultureInfo.InvariantCulture)
+                    : JavaDoubleToString(ratio));
+                sb.Append('*');
+            }
+
+            sb.Append(leg.Key);
+        }
+
+        return sb.ToString();
+    }
+
+    /// <summary>
+    /// Returns string with all exchange codes matching the specified character class,
+    /// in the order of their character codes. For greater flexibility, the outer square brackets
+    /// in the character class can be omitted: "A-C" is the same as "[A-C]".
+    /// The character class uses the syntax of .NET regular expressions.
+    /// </summary>
+    /// <param name="characterClass">The regular expression character class.</param>
+    /// <returns>All exchange codes matching the specified character class.</returns>
+    /// <exception cref="ArgumentNullException">If character class is null.</exception>
+    /// <exception cref="ArgumentException">
+    /// If the character class is not a valid regular expression,
+    /// or if it matches a character that violates <see cref="ExchangesPattern"/>.
+    /// </exception>
+    /// <example>
+    /// <code>
+    /// MarketEventSymbols.GetExchangesByPattern("A-C"); // "ABC"
+    /// MarketEventSymbols.GetExchangesByPattern(@"\d"); // "0123456789"
+    /// </code>
+    /// </example>
+    public static string GetExchangesByPattern(string characterClass)
+    {
+        if (characterClass == null)
+        {
+            throw new ArgumentNullException(nameof(characterClass));
+        }
+
+        if (characterClass.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        var pattern = characterClass[0] != '[' && characterClass[0] != '\\'
+            ? $"[{characterClass}]"
+            : characterClass;
+        Regex regex;
+        try
+        {
+            // Matches the whole string, as Java Matcher.matches does.
+            regex = new Regex($@"\A(?:{pattern})\z", RegexOptions.CultureInvariant);
+        }
+        catch (ArgumentException e)
+        {
+            throw new ArgumentException(
+                $"Invalid character class: {characterClass}: {e.Message}",
+                nameof(characterClass),
+                e);
+        }
+
+        var exchanges = new StringBuilder();
+        var unsupportedExchanges = new List<char>();
+        for (var c = (char)0; c <= 127; c++)
+        {
+            if (!regex.IsMatch(c.ToString()))
+            {
+                continue;
+            }
+
+            exchanges.Append(c);
+            if (SupportedExchanges.IndexOf(c) < 0)
+            {
+                unsupportedExchanges.Add(c);
+            }
+        }
+
+        if (unsupportedExchanges.Count > 0)
+        {
+            throw new ArgumentException(
+                $"Unsupported exchange codes: {string.Join(", ", unsupportedExchanges)}",
+                nameof(characterClass));
+        }
+
+        return exchanges.ToString();
+    }
+
     private static bool HasExchangeCodeInternal(string symbol, int length) =>
         length >= 2 && symbol[length - 2] == ExchangeSeparator;
 
@@ -397,5 +562,80 @@ public static class MarketEventSymbols
             ? symbol
             : symbol.Substring(0, i - 1) + attr + symbol.Substring(i - 1);
 #pragma warning restore S2583
+    }
+
+    // Java SpreadLeg.compareTo: a larger ratio first, equal ratios by symbol (in reverse order for a negative ratio).
+    // NaN ratios, which Java can not order, go last, by symbol, so that the order stays strict.
+    private static int CompareSpreadLegs(KeyValuePair<string, double> a, KeyValuePair<string, double> b)
+    {
+        var aIsNaN = double.IsNaN(a.Value);
+        if (aIsNaN != double.IsNaN(b.Value))
+        {
+            return aIsNaN ? 1 : -1;
+        }
+
+        if (!aIsNaN && a.Value != b.Value)
+        {
+            return a.Value > b.Value ? -1 : 1;
+        }
+
+        var bySymbol = string.CompareOrdinal(a.Key, b.Key);
+        return aIsNaN || a.Value >= 0 ? bySymbol : -bySymbol;
+    }
+
+    // Formats a positive double as Java Double.toString does: the shortest digits that round-trip,
+    // in plain notation ("0.001", "100.5") when 1e-3 <= d < 1e7, otherwise in scientific notation ("1.0E-5", "3.0E9").
+    private static string JavaDoubleToString(double d)
+    {
+        if (double.IsNaN(d))
+        {
+            return "NaN";
+        }
+
+        if (double.IsPositiveInfinity(d))
+        {
+            return "Infinity";
+        }
+
+        // The shortest of 15, 16 and 17 significant digits that round-trips: "R" alone gives 17 digits
+        // on .NET Framework when 16 suffice.
+        var r = d.ToString("G15", CultureInfo.InvariantCulture);
+        for (var precision = 16; precision <= 17 && double.Parse(r, CultureInfo.InvariantCulture) != d; precision++)
+        {
+            r = d.ToString("G" + precision.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+        }
+
+        var e = r.IndexOf('E');
+        var exponent = e < 0
+            ? 0
+            : int.Parse(r.Substring(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        var mantissa = e < 0 ? r : r.Substring(0, e);
+        var dot = mantissa.IndexOf('.');
+        var digits = dot < 0 ? mantissa : mantissa.Remove(dot, 1);
+
+        // The value is 0.<digits> * 10^point.
+        var point = (dot < 0 ? mantissa.Length : dot) + exponent;
+        var significant = digits.TrimStart('0');
+        point -= digits.Length - significant.Length;
+        digits = significant.TrimEnd('0');
+        if (digits.Length == 0)
+        {
+            return "0.0";
+        }
+
+        if (point is >= -2 and <= 7)
+        {
+            if (point <= 0)
+            {
+                return $"0.{new string('0', -point)}{digits}";
+            }
+
+            return point >= digits.Length
+                ? $"{digits}{new string('0', point - digits.Length)}.0"
+                : $"{digits.Substring(0, point)}.{digits.Substring(point)}";
+        }
+
+        var fraction = digits.Length > 1 ? digits.Substring(1) : "0";
+        return $"{digits[0]}.{fraction}E{(point - 1).ToString(CultureInfo.InvariantCulture)}";
     }
 }
