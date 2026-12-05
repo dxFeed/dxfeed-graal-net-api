@@ -771,6 +771,10 @@ messages; the log of the native library on stderr is not filtered and may still 
   reads
   instrument profiles from the stream using Instrument Profile Format (IPF)
 
+- [x] [InstrumentProfileWriter](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Ipf.InstrumentProfileWriter.html)
+  writes instrument profiles to a file or a stream using Instrument Profile Format (IPF), compressed with gzip or zip
+  by the file name
+
 - [x] [InstrumentProfileCollector](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Ipf.Live.InstrumentProfileCollector.html)
   collects instrument profile updates and provides the live instrument profiles list
 

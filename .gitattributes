@@ -7,3 +7,6 @@
 
 # Force LF for shell scripts
 *.sh text eol=lf
+
+# Keep the IPF test data byte for byte: CRLF records with LF inside quoted values
+tests/DxFeed.Graal.Net.Tests/Ipf/Data/*.ipf -text
