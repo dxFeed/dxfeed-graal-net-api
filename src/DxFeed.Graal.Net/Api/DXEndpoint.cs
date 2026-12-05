@@ -283,7 +283,7 @@ public sealed class DXEndpoint : IDisposable
         _name = name;
 
         _feed = new Lazy<DXFeed>(() => new DXFeed(_endpointNative.GetFeed()));
-        _publisher = new Lazy<DXPublisher>(() => new DXPublisher(_endpointNative.GetPublisher()));
+        _publisher = new Lazy<DXPublisher>(() => new DXPublisher(_endpointNative.GetPublisher(), IsClosed));
         _onDemandService = new Lazy<OnDemandService>(CreateOnDemandService);
         RootRefs.Add(this);
     }
@@ -860,6 +860,12 @@ public sealed class DXEndpoint : IDisposable
         if (_feed.IsValueCreated)
         {
             _feed.Value.Close();
+        }
+
+        // After the native close, which has raised SubscriptionClosed of the publisher subscriptions.
+        if (_publisher.IsValueCreated)
+        {
+            _publisher.Value.Close();
         }
 
         RootRefs.Remove(this);

@@ -555,6 +555,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [PrintQuoteEventsSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PrintQuoteEventsSample)
   demonstrates how to subscribe to the `Quote` event, using a `DxFeed` instance singleton
   and `dxfeed.system.properties` file
+- [x] [PublishProfilesSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PublishProfilesSample)
+  demonstrates how to publish the `Profile` events of the symbols that clients subscribe to, using
+  `DXPublisher.GetSubscription`
 - [x] [QuoteAndTradeSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/QuoteAndTradeSample)
   demonstrates how to create multiple event listeners and subscribe to `Quote` and `Trade` events
 - [x] [ReconnectSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/ReconnectSample)

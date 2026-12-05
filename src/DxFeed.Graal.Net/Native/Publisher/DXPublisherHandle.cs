@@ -49,6 +49,15 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
         }
     }
 
+    /// <summary>
+    /// Returns the observable subscription of the publisher for the event type
+    /// (<c>dxfg_v4_DXPublisher_getSubscription</c>). Each call returns a new handle to the same Java object.
+    /// </summary>
+    /// <param name="eventCode">The event type.</param>
+    /// <returns>The subscription handle; the caller releases it.</returns>
+    public ObservableSubscriptionHandle GetSubscription(EventCodeNative eventCode) =>
+        SafeCall(Import.GetSubscription(CurrentThread, this, eventCode, out var subscription), subscription);
+
     private static class Import
     {
         [DllImport(
@@ -66,5 +75,14 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
             nint thread,
             DXPublisherHandle publisherHandle,
             ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            EntryPoint = "dxfg_v4_DXPublisher_getSubscription")]
+        public static extern int GetSubscription(
+            nint thread,
+            DXPublisherHandle publisherHandle,
+            EventCodeNative eventCode,
+            out ObservableSubscriptionHandle subscription);
     }
 }
