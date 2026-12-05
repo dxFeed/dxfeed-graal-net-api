@@ -698,6 +698,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   represents a trade or another market event with the price (for example, market open/close price, etc.) for each option
   symbol listed under the specified `Underlying`
 
+- [x] [TextMessage](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextMessage.html)
+  is a message event with a text payload: it is neither lasting nor indexed, so the messages are never conflated
+
 - [ ] [OtcMarketsOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OtcMarketsOrder.html) represents an
   extension of `Order` for the symbols traded on the OTC Markets
 
