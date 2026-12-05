@@ -1,0 +1,522 @@
+// <copyright file="IndexedEventModelTest.cs" company="Devexperts LLC">
+// Copyright © 2026 Devexperts LLC. All rights reserved.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+// </copyright>
+
+using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Events.Market;
+using DxFeed.Graal.Net.Models;
+using DxFeed.Graal.Net.Native.Executors;
+using static DxFeed.Graal.Net.Events.EventFlags;
+
+namespace DxFeed.Graal.Net.Tests.Models;
+
+/// <summary>
+/// The cases of the Java <c>IndexedEventModelTest</c> and more, through a local hub with published orders.
+/// </summary>
+[TestFixture]
+public class IndexedEventModelTest
+{
+    private const string Symbol = "INDEX-TEST";
+
+    private InPlaceExecutor _executor = null!;
+    private DXEndpoint _endpoint = null!;
+    private DXPublisher _publisher = null!;
+    private IndexedEventModel<Order> _model = null!;
+    private int _changes;
+    private IReadOnlyList<Order>? _lastChange;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _executor = InPlaceExecutor.Create();
+        _endpoint = DXEndpoint.NewBuilder().WithRole(DXEndpoint.Role.LocalHub).WithExecutor(_executor).Build();
+        _publisher = _endpoint.GetPublisher();
+        _model = new IndexedEventModel<Order> { Symbol = Symbol };
+        _model.EventsChanged += OnEventsChanged;
+        _model.Attach(_endpoint.GetFeed());
+        _changes = 0;
+        _lastChange = null;
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        _model.Dispose();
+        _endpoint.Dispose();
+        _executor.Dispose();
+    }
+
+    [Test]
+    public void TestInitialState()
+    {
+        using var model = new IndexedEventModel<Order>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(model.Symbol, Is.Null);
+            Assert.That(model.Source, Is.Null);
+            Assert.That(model.SizeLimit, Is.EqualTo(int.MaxValue));
+            Assert.That(model.Count, Is.Zero);
+            Assert.That(model.GetEvents(), Is.Empty);
+            Assert.That(model.IsDisposed, Is.False);
+            Assert.Throws<ArgumentNullException>(() => _ = new IndexedEventModel<Order>(null!));
+            Assert.Throws<ArgumentNullException>(() => model.Attach(null!));
+            Assert.Throws<ArgumentNullException>(() => model.Detach(null!));
+            Assert.Throws<ArgumentOutOfRangeException>(() => model.SizeLimit = -1);
+        });
+    }
+
+    [Test]
+    public void TestSimple()
+    {
+        CheckSize(0);
+
+        Publish(1, 12.34, 0);
+        CheckChanged(true);
+        CheckSize(1);
+        Check(0, 1, 12.34);
+
+        Publish(2, 56.78, 0);
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 1, 12.34);
+        Check(1, 2, 56.78);
+
+        Publish(1, 12.34, RemoveEvent);
+        CheckChanged(true);
+        CheckSize(1);
+        Check(0, 2, 56.78);
+
+        Publish(2, 56.78, RemoveEvent);
+        CheckChanged(true);
+        CheckSize(0);
+    }
+
+    [Test]
+    public void TestUpdateReplacesTheEventWithTheSameIndex()
+    {
+        Publish(1, 12.34, 0);
+        Publish(1, 43.21, 0);
+        CheckChanged(true);
+        CheckSize(1);
+        Check(0, 1, 43.21);
+    }
+
+    [Test]
+    public void TestRemovalOfAMissingEventChangesNothing()
+    {
+        Publish(1, 12.34, RemoveEvent);
+        CheckChanged(false);
+        CheckSize(0);
+    }
+
+    [Test]
+    public void TestDisposeEmpty()
+    {
+        CheckSize(0);
+        _model.Dispose();
+        Assert.That(_model.IsDisposed, Is.True);
+        _model.Dispose(); // a second call does nothing
+    }
+
+    [Test]
+    public void TestDisposeEmptyAfterWork()
+    {
+        Publish(1, 12.34, 0);
+        Publish(2, 56.78, 0);
+        CheckChanged(true);
+        CheckSize(2);
+        Publish(1, 12.34, RemoveEvent);
+        Publish(2, 56.78, RemoveEvent);
+        CheckChanged(true);
+        CheckSize(0);
+
+        _model.Dispose();
+    }
+
+    [Test]
+    public void TestDisposeNonEmpty()
+    {
+        Publish(1, 12.34, 0);
+        Publish(2, 56.78, 0);
+        CheckChanged(true);
+        CheckSize(2);
+
+        _model.Dispose();
+    }
+
+    [Test]
+    public void TestDisposeAbruptly()
+    {
+        Publish(1, 12.34, 0);
+        CheckChanged(true);
+        var events = _model.GetEvents();
+
+        _model.Dispose();
+
+        // Emulate stale events processing: the disposed model neither changes nor notifies.
+        Publish(2, 56.78, 0);
+        CheckChanged(false);
+        Assert.That(events, Has.Count.EqualTo(1));
+        CheckOrder(events[0], 1, 12.34);
+        CheckSize(1); // the list keeps its last events
+
+        // A disposed model keeps its list and ignores new symbols, feeds and handlers.
+        _model.Symbol = "OTHER";
+        _model.Attach(_endpoint.GetFeed());
+        _model.EventsChanged += OnEventsChanged;
+        Publish(3, 1.0, 0);
+        CheckChanged(false);
+        CheckSize(1);
+    }
+
+    [Test]
+    public void TestSnapshot()
+    {
+        Publish(1, 12.34, SnapshotBegin);
+        CheckChanged(false);
+        CheckSize(0); // not processed yet
+
+        Publish(0, 34.12, SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 0, 34.12);
+        Check(1, 1, 12.34);
+    }
+
+    [Test]
+    public void TestSnapshotSnip()
+    {
+        Publish(1, 12.34, SnapshotBegin);
+        Publish(0, 34.12, SnapshotSnip);
+        CheckChanged(true);
+        CheckSize(2);
+    }
+
+    [Test]
+    public void TestTx()
+    {
+        Publish(0, 12.34, SnapshotBegin | SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(1);
+        Check(0, 0, 12.34);
+
+        Publish(0, 34.12, TxPending);
+        CheckChanged(false); // not processed yet
+        CheckSize(1);
+        Check(0, 0, 12.34); // the old order
+
+        Publish(1, 56.78, 0);
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 0, 34.12); // the new order
+        Check(1, 1, 56.78);
+    }
+
+    [Test]
+    public void TestSnapshotClean()
+    {
+        Publish(2, 12.34, SnapshotBegin);
+        Publish(1, 23.45, 0);
+        Publish(0, 34.56, SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(3);
+        Check(0, 0, 34.56);
+        Check(1, 1, 23.45);
+        Check(2, 2, 12.34);
+
+        Publish(0, 0, SnapshotBegin | SnapshotEnd | RemoveEvent);
+        CheckChanged(true);
+        CheckSize(0);
+    }
+
+    [Test]
+    public void TestSnapshotAfterReconnect()
+    {
+        Publish(2, 12.34, SnapshotBegin);
+        Publish(1, 23.45, 0);
+        Publish(0, 34.56, SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(3);
+
+        // A reconnect sends a new snapshot: until it ends, the list keeps the old events, then it replaces them.
+        Publish(3, 45.67, SnapshotBegin);
+        CheckChanged(false);
+        CheckSize(3);
+        Publish(0, 56.78, SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 0, 56.78);
+        Check(1, 3, 45.67);
+
+        // An interrupted snapshot is dropped by the next one.
+        Publish(5, 1.0, SnapshotBegin);
+        Publish(4, 2.0, SnapshotBegin);
+        Publish(0, 3.0, SnapshotEnd);
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 0, 3.0);
+        Check(1, 4, 2.0);
+    }
+
+    [Test]
+    public void TestGrow()
+    {
+        const int n = 100;
+        for (var i = 0; i < n; i++)
+        {
+            var index = n - i - 1;
+            Publish(index, index * 100.0, i == 0 ? SnapshotBegin : i == n - 1 ? SnapshotEnd : 0, process: false);
+        }
+
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(true);
+        CheckSize(n);
+        for (var i = 0; i < n; i++)
+        {
+            Check(i, i, i * 100.0);
+        }
+    }
+
+    [Test]
+    public void TestStoredEventsHaveNoFlags()
+    {
+        Publish(1, 12.34, SnapshotBegin);
+        Publish(0, 34.12, SnapshotEnd);
+        Assert.That(_model.GetEvents().Select(order => order.EventFlags), Is.All.Zero);
+    }
+
+    [Test]
+    public void TestEventsChangedCarriesTheList()
+    {
+        Publish(2, 56.78, 0);
+        Publish(1, 12.34, 0);
+        Assert.That(_lastChange, Is.Not.Null);
+        Assert.That(_lastChange!.Select(order => order.Index), Is.EqualTo(new long[] { 1, 2 }));
+
+        // The arguments are a copy.
+        Publish(3, 1.0, 0);
+        Assert.That(_lastChange, Has.Count.EqualTo(3));
+    }
+
+    [Test]
+    public void TestLeftoversOfThePreviousSymbolAreIgnored()
+    {
+        Publish(1, 12.34, 0, process: false); // the notification waits in the executor
+        _model.Symbol = "OTHER";
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(false);
+        CheckSize(0);
+
+        _publisher.PublishEvents(CreateOrder(1, 12.34, 0, OrderSource.DEFAULT, "OTHER"));
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(true);
+        Assert.That(_model.GetEvents().Single().EventSymbol, Is.EqualTo("OTHER"));
+    }
+
+    [Test]
+    public void TestChangeSymbol()
+    {
+        Publish(1, 12.34, 0);
+        Publish(2, 56.78, TxPending); // a pending transaction of the old symbol
+        CheckChanged(true);
+        CheckSize(1);
+
+        _model.Symbol = "OTHER";
+        Assert.That(_model.Symbol, Is.EqualTo("OTHER"));
+        CheckChanged(true); // a new symbol clears the list
+        Assert.That(_lastChange, Is.Empty);
+        CheckSize(0);
+
+        _publisher.PublishEvents(CreateOrder(3, 1.0, 0, OrderSource.DEFAULT, "OTHER"));
+        Publish(4, 2.0, 0); // the old symbol is not subscribed anymore
+        CheckChanged(true);
+        CheckSize(1);
+        Assert.That(_model.GetEvents().Single().Index, Is.EqualTo(3));
+
+        _model.Symbol = "OTHER"; // the same symbol changes nothing
+        CheckChanged(false);
+        CheckSize(1);
+
+        _model.Clear();
+        Assert.That(_model.Symbol, Is.Null);
+        CheckChanged(true);
+        CheckSize(0);
+        _publisher.PublishEvents(CreateOrder(5, 1.0, 0, OrderSource.DEFAULT, "OTHER"));
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(false);
+    }
+
+    [Test]
+    public void TestOrderBySourceAndIndex()
+    {
+        Publish(3, 3.0, 0, OrderSource.NTV);
+        Publish(9, 9.0, 0, OrderSource.DEFAULT);
+        Publish(1, 1.0, 0, OrderSource.NTV);
+        Publish(2, 2.0, 0, OrderSource.DEX);
+        var keys = _model.GetEvents().Select(order => (order.EventSource.Id, order.Index & 0xFFFFFFFF)).ToList();
+        var expected = new[]
+            {
+                (OrderSource.DEFAULT.Id, 9L), (OrderSource.NTV.Id, 1L), (OrderSource.NTV.Id, 3L),
+                (OrderSource.DEX.Id, 2L),
+            }
+            .OrderBy(key => key.Item1)
+            .ToList();
+        Assert.That(keys, Is.EqualTo(expected));
+
+        // A snapshot of one source keeps the events of the others.
+        Publish(0, 5.0, SnapshotBegin | SnapshotEnd, OrderSource.NTV);
+        keys = _model.GetEvents().Select(order => (order.EventSource.Id, order.Index & 0xFFFFFFFF)).ToList();
+        expected = new[] { (OrderSource.DEFAULT.Id, 9L), (OrderSource.NTV.Id, 0L), (OrderSource.DEX.Id, 2L) }
+            .OrderBy(key => key.Item1)
+            .ToList();
+        Assert.That(keys, Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void TestChangeSource()
+    {
+        _model.Source = OrderSource.NTV;
+        Assert.That(_model.Source, Is.EqualTo(OrderSource.NTV));
+        Publish(1, 1.0, 0, OrderSource.NTV);
+        Publish(2, 2.0, 0, OrderSource.DEX);
+        CheckChanged(true);
+        Assert.That(_model.GetEvents().Single().EventSource, Is.EqualTo(OrderSource.NTV));
+
+        _model.Source = OrderSource.DEX;
+        CheckChanged(true); // a new source clears the list
+        CheckSize(0);
+        Publish(3, 3.0, 0, OrderSource.NTV);
+        Publish(4, 4.0, 0, OrderSource.DEX);
+        CheckChanged(true);
+        Assert.That(_model.GetEvents().Single().EventSource, Is.EqualTo(OrderSource.DEX));
+
+        _model.Source = null; // all sources
+        CheckChanged(true);
+        Publish(5, 5.0, 0, OrderSource.NTV);
+        Publish(6, 6.0, 0, OrderSource.DEX);
+        CheckSize(2);
+    }
+
+    [Test]
+    public void TestSizeLimit()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            Publish(i, i, 0, process: false);
+        }
+
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(true);
+        CheckSize(5);
+
+        _model.SizeLimit = 3;
+        Assert.That(_model.SizeLimit, Is.EqualTo(3));
+        CheckChanged(true);
+        CheckSize(3);
+        Check(0, 2, 2);
+
+        _model.SizeLimit = 10; // a larger limit changes nothing
+        CheckChanged(false);
+
+        _model.SizeLimit = 3;
+        Publish(1, 1, 0); // the new first event is dropped at once
+        CheckSize(3);
+        Check(0, 2, 2);
+        Publish(9, 9, 0);
+        CheckSize(3);
+        Check(0, 3, 3);
+        Check(2, 9, 9);
+    }
+
+    [Test]
+    public void TestDetachAndAttach()
+    {
+        Publish(1, 1.0, 0);
+        CheckSize(1);
+        _model.Detach(_endpoint.GetFeed());
+        Publish(2, 2.0, 0);
+        CheckChanged(true);
+        CheckSize(1); // the model keeps its events and receives nothing
+        _model.Attach(_endpoint.GetFeed());
+        Publish(3, 3.0, 0);
+        CheckSize(2);
+    }
+
+    [Test]
+    public void TestModelAttachedByTheConstructor()
+    {
+        using var model = new IndexedEventModel<Order>(_endpoint.GetFeed()) { Symbol = Symbol };
+        Publish(1, 1.0, 0);
+        Assert.That(model.Count, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TestHandlerMayReadTheModel()
+    {
+        var counts = new List<int>();
+        _model.EventsChanged += (sender, _) => counts.Add(((IndexedEventModel<Order>)sender!).Count);
+        Publish(1, 1.0, 0);
+        Publish(2, 2.0, 0);
+        Assert.That(counts, Is.EqualTo(new[] { 1, 2 }));
+    }
+
+    private static Order CreateOrder(long index, double price, int eventFlags, OrderSource source, string symbol) =>
+        new(symbol)
+        {
+            Index = index,
+            EventSource = source,
+            Price = price,
+            Size = 1,
+            EventFlags = eventFlags,
+            OrderSide = Side.Buy,
+        };
+
+    private static void CheckOrder(Order order, long index, double price)
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(order.EventSymbol, Is.EqualTo(Symbol));
+            Assert.That(order.Index & 0xFFFFFFFF, Is.EqualTo(index));
+            Assert.That(order.Price, Is.EqualTo(price));
+        });
+    }
+
+    private void OnEventsChanged(object? sender, EventModelChangedEventArgs<Order> args)
+    {
+        _changes++;
+        _lastChange = args.Events;
+    }
+
+    private void Publish(
+        long index,
+        double price,
+        int eventFlags,
+        OrderSource? source = null,
+        bool process = true,
+        string symbol = Symbol)
+    {
+        _publisher.PublishEvents(CreateOrder(index, price, eventFlags, source ?? OrderSource.DEFAULT, symbol));
+        if (process)
+        {
+            _executor.ProcessAllPendingTasks();
+        }
+    }
+
+    private void CheckChanged(bool expected)
+    {
+        Assert.That(_changes > 0, Is.EqualTo(expected), "changed");
+        _changes = 0;
+    }
+
+    private void CheckSize(int size)
+    {
+        Assert.That(_model.Count, Is.EqualTo(size), "size");
+        Assert.That(_model.GetEvents(), Has.Count.EqualTo(size), "events");
+    }
+
+    private void Check(int i, long index, double price) =>
+        CheckOrder(_model.GetEvents()[i], index, price);
+}
