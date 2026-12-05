@@ -113,8 +113,8 @@ public class OrderSourceTest
         });
     }
 
-    // NuamOrder (0x20) and OrderImbalance (0x40) have no event type in the .NET API, so IsPublishable cannot show
-    // these flags; read them directly to keep the Java values.
+    // NuamOrder (0x20) has no event type in the .NET API, so IsPublishable cannot show this flag; read the flags
+    // directly to keep the Java values.
     [TestCase("DEFAULT", 0x7F)]
     [TestCase("NTV", 0x51)]
     [TestCase("ARCA", 0x41)]
@@ -125,6 +125,22 @@ public class OrderSourceTest
         var source = OrderSource.ValueOf(name);
         var field = typeof(OrderSource).GetField("_pubFlags", BindingFlags.NonPublic | BindingFlags.Instance);
         Assert.That(field!.GetValue(source), Is.EqualTo(pubFlags));
+    }
+
+    // In Java the OrderImbalance events are publishable on DEFAULT, NTV, ARCA and NUAM only.
+    [Test]
+    public void OrderImbalance_IsPublishableOnTheJavaSourcesOnly()
+    {
+        var publishable = JavaSources.Select(s => (string)s[0]!)
+            .Where(name => OrderSource.ValueOf(name).IsPublishable(typeof(OrderImbalance)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(publishable, Is.EquivalentTo(new[] { "DEFAULT", "NTV", "ARCA", "NUAM" }));
+            Assert.That(OrderSource.ValueOf("nuam").IsPublishable(typeof(OrderImbalance)), Is.False);
+            Assert.That(OrderSource.GetEventTypeMask(typeof(OrderImbalance)), Is.EqualTo(0x40));
+            Assert.Throws<ArgumentException>(() => OrderSource.GetEventTypeMask(typeof(Quote)));
+        });
     }
 
     [Test]

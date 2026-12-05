@@ -146,7 +146,7 @@ public enum EventCodeNative
     NuamTrade,
 
     /// <summary>
-    /// <b>Not implemented yet.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Market.OrderImbalance"/>.
     /// </summary>
     OrderImbalance,
 }

@@ -712,7 +712,7 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [MarketMaker](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.MarketMaker.html)
   is a snapshot of the aggregated top quotes of a market participant, such as a market maker, for a symbol
 
-- [ ] [OrderImbalance](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/market/OrderImbalance.html)
+- [x] [OrderImbalance](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OrderImbalance.html)
   provides the order book statistics during auctions
 
 - [x] [TextConfiguration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextConfiguration.html)
