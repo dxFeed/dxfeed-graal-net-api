@@ -106,7 +106,7 @@ public class CandlePriceLevel : ICandleSymbolProperty
             var other = Parse(a);
             if (ReferenceEquals(other, Default))
             {
-                MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
+                return MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
             }
 
             if (!a.Equals(other.ToString(), StringComparison.Ordinal))

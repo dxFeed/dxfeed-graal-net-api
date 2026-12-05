@@ -177,7 +177,7 @@ public class CandlePeriod : ICandleSymbolProperty
             var other = Parse(a);
             if (other.Equals(Default))
             {
-                MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
+                return MarketEventSymbols.RemoveAttributeStringByKey(symbol, AttributeKey);
             }
 
             if (!a.Equals(other.ToString(), StringComparison.Ordinal))
