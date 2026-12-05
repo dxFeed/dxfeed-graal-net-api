@@ -560,6 +560,8 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [ReconnectSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/ReconnectSample)
   demonstrates how to connect to an endpoint, subscribe to market data events, handle reconnections
   and re-subscribing
+- [x] [RequestProfileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/RequestProfileSample)
+  demonstrates how to request the last `Profile` of a symbol with `GetLastEventAsync`
 
 ### Candle
 
@@ -615,6 +617,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [PriceLevelBookSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/PriceLevelBookSample)
   demonstrates how to compile a price level book (market by price) that aggregates individual orders
   (market by order)
+- [x] [TimeAndSalesSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/UI/TimeAndSalesSample)
+  demonstrates how to show the last trades of a symbol (`TimeAndSale` events with `IndexedTxModel`) and the
+  description of the instrument from its `Profile` using Avalonia UI
 
 ### ORCS API (PriceLevelService)
 - [x] [PriceLevelServiceClientSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/PriceLevelService/PriceLevelServiceClientSample)
