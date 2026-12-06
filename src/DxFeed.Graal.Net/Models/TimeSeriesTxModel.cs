@@ -4,7 +4,9 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
@@ -18,7 +20,7 @@ namespace DxFeed.Graal.Net.Models;
 /// <p>This model is designed to handle incremental transactions. Users of this model only see the list
 /// of events in a consistent state. This model delays incoming events that are part of an incomplete snapshot
 /// or ongoing transaction until the snapshot is complete or the transaction has ended. This model notifies
-/// the user of received transactions through an installed <see cref="TxModelListener{TE}"/>.</p>
+/// the user of received transactions through an installed <see cref="TimeSeriesTxModelListener{TE}"/>.</p>
 ///
 /// <h3>Configuration</h3>
 ///
@@ -47,7 +49,7 @@ namespace DxFeed.Graal.Net.Models;
 /// <h3>Threads and locks</h3>
 ///
 /// <p>This class is thread-safe and can be used concurrently from multiple threads without external synchronization.</p>
-/// The corresponding <see cref="TxModelListener{TE}"/> to never be concurrent.
+/// The corresponding <see cref="TimeSeriesTxModelListener{TE}"/> to never be concurrent.
 /// </summary>
 /// <typeparam name="TE">The type of  time series events processed by this model.</typeparam>
 public sealed class TimeSeriesTxModel<TE> : AbstractTxModel<TE>
@@ -131,6 +133,34 @@ public sealed class TimeSeriesTxModel<TE> : AbstractTxModel<TE>
             FromTime = fromTime;
             return this;
         }
+
+        /// <summary>
+        /// Sets the listener for transaction notifications.
+        /// The listener cannot be changed or added once the model has been built.
+        /// </summary>
+        /// <param name="listener">The transaction listener.</param>
+        /// <returns><c>this</c> builder.</returns>
+        public Builder WithListener(TimeSeriesTxModelListener<TE> listener)
+        {
+            Listener = listener is null ? null : (_, events, isSnapshot) => listener(events, isSnapshot);
+            return this;
+        }
+
+        /// <summary>
+        /// Sets the listener for transaction notifications.
+        /// The listener cannot be changed or added once the model has been built.
+        ///
+        /// <p>Time series events have no sources, so the listener always receives
+        /// <see cref="IndexedEventSource.DEFAULT"/>. Use <see cref="WithListener(TimeSeriesTxModelListener{TE})"/>,
+        /// which has no source parameter.</p>
+        /// </summary>
+        /// <param name="listener">The transaction listener.</param>
+        /// <returns><c>this</c> builder.</returns>
+        [Obsolete("Use WithListener(TimeSeriesTxModelListener<TE>) instead: time series events have no sources. " +
+                  "This method will be removed in the next major version.")]
+        [EditorBrowsable(EditorBrowsableState.Never)]
+        public new Builder WithListener(TxModelListener<TE> listener) =>
+            base.WithListener(listener);
 
         /// <summary>
         /// Builds an instance of <see cref="TimeSeriesTxModel{TE}"/> based on the provided parameters.
