@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
+using DxFeed.Graal.Net.Events.Custom;
 using Microsoft.Extensions.Caching.Memory;
 
 // This file is marked as auto-generated in .editorconfig for disable style warning.
@@ -17,7 +18,8 @@ using Microsoft.Extensions.Caching.Memory;
 namespace DxFeed.Graal.Net.Events.Market;
 
 /// <summary>
-/// Identifies source of <see cref="Order"/>, <see cref="AnalyticOrder"/> and <see cref="SpreadOrder"/> events.
+/// Identifies source of <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
+/// <see cref="NuamOrder"/>, <see cref="SpreadOrder"/> and <see cref="OrderImbalance"/> events.
 /// <ul>
 /// <li>
 /// <em>Synthetic</em> sources <see cref="COMPOSITE"/>, <see cref="COMPOSITE_BID"/>, <see cref="COMPOSITE_ASK"/>,
@@ -53,12 +55,12 @@ public class OrderSource : IndexedEventSource
 
     /// <summary>
     /// Default source for publishing custom order books.
-    /// <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/> and <see cref="SpreadOrder"/>
-    /// events are <see cref="IsPublishable"/> on this source and the corresponding subscription can be observed via
-    /// <see cref="DXPublisher"/>.
+    /// <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>, <see cref="SpreadOrder"/>,
+    /// <see cref="NuamOrder"/> and <see cref="OrderImbalance"/> events are <see cref="IsPublishable"/> on this source
+    /// and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
     /// </summary>
     public static new readonly OrderSource DEFAULT = new(0, "DEFAULT",
-        PubOrder | PubAnalyticOrder | PubOtcMarketdOrder | PubSpreadOrder | FullOrderBook | PubNuamOrder |
+        PubOrder | PubAnalyticOrder | PubOtcMarketsOrder | PubSpreadOrder | FullOrderBook | PubNuamOrder |
         PubOrderImbalance);
 
     /// <summary>
@@ -314,7 +316,7 @@ public class OrderSource : IndexedEventSource
     /// Pink Sheets. Record for price level book.
     /// Pink sheets are listings for stocks that trade over-the-counter (OTC).
     /// </summary>
-    public static readonly OrderSource pink = new("pink", PubOrder | PubOtcMarketdOrder);
+    public static readonly OrderSource pink = new("pink", PubOrder | PubOtcMarketsOrder);
 
     /// <summary>
     /// NYSE Arca traded securities.
@@ -374,14 +376,15 @@ public class OrderSource : IndexedEventSource
 
     /// <summary>
     /// Nuam Exchange Gate.
-    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// <see cref="Order"/>, <see cref="NuamOrder"/> and <see cref="OrderImbalance"/> events are
+    /// <see cref="IsPublishable"/> on this
     /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
     /// </summary>
     public static readonly OrderSource NUAM = new("NUAM", PubOrder | FullOrderBook | PubNuamOrder | PubOrderImbalance);
 
     /// <summary>
     /// Nuam Exchange Gate. Record for price level book.
-    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// <see cref="Order"/> and <see cref="NuamOrder"/> events are <see cref="IsPublishable"/> on this
     /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
     /// </summary>
     public static readonly OrderSource nuam = new("nuam", PubOrder | PubNuamOrder);
@@ -455,7 +458,7 @@ public class OrderSource : IndexedEventSource
     /// <summary>
     /// The binary flags representing <see cref="OtcMarketsOrder"/>.
     /// </summary>
-    private const int PubOtcMarketdOrder = 0x0004;
+    private const int PubOtcMarketsOrder = 0x0004;
 
     /// <summary>
     /// The binary flags representing <see cref="SpreadOrder"/>.
@@ -468,8 +471,7 @@ public class OrderSource : IndexedEventSource
     private const int FullOrderBook = 0x0010;
 
     /// <summary>
-    /// The binary flags representing the <c>NuamOrder</c> event of the Java API, which the .NET API does not have yet.
-    /// It is kept so that the sources have the same flags as in Java.
+    /// The binary flags representing <see cref="NuamOrder"/>.
     /// </summary>
     private const int PubNuamOrder = 0x0020;
 
@@ -506,7 +508,7 @@ public class OrderSource : IndexedEventSource
         }
 
         // Flag FullOrderBook requires that source must be publishable.
-        if ((pubFlags & FullOrderBook) != 0 && (pubFlags & (PubOrder | PubAnalyticOrder | PubOtcMarketdOrder | PubSpreadOrder)) == 0)
+        if ((pubFlags & FullOrderBook) != 0 && (pubFlags & (PubOrder | PubAnalyticOrder | PubOtcMarketsOrder | PubSpreadOrder | PubNuamOrder)) == 0)
         {
             throw new ArgumentException("Unpublishable full order book order", nameof(pubFlags));
         }
@@ -568,7 +570,7 @@ public class OrderSource : IndexedEventSource
     /// </summary>
     /// <param name="eventType">
     /// The type of event: <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
-    /// <see cref="SpreadOrder"/> or <see cref="OrderImbalance"/>.
+    /// <see cref="SpreadOrder"/>, <see cref="NuamOrder"/> or <see cref="OrderImbalance"/>.
     /// </param>
     /// <returns>Returns type mask.</returns>
     /// <exception cref="ArgumentException">If the eventType is not one of the types above.</exception>
@@ -584,11 +586,15 @@ public class OrderSource : IndexedEventSource
         }
         if (eventType == typeof(OtcMarketsOrder))
         {
-            return PubOtcMarketdOrder;
+            return PubOtcMarketsOrder;
         }
         if (eventType == typeof(SpreadOrder))
         {
             return PubSpreadOrder;
+        }
+        if (eventType == typeof(NuamOrder))
+        {
+            return PubNuamOrder;
         }
         if (eventType == typeof(OrderImbalance))
         {
@@ -605,14 +611,14 @@ public class OrderSource : IndexedEventSource
     /// </summary>
     /// <param name="eventType">
     /// Typeof <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
-    /// <see cref="SpreadOrder"/> or <see cref="OrderImbalance"/>.
+    /// <see cref="SpreadOrder"/>, <see cref="NuamOrder"/> or <see cref="OrderImbalance"/>.
     /// </param>
     /// <returns>
     /// <c>true</c> if the events of the given type can be directly published with this source.
     /// </returns>
     /// <exception cref="ArgumentException">
     /// If eventType differs from <see cref="Order"/>, <see cref="AnalyticOrder"/>, <see cref="OtcMarketsOrder"/>,
-    /// <see cref="SpreadOrder"/> and <see cref="OrderImbalance"/>.
+    /// <see cref="SpreadOrder"/>, <see cref="NuamOrder"/> and <see cref="OrderImbalance"/>.
     /// </exception>
     public bool IsPublishable(Type eventType) =>
         (_pubFlags & GetEventTypeMask(eventType)) != 0;

@@ -283,7 +283,14 @@ public class TimeAndSale : MarketEvent, ITimeSeriesEvent
     /// </summary>
     /// <returns>The string representation.</returns>
     public override string ToString() =>
-        "TimeAndSale{" + StringUtil.EncodeNullableString(EventSymbol) +
+        "TimeAndSale{" + BaseFieldsToString() + "}";
+
+    /// <summary>
+    /// Returns string representation of this time and sale fields.
+    /// </summary>
+    /// <returns>The string representation.</returns>
+    protected string BaseFieldsToString() =>
+        StringUtil.EncodeNullableString(EventSymbol) +
         ", eventTime=" + TimeFormat.Default.WithMillis().Format(EventTime) +
         ", eventFlags=0x" + EventFlags.ToString("x", CultureInfo.InvariantCulture) +
         ", time=" + TimeFormat.Default.WithMillis().Format(Time) +
@@ -303,6 +310,5 @@ public class TimeAndSale : MarketEvent, ITimeSeriesEvent
         ", validTick=" + IsValidTick +
         ", type=" + Type +
         (Buyer == null ? string.Empty : ", buyer='" + Buyer + "'") +
-        (Seller == null ? string.Empty : ", seller='" + Seller + "'") +
-        "}";
+        (Seller == null ? string.Empty : ", seller='" + Seller + "'");
 }

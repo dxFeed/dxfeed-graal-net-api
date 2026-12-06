@@ -131,17 +131,17 @@ public enum EventCodeNative
     TextConfiguration,
 
     /// <summary>
-    /// <b>Not implemented yet.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Custom.NuamOrder"/>.
     /// </summary>
     NuamOrder,
 
     /// <summary>
-    /// <b>Not implemented yet.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Custom.NuamTimeAndSale"/>.
     /// </summary>
     NuamTimeAndSale,
 
     /// <summary>
-    /// <b>Not implemented yet.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Custom.NuamTrade"/>.
     /// </summary>
     NuamTrade,
 

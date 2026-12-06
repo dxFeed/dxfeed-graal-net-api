@@ -5,6 +5,7 @@
 // </copyright>
 
 using System.Reflection;
+using DxFeed.Graal.Net.Events.Custom;
 using DxFeed.Graal.Net.Events.Market;
 
 namespace DxFeed.Graal.Net.Tests.Events.Market;
@@ -113,8 +114,7 @@ public class OrderSourceTest
         });
     }
 
-    // NuamOrder (0x20) has no event type in the .NET API, so IsPublishable cannot show this flag; read the flags
-    // directly to keep the Java values.
+    // Read the flags directly to keep the Java values, NuamOrder (0x20) and OrderImbalance (0x40) included.
     [TestCase("DEFAULT", 0x7F)]
     [TestCase("NTV", 0x51)]
     [TestCase("ARCA", 0x41)]
@@ -140,6 +140,20 @@ public class OrderSourceTest
             Assert.That(OrderSource.ValueOf("nuam").IsPublishable(typeof(OrderImbalance)), Is.False);
             Assert.That(OrderSource.GetEventTypeMask(typeof(OrderImbalance)), Is.EqualTo(0x40));
             Assert.Throws<ArgumentException>(() => OrderSource.GetEventTypeMask(typeof(Quote)));
+        });
+    }
+
+    // In Java the NuamOrder events are publishable on DEFAULT, NUAM and nuam only.
+    [Test]
+    public void NuamOrder_IsPublishableOnTheJavaSourcesOnly()
+    {
+        var publishable = JavaSources.Select(s => (string)s[0]!)
+            .Where(name => OrderSource.ValueOf(name).IsPublishable(typeof(NuamOrder)));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(publishable, Is.EquivalentTo(new[] { "DEFAULT", "NUAM", "nuam" }));
+            Assert.That(OrderSource.GetEventTypeMask(typeof(NuamOrder)), Is.EqualTo(0x20));
         });
     }
 
