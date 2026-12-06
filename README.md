@@ -721,6 +721,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [TextConfiguration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextConfiguration.html)
   is a configuration event with a text payload
 
+- [x] [Configuration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Configuration.html)
+  is a configuration event with an application-specific attachment, received in .NET as a string
+
 - [ ] [NuamOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamOrder.html),
   [NuamTimeAndSale](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTimeAndSale.html) and
   [NuamTrade](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTrade.html)
