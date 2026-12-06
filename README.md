@@ -607,6 +607,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to subscribe to the Order event and handle snapshots and updates
 - [x] [MultipleMarketDepthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/MultipleMarketDepthSample)
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
+- [x] [EventModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/EventModelSample)
+  demonstrates how to keep the daily candles and the orders of a symbol in the list models `TimeSeriesEventModel`
+  and `IndexedEventModel`
 
 ### Schedule
 
@@ -765,6 +768,12 @@ messages; the log of the native library on stderr is not filtered and may still 
 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener
+
+- [x] [IndexedEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.IndexedEventModel-1.html)
+  is a list of indexed events (such as orders) of a symbol that applies snapshots, transactions and removals
+
+- [x] [TimeSeriesEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.TimeSeriesEventModel-1.html)
+  is a list of time series events (such as candles) of a symbol from a time
 
 - [x] [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance
