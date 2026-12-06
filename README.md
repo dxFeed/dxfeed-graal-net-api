@@ -587,6 +587,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
 - [x] [FileParserSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/FileParserSample)
   demonstrates how to read events from a tape file
+- [x] [TapeWriterSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/TapeWriterSample)
+  demonstrates how to write QD records to a tape file with the tape writer of the native SDK, without an endpoint
 - [x] [WriteTapeFileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/WriteTapeFileSample)
   demonstrates how to write events to a tape file
 
@@ -607,6 +609,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
 - [x] [OrderBookModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/OrderBookModelSample)
   demonstrates how to use the `OrderBookModel` to build the order book of a symbol with a filter and a lot size
+- [x] [EventModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/EventModelSample)
+  demonstrates how to keep the daily candles and the orders of a symbol in the list models `TimeSeriesEventModel`
+  and `IndexedEventModel`
 
 ### Schedule
 
@@ -711,6 +716,10 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [TextMessage](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextMessage.html)
   is a message event with a text payload: it is neither lasting nor indexed, so the messages are never conflated
 
+- [x] [Message](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Message.html)
+  is a message event with an application-specific attachment, a string in this API: like `TextMessage`, it is never
+  conflated
+
 - [x] [OtcMarketsOrder](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OtcMarketsOrder.html)
   represents an extension of `Order` for the symbols traded on the OTC Markets
 
@@ -722,6 +731,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 
 - [x] [TextConfiguration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextConfiguration.html)
   is a configuration event with a text payload
+
+- [x] [Configuration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Configuration.html)
+  is a configuration event with an application-specific attachment, received in .NET as a string
 
 - [ ] [NuamOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamOrder.html),
   [NuamTimeAndSale](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTimeAndSale.html) and
@@ -761,6 +773,12 @@ messages; the log of the native library on stderr is not filtered and may still 
 
 - [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
   builds the order book of a symbol from its composite, regional, aggregate and individual orders
+
+- [x] [IndexedEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.IndexedEventModel-1.html)
+  is a list of indexed events (such as orders) of a symbol that applies snapshots, transactions and removals
+
+- [x] [TimeSeriesEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.TimeSeriesEventModel-1.html)
+  is a list of time series events (such as candles) of a symbol from a time
 
 - [x] [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance

@@ -65,12 +65,12 @@ public enum EventCodeNative
     TradeETH,
 
     /// <summary>
-    /// <b>Not implemented.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.Configuration"/>.
     /// </summary>
     Configuration,
 
     /// <summary>
-    /// <b>Not implemented.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.Message"/>.
     /// </summary>
     Message,
 

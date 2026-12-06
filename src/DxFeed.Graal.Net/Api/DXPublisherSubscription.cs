@@ -7,7 +7,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Threading;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Publisher;
@@ -53,19 +52,13 @@ namespace DxFeed.Graal.Net.Api;
 /// A handler is referenced by the native library until it is removed or the endpoint is closed.
 /// </para>
 /// <para>
-/// When <see cref="DXEndpoint.Close"/> is called from a handler of any publisher subscription, it does not wait for
-/// the handlers in progress on other threads, which may still end after it returns.
+/// <see cref="DXEndpoint.Close"/> waits for the handlers in progress on other threads to return, also when it is
+/// called from a handler or a listener: do not wait in a handler for a thread that may close the endpoint.
+/// A handler of this subscription may close the endpoint itself.
 /// </para>
 /// </remarks>
 public sealed class DXPublisherSubscription : IObservableSubscription
 {
-    /// <summary>
-    /// The number of callbacks of publisher subscriptions on the current thread. A thread inside a callback neither
-    /// waits for other callbacks nor releases a native listener.
-    /// </summary>
-    [ThreadStatic]
-    private static int _callbackDepthOfThread;
-
     /// <summary>
     /// The native subscription, or <c>null</c> for a subscription created closed.
     /// </summary>
@@ -81,27 +74,15 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     private readonly object _stateLock = new();
 
     /// <summary>
-    /// The native change listeners of the handlers, in the order they were added. Guarded by <see cref="_stateLock"/>.
+    /// The native change listeners of the handlers. Works under <see cref="_stateLock"/>.
     /// </summary>
-    private readonly List<ChangeListenerHandle> _changeListeners = new();
-
-    /// <summary>
-    /// The change listeners whose native addition is in progress. Their release belongs to
-    /// <see cref="AddChangeHandler"/>: the native call still uses them, so <c>-=</c> and <see cref="Close"/> only
-    /// deactivate them. Guarded by <see cref="_stateLock"/>.
-    /// </summary>
-    private readonly List<ChangeListenerHandle> _addingChangeListeners = new();
+    private readonly ChangeListenerRegistry _changeListeners;
 
     /// <summary>
     /// Whether <see cref="Close"/> has started: no callback starts after it and nothing can be added.
     /// Guarded by <see cref="_stateLock"/>.
     /// </summary>
     private bool _closed;
-
-    /// <summary>
-    /// The number of callbacks of this subscription in progress. Guarded by <see cref="_stateLock"/>.
-    /// </summary>
-    private int _callbacksInFlight;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DXPublisherSubscription"/> class.
@@ -113,6 +94,15 @@ public sealed class DXPublisherSubscription : IObservableSubscription
         _eventTypes = ImmutableHashSet.Create(eventType);
         _handle = handle;
         _closed = handle == null;
+        _changeListeners = new ChangeListenerRegistry(
+            _stateLock,
+            this,
+            () => _closed,
+            _ => !_closed,
+            TryEnterNative,
+            ExitNative,
+            listener => _handle!.AddChangeListener(listener),
+            listener => _handle!.RemoveChangeListener(listener));
     }
 
     /// <summary>
@@ -127,8 +117,8 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     /// </remarks>
     public event EventHandler<SymbolsChangedEventArgs>? SymbolsAdded
     {
-        add => AddChangeHandler(ChangeListenerKind.SymbolsAdded, value);
-        remove => RemoveChangeHandler(ChangeListenerKind.SymbolsAdded, value);
+        add => _changeListeners.Add(ChangeListenerKind.SymbolsAdded, value);
+        remove => _changeListeners.Remove(ChangeListenerKind.SymbolsAdded, value);
     }
 
     /// <summary>
@@ -137,8 +127,8 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     /// </summary>
     public event EventHandler<SymbolsChangedEventArgs>? SymbolsRemoved
     {
-        add => AddChangeHandler(ChangeListenerKind.SymbolsRemoved, value);
-        remove => RemoveChangeHandler(ChangeListenerKind.SymbolsRemoved, value);
+        add => _changeListeners.Add(ChangeListenerKind.SymbolsRemoved, value);
+        remove => _changeListeners.Remove(ChangeListenerKind.SymbolsRemoved, value);
     }
 
     /// <summary>
@@ -151,8 +141,8 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     /// </remarks>
     public event EventHandler? SubscriptionClosed
     {
-        add => AddChangeHandler(ChangeListenerKind.SubscriptionClosed, value);
-        remove => RemoveChangeHandler(ChangeListenerKind.SubscriptionClosed, value);
+        add => _changeListeners.Add(ChangeListenerKind.SubscriptionClosed, value);
+        remove => _changeListeners.Remove(ChangeListenerKind.SubscriptionClosed, value);
     }
 
     /// <summary>
@@ -204,8 +194,7 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     /// </summary>
     internal void Close()
     {
-        List<ChangeListenerHandle> changeListeners;
-        List<ChangeListenerHandle> releasable;
+        ChangeListenerRegistry.DetachedListeners detached;
         lock (_stateLock)
         {
             if (_closed)
@@ -214,92 +203,13 @@ public sealed class DXPublisherSubscription : IObservableSubscription
             }
 
             _closed = true;
-            changeListeners = new List<ChangeListenerHandle>(_changeListeners);
-            _changeListeners.Clear();
-
-            // AddChangeHandler releases the listeners whose native addition is in progress.
-            releasable = changeListeners.FindAll(l => !ContainsSame(_addingChangeListeners, l));
+            detached = _changeListeners.DetachAll();
         }
 
-        foreach (var listener in changeListeners)
-        {
-            listener.Deactivate();
-        }
-
-        WaitForCallbacksOnOtherThreads();
-        ReleaseChangeListenersOutsideCallbacks(releasable);
+        _changeListeners.FinishClose(detached);
 
         // A native call in progress holds a reference to the handle (TryEnterNative): the release waits for it.
         _handle?.Dispose();
-    }
-
-    /// <summary>
-    /// Releases the native change listeners. On a thread inside a callback, it passes them to the thread pool, so that
-    /// a listener is never released inside its own callback and the thread does not wait for other callbacks.
-    /// </summary>
-    /// <param name="changeListeners">The listeners, taken out of <see cref="_changeListeners"/> and deactivated.</param>
-    private static void ReleaseChangeListenersOutsideCallbacks(List<ChangeListenerHandle> changeListeners)
-    {
-        if (changeListeners.Count == 0)
-        {
-            return;
-        }
-
-        if (_callbackDepthOfThread == 0)
-        {
-            ReleaseChangeListeners(changeListeners);
-            return;
-        }
-
-        ThreadPool.QueueUserWorkItem(_ => ReleaseChangeListeners(changeListeners));
-    }
-
-    /// <summary>
-    /// Releases the native change listeners. Must be called without <see cref="_stateLock"/>.
-    /// </summary>
-    /// <param name="changeListeners">The listeners.</param>
-    private static void ReleaseChangeListeners(List<ChangeListenerHandle> changeListeners)
-    {
-        foreach (var listener in changeListeners)
-        {
-            try
-            {
-                listener.ReleaseAndFree();
-            }
-            catch (Exception e)
-            {
-                // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when a subscription change listener is released: {e}");
-            }
-        }
-    }
-
-    /// <summary>
-    /// Returns whether the list holds this very listener. <see cref="ChangeListenerHandle"/> compares by a native
-    /// call, so lists of listeners are searched by reference.
-    /// </summary>
-    /// <param name="listeners">The list.</param>
-    /// <param name="listener">The listener.</param>
-    /// <returns><c>true</c> if the list holds the listener.</returns>
-    private static bool ContainsSame(List<ChangeListenerHandle> listeners, ChangeListenerHandle listener) =>
-        listeners.Exists(l => ReferenceEquals(l, listener));
-
-    /// <summary>
-    /// Removes this very listener from the list.
-    /// </summary>
-    /// <param name="listeners">The list.</param>
-    /// <param name="listener">The listener.</param>
-    /// <returns><c>true</c> if the list held the listener.</returns>
-    private static bool RemoveSame(List<ChangeListenerHandle> listeners, ChangeListenerHandle listener)
-    {
-        var index = listeners.FindIndex(l => ReferenceEquals(l, listener));
-        if (index < 0)
-        {
-            return false;
-        }
-
-        listeners.RemoveAt(index);
-        return true;
     }
 
     /// <summary>
@@ -327,249 +237,4 @@ public sealed class DXPublisherSubscription : IObservableSubscription
     /// </summary>
     private void ExitNative() =>
         _handle!.DangerousRelease();
-
-    /// <summary>
-    /// Starts a callback, unless the subscription is closed.
-    /// </summary>
-    /// <returns><c>false</c> if the callback must be dropped; then do not call <see cref="ExitCallback"/>.</returns>
-    private bool TryEnterCallback()
-    {
-        lock (_stateLock)
-        {
-            if (_closed)
-            {
-                return false;
-            }
-
-            ++_callbacksInFlight;
-        }
-
-        ++_callbackDepthOfThread;
-        return true;
-    }
-
-    /// <summary>
-    /// Ends a callback started by <see cref="TryEnterCallback"/>.
-    /// </summary>
-    private void ExitCallback()
-    {
-        --_callbackDepthOfThread;
-        lock (_stateLock)
-        {
-            if (--_callbacksInFlight == 0)
-            {
-                Monitor.PulseAll(_stateLock);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Waits for the callbacks of this subscription in progress, unless the current thread is inside a callback.
-    /// Called after <see cref="_closed"/> is set, so no callback starts meanwhile.
-    /// </summary>
-    private void WaitForCallbacksOnOtherThreads()
-    {
-        if (_callbackDepthOfThread != 0)
-        {
-            return;
-        }
-
-        lock (_stateLock)
-        {
-            while (_callbacksInFlight > 0)
-            {
-                Monitor.Wait(_stateLock);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Creates the function that a native change listener calls: it invokes the handler through the callback gate.
-    /// </summary>
-    /// <param name="kind">The kind of the event.</param>
-    /// <param name="handler">The handler.</param>
-    /// <returns>The function.</returns>
-    private Action<ISet<object>?> CreateNotify(ChangeListenerKind kind, Delegate handler) =>
-        symbols =>
-        {
-            if (!TryEnterCallback())
-            {
-                return;
-            }
-
-            try
-            {
-                if (kind == ChangeListenerKind.SubscriptionClosed)
-                {
-                    ((EventHandler)handler)(this, EventArgs.Empty);
-                }
-                else
-                {
-                    ((EventHandler<SymbolsChangedEventArgs>)handler)(
-                        this,
-                        new SymbolsChangedEventArgs(symbols ?? ImmutableHashSet<object>.Empty));
-                }
-            }
-            finally
-            {
-                ExitCallback();
-            }
-        };
-
-    /// <summary>
-    /// Adds a handler of a change event: creates its native listener, records it and adds it to the subscription.
-    /// The listener is recorded before the native call, because the SDK notifies it of the existing symbols during
-    /// that call and the handler may remove itself there. Does nothing on a closed subscription.
-    /// </summary>
-    /// <param name="kind">The kind of the event.</param>
-    /// <param name="handler">The handler; <c>null</c> is ignored.</param>
-    private void AddChangeHandler(ChangeListenerKind kind, Delegate? handler)
-    {
-        if (handler == null || !TryEnterNative())
-        {
-            return;
-        }
-
-        try
-        {
-            var listener = ChangeListenerHandle.Create(kind, handler, CreateNotify(kind, handler));
-            lock (_stateLock)
-            {
-                if (_closed)
-                {
-                    listener.ReleaseAndFree();
-                    return;
-                }
-
-                _changeListeners.Add(listener);
-                _addingChangeListeners.Add(listener);
-            }
-
-            var added = false;
-            try
-            {
-                _handle!.AddChangeListener(listener);
-                added = true;
-            }
-            finally
-            {
-                bool recorded;
-                bool closed;
-                lock (_stateLock)
-                {
-                    RemoveSame(_addingChangeListeners, listener);
-                    if (added)
-                    {
-                        recorded = ContainsSame(_changeListeners, listener);
-                    }
-                    else
-                    {
-                        RemoveSame(_changeListeners, listener);
-                        recorded = false;
-                    }
-
-                    closed = _closed;
-                }
-
-                // Otherwise the add failed, or -= or Close() took the listener during the native call and left its
-                // release here.
-                if (!recorded)
-                {
-                    RemoveAndReleaseAfterAdd(listener, added && !closed);
-                }
-            }
-        }
-        finally
-        {
-            ExitNative();
-        }
-    }
-
-    /// <summary>
-    /// Releases a listener that <c>-=</c> or <see cref="Close"/> took out during its native addition, or whose
-    /// addition failed. Called while <see cref="AddChangeHandler"/> holds the reference to the native handle.
-    /// </summary>
-    /// <param name="listener">The listener.</param>
-    /// <param name="removeNatively">
-    /// Whether to remove it from the open subscription first: <c>-=</c> took it before the SDK had it.
-    /// Its <c>subscriptionClosed</c> notification is dropped.
-    /// </param>
-    private void RemoveAndReleaseAfterAdd(ChangeListenerHandle listener, bool removeNatively)
-    {
-        listener.Deactivate();
-        try
-        {
-            if (removeNatively)
-            {
-                _handle!.RemoveChangeListener(listener);
-            }
-        }
-        finally
-        {
-            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
-        }
-    }
-
-    /// <summary>
-    /// Removes the most recently added listener of the handler of a change event. The listener is deactivated before
-    /// its native removal, so the <c>subscriptionClosed</c> notification of the removal does not reach the handler.
-    /// </summary>
-    /// <param name="kind">The kind of the event.</param>
-    /// <param name="handler">The handler; <c>null</c> is ignored.</param>
-    private void RemoveChangeHandler(ChangeListenerKind kind, Delegate? handler)
-    {
-        if (handler == null)
-        {
-            return;
-        }
-
-        ChangeListenerHandle? listener = null;
-        var adding = false;
-        lock (_stateLock)
-        {
-            for (var i = _changeListeners.Count - 1; i >= 0; --i)
-            {
-                var candidate = _changeListeners[i];
-                if (candidate.Kind == kind && candidate.Handler.Equals(handler))
-                {
-                    listener = candidate;
-                    _changeListeners.RemoveAt(i);
-                    adding = ContainsSame(_addingChangeListeners, candidate);
-                    break;
-                }
-            }
-        }
-
-        if (listener == null)
-        {
-            return;
-        }
-
-        listener.Deactivate();
-
-        // The native addition is in progress (a handler that removes itself during the replay of the existing
-        // symbols): AddChangeHandler removes and releases the listener after it.
-        if (adding)
-        {
-            return;
-        }
-
-        var useNative = TryEnterNative();
-        try
-        {
-            if (useNative)
-            {
-                _handle!.RemoveChangeListener(listener);
-            }
-        }
-        finally
-        {
-            if (useNative)
-            {
-                ExitNative();
-            }
-
-            ReleaseChangeListenersOutsideCallbacks(new List<ChangeListenerHandle> { listener });
-        }
-    }
 }
