@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Native.Events.Candles;
+using DxFeed.Graal.Net.Native.Events.Custom;
 using DxFeed.Graal.Net.Native.Events.Market;
 using DxFeed.Graal.Net.Native.Events.Misc;
 using DxFeed.Graal.Net.Native.Events.Options;
@@ -47,6 +48,9 @@ internal static class EventMapper
     private static readonly TextConfigurationMapper TextConfigurationMapper = new();
     private static readonly MarketMakerMapper MarketMakerMapper = new();
     private static readonly OrderImbalanceMapper OrderImbalanceMapper = new();
+    private static readonly NuamOrderMapper NuamOrderMapper = new();
+    private static readonly NuamTimeAndSaleMapper NuamTimeAndSaleMapper = new();
+    private static readonly NuamTradeMapper NuamTradeMapper = new();
 
     /// <summary>
     /// Creates a specific collection of <see cref="IEventType"/> from a <see cref="ListNative{T}"/> unsafe pointer.
@@ -186,6 +190,9 @@ internal static class EventMapper
             EventCodeNative.TextConfiguration => TextConfigurationMapper,
             EventCodeNative.MarketMaker => MarketMakerMapper,
             EventCodeNative.OrderImbalance => OrderImbalanceMapper,
+            EventCodeNative.NuamOrder => NuamOrderMapper,
+            EventCodeNative.NuamTimeAndSale => NuamTimeAndSaleMapper,
+            EventCodeNative.NuamTrade => NuamTradeMapper,
             EventCodeNative.DailyCandle => DailyCandleMapper,
             EventCodeNative.OrderBase => throw new NotImplementedException(),
             EventCodeNative.Configuration => ConfigurationMapper,
