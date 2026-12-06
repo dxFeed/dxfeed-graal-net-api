@@ -39,6 +39,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
     * [Authentication](#authentication)
 - [Tools](#tools)
+    * [Diagnose](#diagnose)
     * [NetTest](#nettest)
 - [Samples](#samples)
 - [Current State](#current-state)
@@ -460,6 +461,9 @@ the [requirements](#requirements) of the library (on macOS, for example).
 
 The tools:
 
+* [Diagnose](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Diagnose/DiagnoseTool.cs)
+  checks the way to the data of an address step by step (DNS, TCP, the endpoint, the events) and prints a verdict with a
+  hint: the first step when there is no data; see [Diagnose](#diagnose) below
 * [Connect](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Connect/ConnectTool.cs)
   connects to the specified address(es) and subscribes to the specified events with the specified symbol
 * [Dump](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/Dump/DumpTool.cs)
@@ -485,6 +489,36 @@ To run tools on macOS, it may be necessary to unquarantine them:
 ```
 sudo /usr/bin/xattr -r -d com.apple.quarantine <directory_with_tools>
 ```
+
+### Diagnose
+
+When there is no data, start with `Tools Diagnose`: it checks the way to the data of an address step by step and prints
+a verdict, as the Diagnose tools of the C++, Go and Rust APIs do.
+
+```shell
+Tools Diagnose demo.dxfeed.com:7300 Quote,Trade AAPL,IBM --report diagnose.txt
+```
+
+It prints the versions (API, Graal Native SDK, QD, platform), resolves each host of the address to its IP addresses
+and tries a TCP connect to each, connects an endpoint and prints its states and connection errors, subscribes for 10
+seconds (`--duration <seconds>`, from 1 to 3600) and prints the first events of each type, their flags, the number of
+events per type, the time of the last event per symbol and the receive time minus the event time. The verdict:
+
+- `DATA`: the events came for all types and symbols; `PARTIAL DATA`: for some of them (the others are listed);
+- `CONNECTED, NO DATA`: connected, but no events: likely not entitled or not in the endpoint filter; check the endpoint
+  IPF (a symbol that does not trade now is silent too);
+- `CANNOT CONNECT`: with the last connection error; `CANNOT RESOLVE`: the host name does not resolve.
+
+`--compare <address2>` runs the same check for a second address and compares the two. `--report <file>` writes the
+output to a file that can be attached to a question to the support. `-p <key=value,...>` sets the properties of the
+endpoint. The exit code is 0 for `DATA`, 2 for `PARTIAL DATA`, 3 for `CONNECTED, NO DATA`, 4 for `CANNOT CONNECT`, 5 for
+`CANNOT RESOLVE` (with `--compare`, the worse of the two) and 1 for a wrong argument or an error.
+
+Logins, user names, passwords and tokens are hidden (`***`) in the output, the report and the messages: the values of
+`login`, `user`, `auth`, the keys that end with `password`, `token`, `secret` and the like, `user:password@` before a
+host, and the credentials of the addresses and the properties wherever they occur. An error is named by its type (a
+socket error code, the Java class of a connection error), never by the message of an exception. The log of the native
+library goes to stderr as before and is not a part of the report.
 
 ### NetTest
 
@@ -587,6 +621,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
 - [x] [FileParserSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/FileParserSample)
   demonstrates how to read events from a tape file
+- [x] [TapeWriterSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/TapeWriterSample)
+  demonstrates how to write QD records to a tape file with the tape writer of the native SDK, without an endpoint
 - [x] [WriteTapeFileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/WriteTapeFileSample)
   demonstrates how to write events to a tape file
 
@@ -605,6 +641,11 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to subscribe to the Order event and handle snapshots and updates
 - [x] [MultipleMarketDepthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/MultipleMarketDepthSample)
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
+- [x] [OrderBookModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/OrderBookModelSample)
+  demonstrates how to use the `OrderBookModel` to build the order book of a symbol with a filter and a lot size
+- [x] [EventModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/EventModelSample)
+  demonstrates how to keep the daily candles and the orders of a symbol in the list models `TimeSeriesEventModel`
+  and `IndexedEventModel`
 - [x] [SimpleOrderBookSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/SimpleOrderBookSample)
   demonstrates how to build an order book of a symbol and an order source from the `Order` events of
   `IndexedTxModel` and print its top levels with the scope of each order
@@ -712,6 +753,10 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [TextMessage](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextMessage.html)
   is a message event with a text payload: it is neither lasting nor indexed, so the messages are never conflated
 
+- [x] [Message](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Message.html)
+  is a message event with an application-specific attachment, a string in this API: like `TextMessage`, it is never
+  conflated
+
 - [x] [OtcMarketsOrder](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OtcMarketsOrder.html)
   represents an extension of `Order` for the symbols traded on the OTC Markets
 
@@ -723,6 +768,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 
 - [x] [TextConfiguration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextConfiguration.html)
   is a configuration event with a text payload
+
+- [x] [Configuration](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Configuration.html)
+  is a configuration event with an application-specific attachment, received in .NET as a string
 
 - [ ] [NuamOrder](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamOrder.html),
   [NuamTimeAndSale](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/event/custom/NuamTimeAndSale.html) and
@@ -760,6 +808,15 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener
 
+- [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
+  builds the order book of a symbol from its composite, regional, aggregate and individual orders
+
+- [x] [IndexedEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.IndexedEventModel-1.html)
+  is a list of indexed events (such as orders) of a symbol that applies snapshots, transactions and removals
+
+- [x] [TimeSeriesEventModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.TimeSeriesEventModel-1.html)
+  is a list of time series events (such as candles) of a symbol from a time
+
 - [x] [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance
 - [x] [GetTimeSeriesPromise](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getTimeSeriesPromise-java.lang.Class-java.lang.Object-long-long-)
@@ -773,6 +830,10 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [InstrumentProfileReader](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Ipf.InstrumentProfileReader.html)
   reads
   instrument profiles from the stream using Instrument Profile Format (IPF)
+
+- [x] [InstrumentProfileWriter](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Ipf.InstrumentProfileWriter.html)
+  writes instrument profiles to a file or a stream using Instrument Profile Format (IPF), compressed with gzip or zip
+  by the file name
 
 - [x] [InstrumentProfileCollector](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Ipf.Live.InstrumentProfileCollector.html)
   collects instrument profile updates and provides the live instrument profiles list

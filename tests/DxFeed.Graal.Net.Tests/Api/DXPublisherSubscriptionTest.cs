@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Runtime.CompilerServices;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
@@ -380,6 +381,200 @@ public class DXPublisherSubscriptionTest
             "Expected a time series symbol of A");
         var symbol = added.Snapshot().OfType<TimeSeriesSubscriptionSymbol<object>>().First();
         Assert.That(symbol.FromTime, Is.EqualTo(fromTime));
+    }
+
+    [Test]
+    public void EndpointCloseWaitsForAHandlerCallInProgress()
+    {
+        var endpoint = DXEndpoint.Create(LocalHub);
+        var subscription = endpoint.GetPublisher().GetSubscription(typeof(Profile));
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var calls = 0;
+        var closeReturned = false;
+        var invokedAfterClose = 0;
+
+        // No symbols are subscribed yet, so the handler gets no replay: its first call is a change notification.
+        subscription.SymbolsAdded += (_, _) =>
+        {
+            if (Volatile.Read(ref closeReturned))
+            {
+                Interlocked.Increment(ref invokedAfterClose);
+            }
+
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                entered.Set();
+                release.Wait(Timeout);
+            }
+        };
+        var feedSub = Subscribe(endpoint, "A");
+        Assert.That(entered.Wait(Timeout), Is.True, "The handler was not called");
+
+        var closing = Task.Run(endpoint.Close);
+
+        Assert.That(closing.Wait(Quiet), Is.False, "Close returned during a handler call");
+        release.Set();
+        Assert.That(closing.Wait(Timeout), Is.True, "Close did not return after the handler call");
+        Volatile.Write(ref closeReturned, true);
+        feedSub.AddSymbols("B");
+        Thread.Sleep(Quiet);
+        Assert.That(Volatile.Read(ref invokedAfterClose), Is.Zero, "A handler was called after Close");
+        feedSub.Dispose();
+    }
+
+    [Test]
+    public void HandlerRemovalsRacingEndpointCloseAreSafe()
+    {
+        var endpoint = DXEndpoint.Create(LocalHub);
+        var subscription = endpoint.GetPublisher().GetSubscription(typeof(Profile));
+        var feedSub = Subscribe(endpoint, "A");
+        var closeReturned = false;
+        var invokedAfterClose = 0;
+        var errors = new List<Exception>();
+        EventHandler<SymbolsChangedEventArgs> handler = (_, _) =>
+        {
+            if (Volatile.Read(ref closeReturned))
+            {
+                Interlocked.Increment(ref invokedAfterClose);
+            }
+        };
+        for (var i = 0; i < 200; ++i)
+        {
+            subscription.SymbolsAdded += handler;
+        }
+
+        using var start = new Barrier(5);
+        var removers = Enumerable.Range(0, 4).Select(_ => new Thread(() =>
+        {
+            start.SignalAndWait();
+            try
+            {
+                for (var i = 0; i < 50; ++i)
+                {
+                    subscription.SymbolsAdded -= handler;
+                }
+            }
+            catch (Exception e)
+            {
+                lock (errors)
+                {
+                    errors.Add(e);
+                }
+            }
+        })).ToList();
+        removers.ForEach(t => t.Start());
+
+        start.SignalAndWait();
+        endpoint.Close();
+        Volatile.Write(ref closeReturned, true);
+
+        Assert.That(removers.TrueForAll(t => t.Join(Timeout)), Is.True, "Expected the removers to finish");
+        feedSub.AddSymbols("B");
+        Thread.Sleep(Quiet);
+        Assert.Multiple(() =>
+        {
+            Assert.That(errors, Is.Empty);
+            Assert.That(Volatile.Read(ref invokedAfterClose), Is.Zero);
+            Assert.That(subscription.IsClosed, Is.True);
+        });
+        feedSub.Dispose();
+    }
+
+    [Test]
+    public void HandlerThatClosesTheEndpointIsReleased()
+    {
+        var endpoint = DXEndpoint.Create(LocalHub);
+        var subscription = endpoint.GetPublisher().GetSubscription(typeof(Profile));
+
+        var weak = AddHandlerThatClosesTheEndpoint(endpoint, subscription);
+        var feedSub = Subscribe(endpoint, "A");
+
+        // The listener of the handler is released on the thread pool, after its callback returns.
+        Assert.That(() => IsCollected(weak), Is.True.After(10000, 50), "The handler is still referenced");
+        Assert.That(subscription.IsClosed, Is.True);
+        feedSub.Dispose();
+    }
+
+    [Test]
+    public void FeedSubscriptionCloseFromAPublisherHandlerDoesNotWaitForItsListeners()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        var publisher = endpoint.GetPublisher();
+        var quotes = publisher.GetSubscription(typeof(Quote));
+        var subscribedQuotes = new SymbolCollector();
+        quotes.SymbolsAdded += subscribedQuotes.OnChanged;
+        using var quoteSub = endpoint.GetFeed().CreateSubscription(typeof(Quote));
+        quoteSub.AddSymbols("B");
+        Assert.That(subscribedQuotes.WaitFor("B"), Is.True, "The quote subscription did not reach the publisher");
+
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        using var closed = new ManualResetEventSlim();
+        var listenerThread = 0;
+        var handlerThread = 0;
+        var profileSub = endpoint.GetFeed().CreateSubscription(typeof(Profile));
+
+        // The first call blocks until the subscription is closed, longer than the test waits for the close.
+        profileSub.AddEventListener(_ =>
+        {
+            if (Interlocked.CompareExchange(ref listenerThread, Environment.CurrentManagedThreadId, 0) == 0)
+            {
+                entered.Set();
+                release.Wait(Timeout + Timeout);
+            }
+        });
+        profileSub.AddSymbols("A");
+        publisher.PublishEvents(new Profile("A"));
+        Assert.That(entered.Wait(Timeout), Is.True, "The listener was not called");
+
+        // The replay of the subscribed quotes runs the handler on the adding thread, inside a callback of another
+        // kind of subscription, so the close does not wait for the listener on the other thread.
+        var closing = Task.Run(() => quotes.SymbolsAdded += (_, _) =>
+        {
+            if (Interlocked.CompareExchange(ref handlerThread, Environment.CurrentManagedThreadId, 0) == 0)
+            {
+                profileSub.Close();
+                closed.Set();
+            }
+        });
+
+        var closedInTime = closed.Wait(Timeout);
+        release.Set();
+        Assert.That(closing.Wait(Timeout + Timeout), Is.True, "The publisher handler did not return");
+        profileSub.Dispose();
+        Assert.Multiple(() =>
+        {
+            Assert.That(closedInTime, Is.True, "Close from a publisher handler waited for a feed listener");
+            Assert.That(handlerThread, Is.Not.EqualTo(listenerThread), "The callbacks ran on one thread");
+            Assert.That(profileSub.IsClosed, Is.True);
+        });
+    }
+
+    /// <summary>
+    /// Adds a handler that closes the endpoint and a second handler whose target the test watches.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference AddHandlerThatClosesTheEndpoint(
+        DXEndpoint endpoint,
+        DXPublisherSubscription subscription)
+    {
+        var target = new SymbolCollector();
+        subscription.SymbolsAdded += (_, _) => endpoint.Close();
+        subscription.SymbolsRemoved += target.OnChanged;
+        return new WeakReference(target);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static bool IsCollected(WeakReference weak)
+    {
+        for (var i = 0; i < 10 && weak.IsAlive; ++i)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+
+        return !weak.IsAlive;
     }
 
     /// <summary>

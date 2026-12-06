@@ -34,6 +34,7 @@ internal static class EventMapper
     private static readonly TheoPriceMapper TheoPriceMapper = new();
     private static readonly TradeMapper TradeMapper = new();
     private static readonly TradeETHMapper TradeETHMapper = new();
+    private static readonly ConfigurationMapper ConfigurationMapper = new();
     private static readonly TimeAndSaleMapper TimeAndSaleMapper = new();
     private static readonly OrderMapper OrderMapper = new();
     private static readonly AnalyticOrderMapper AnalyticOrderMapper = new();
@@ -42,6 +43,7 @@ internal static class EventMapper
     private static readonly SeriesMapper SeriesMapper = new();
     private static readonly OptionSaleMapper OptionSaleMapper = new();
     private static readonly TextMessageMapper TextMessageMapper = new();
+    private static readonly MessageMapper MessageMapper = new();
     private static readonly TextConfigurationMapper TextConfigurationMapper = new();
     private static readonly MarketMakerMapper MarketMakerMapper = new();
     private static readonly OrderImbalanceMapper OrderImbalanceMapper = new();
@@ -186,8 +188,8 @@ internal static class EventMapper
             EventCodeNative.OrderImbalance => OrderImbalanceMapper,
             EventCodeNative.DailyCandle => DailyCandleMapper,
             EventCodeNative.OrderBase => throw new NotImplementedException(),
-            EventCodeNative.Configuration =>throw new NotImplementedException(),
-            EventCodeNative.Message => throw new NotImplementedException(),
+            EventCodeNative.Configuration => ConfigurationMapper,
+            EventCodeNative.Message => MessageMapper,
             EventCodeNative.OtcMarketsOrder => OtcMarketsOrderMapper,
             _ => throw new ArgumentException($"Unknown {nameof(EventCodeNative)}: {eventCode}"),
         };
