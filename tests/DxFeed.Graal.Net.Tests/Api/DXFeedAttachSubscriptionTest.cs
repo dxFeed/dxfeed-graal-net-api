@@ -750,7 +750,7 @@ public class DXFeedAttachSubscriptionTest
         new(symbol) { BidPrice = bid };
 
     private static bool IsSubscribed(DXFeed feed, string symbol) =>
-        feed.GetLasEventIfSubscribed<Quote>(symbol) != null;
+        feed.GetLastEventIfSubscribed<Quote>(symbol) != null;
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference CreateAndAttach(DXFeed feed)

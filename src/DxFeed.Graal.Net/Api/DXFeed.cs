@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -165,9 +166,9 @@ public class DXFeed
     ///
     /// <p>This method provides no way to distinguish a case when there is no subscription from the case when
     /// there is a subscription, but the event data have not arrived yet. It is recommended to use
-    /// <see cref="GetLasEventIfSubscribed{TE}"/> method
+    /// <see cref="GetLastEventIfSubscribed{TE}"/> method
     /// instead of this <c>GetLastEvent</c> method to fail-fast in case when the subscription was supposed to be
-    /// set by the logic of the code, since <see cref="GetLasEventIfSubscribed{TE}"/>
+    /// set by the logic of the code, since <see cref="GetLastEventIfSubscribed{TE}"/>
     /// method returns null when there is no subscription.</p>
     ///
     /// <p>Note, that this method does not work when <see cref="DXEndpoint"/> was created with
@@ -208,7 +209,7 @@ public class DXFeed
     /// If there is no subscription, then this method returns null.
     ///
     /// <p>If there is a subscription, but the event has not arrived from the uplink data provider,
-    /// this method returns an non-initialized event object: its <see cref="GetLastEvent{TE}"/>
+    /// this method returns a non-initialized event object: its <see cref="IEventType.EventSymbol"/>
     /// property is set to the requested symbol, but all the other properties have their default values.</p>
     ///
     /// <p>Use <see cref="GetLastEventAsync{T}"/> method
@@ -221,9 +222,22 @@ public class DXFeed
     /// <param name="symbol">The symbol.</param>
     /// <typeparam name="TE">The event type.</typeparam>
     /// <returns>The event or null if there is no subscription for the specified event type and symbol.</returns>
-    public TE? GetLasEventIfSubscribed<TE>(object symbol)
+    public TE? GetLastEventIfSubscribed<TE>(object symbol)
         where TE : ILastingEvent =>
         _feedNative.GetLastEventIfSubscribed<TE>(symbol);
+
+    /// <summary>
+    /// Returns the last event for the specified event type and symbol if there is a subscription for it.
+    /// This is the former, misspelled name of <see cref="GetLastEventIfSubscribed{TE}"/>; it behaves the same way.
+    /// </summary>
+    /// <param name="symbol">The symbol.</param>
+    /// <typeparam name="TE">The event type.</typeparam>
+    /// <returns>The event or null if there is no subscription for the specified event type and symbol.</returns>
+    [Obsolete("Use GetLastEventIfSubscribed instead. This method will be removed in the next major version.")]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public TE? GetLasEventIfSubscribed<TE>(object symbol)
+        where TE : ILastingEvent =>
+        GetLastEventIfSubscribed<TE>(symbol);
 
     /// <summary>
     /// Returns the indexed events for the specified event type, symbol and source
