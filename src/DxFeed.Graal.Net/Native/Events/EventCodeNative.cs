@@ -70,7 +70,7 @@ public enum EventCodeNative
     Configuration,
 
     /// <summary>
-    /// <b>Not implemented.</b>
+    /// <see cref="DxFeed.Graal.Net.Events.Misc.Message"/>.
     /// </summary>
     Message,
 
