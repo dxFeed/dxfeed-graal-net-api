@@ -30,7 +30,7 @@ public class MessageMapperTest
         // attachment (8). The fields of a record struct are compiler-generated, so the offset of attachment
         // is checked through memory.
         Assume.That(IntPtr.Size, Is.EqualTo(8), "The offsets are the ones of a 64-bit platform");
-        var marker = (nint)0x0102030405060708L;
+        var marker = unchecked((nint)0x0102030405060708L);
         var native = new MessageNative { Attachment = new(marker) };
         var atOffset24 = *(nint*)((byte*)&native + 24);
         var size = sizeof(MessageNative);
