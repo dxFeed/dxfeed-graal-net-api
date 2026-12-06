@@ -6,6 +6,7 @@
 
 #if NET10_0 // Real loopback runs take seconds each: once per test matrix is enough.
 
+using System.Diagnostics;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Tools.Diagnose;
@@ -49,7 +50,11 @@ public class DiagnoseLoopbackTest
             Assert.Multiple(() =>
             {
                 Assert.That(outcome.ExitCode, Is.EqualTo(0), outcome.ToString());
-                Assert.That(stdout, Does.Contain("CONNECTING -> CONNECTED"));
+                Assert.That(stdout, Does.Contain("    127.0.0.1: TCP connected in "));
+
+                // The tool prints the transitions the endpoint reports, and a fast connect may come as NOT_CONNECTED ->
+                // CONNECTED without CONNECTING in between.
+                Assert.That(stdout, Does.Match(@"(?m)^  \d{8}-\d{6}\.\d{3} (NOT_CONNECTED|CONNECTING) -> CONNECTED$"));
                 Assert.That(stdout, Does.Match(@"Quote: \d+ events, the first one \d+ ms after the connect"));
                 Assert.That(stdout, Does.Contain("Quote AAPL: "));
 
@@ -240,6 +245,7 @@ public class DiagnoseLoopbackTest
             _endpoint = DXEndpoint.NewBuilder().WithRole(DXEndpoint.Role.Publisher).Build();
             _endpoint.Connect($":{port}[bindAddr=127.0.0.1]");
             Address = $"127.0.0.1:{port}";
+            WaitUntilListening();
             _publishing = publish
                 ? Task.Run(async () =>
                 {
@@ -261,6 +267,27 @@ public class DiagnoseLoopbackTest
             _endpoint.CloseAndAwaitTermination();
             _endpoint.Dispose();
             _stop.Dispose();
+        }
+
+        // The server socket binds in the background after Connect: until it listens, the network probe of the tool
+        // is refused.
+        private void WaitUntilListening()
+        {
+            var timeout = TimeSpan.FromSeconds(10);
+            var stopwatch = Stopwatch.StartNew();
+            while (!_endpoint.GetConnectors().Any(c =>
+                       c.Kind == MessageConnectorKind.ServerSocket && c.State == MessageConnectorState.Connected))
+            {
+                if (stopwatch.Elapsed > timeout)
+                {
+                    _endpoint.CloseAndAwaitTermination();
+                    _endpoint.Dispose();
+                    _stop.Dispose();
+                    Assert.Fail($"The server socket does not listen in {timeout}");
+                }
+
+                Thread.Sleep(20);
+            }
         }
     }
 }
