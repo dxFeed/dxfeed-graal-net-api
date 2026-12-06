@@ -52,6 +52,12 @@ namespace DxFeed.Graal.Net.Models;
 /// </summary>
 public sealed class OrderBookModel : IDisposable
 {
+    /// <summary>
+    /// The first and the longest pause of the thread of the model after a poll that failed, in milliseconds.
+    /// </summary>
+    private const int MinPollErrorDelay = 10;
+    private const int MaxPollErrorDelay = 1000;
+
     private readonly object _syncRoot = new();
     private readonly Queue<Operation> _operations = new();
     private readonly OrderBookModelHandle _model;
@@ -452,6 +458,7 @@ public sealed class OrderBookModel : IDisposable
     {
         try
         {
+            var delay = 0;
             while (true)
             {
                 bool closed;
@@ -459,14 +466,20 @@ public sealed class OrderBookModel : IDisposable
                 {
                     // A poll ends when the work of the model has run, on a wake-up and on the close.
                     closed = _queue.Poll(-1, 0) == null;
+                    delay = 0;
                 }
                 catch (Exception e)
                 {
                     WriteError("Exception in the thread of an order book model", e);
 
-                    // Do not spin on an error that repeats.
-                    Thread.Sleep(10);
-                    closed = false;
+                    // A failing poll may never see the close of the queue: a disposed model stops at once.
+                    closed = _disposed;
+                    if (!closed)
+                    {
+                        // Do not spin on an error that repeats.
+                        delay = Math.Min(Math.Max(delay * 2, MinPollErrorDelay), MaxPollErrorDelay);
+                        Thread.Sleep(delay);
+                    }
                 }
 
                 RunOperations();
