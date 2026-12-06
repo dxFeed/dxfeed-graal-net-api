@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
+using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Native.Subscription;
@@ -60,6 +61,42 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
     }
 
     /// <summary>
+    /// Creates a shared queue with no subscription (<c>dxfg_v4_EventQueue_create</c>): the work posted to its
+    /// executor (<see cref="GetExecutor"/>) runs inside the polls, on the polling thread.
+    /// </summary>
+    /// <returns>The handle of the new queue.</returns>
+    /// <exception cref="JavaException">If the native call failed.</exception>
+    public static EventQueueHandle CreateShared()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.Create(thread, out var queue));
+        return new EventQueueHandle(queue);
+    }
+
+    /// <summary>
+    /// Returns the executor of the shared queue (<c>dxfg_v4_EventQueue_getExecutor</c>). A handle of the executor
+    /// keeps the queue open as a handle of the queue does.
+    /// </summary>
+    /// <returns>The handle of the executor.</returns>
+    /// <exception cref="JavaException">If the native call failed.</exception>
+    public ExecutorHandle GetExecutor()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.GetExecutor(thread, this, out var executor));
+        return new ExecutorHandle(executor);
+    }
+
+    /// <summary>
+    /// Makes the poll in progress, or the next poll, return at once (<c>dxfg_v4_EventQueue_wakeUp</c>).
+    /// </summary>
+    /// <exception cref="JavaException">If the native call failed.</exception>
+    public void WakeUp()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.WakeUp(thread, this));
+    }
+
+    /// <summary>
     /// Waits for the events of the queue and returns them (<c>dxfg_v4_EventQueue_poll</c>).
     /// </summary>
     /// <param name="timeoutMs">The time to wait in milliseconds: <c>0</c> returns at once, a negative value waits
@@ -107,6 +144,27 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
             ExactSpelling = true,
             EntryPoint = "dxfg_v4_EventQueue_new")]
         public static extern int New(nint thread, SubscriptionHandle* subscription, out nint queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_create")]
+        public static extern int Create(nint thread, out nint queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_getExecutor")]
+        public static extern int GetExecutor(nint thread, EventQueueHandle queue, out nint executor);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_wakeUp")]
+        public static extern int WakeUp(nint thread, EventQueueHandle queue);
 
         [DllImport(
             ImportInfo.DllName,
