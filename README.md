@@ -587,6 +587,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to convert one tape file to another tape file with optional intermediate processing or filtering
 - [x] [FileParserSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/FileParserSample)
   demonstrates how to read events from a tape file
+- [x] [TapeWriterSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/TapeWriterSample)
+  demonstrates how to write QD records to a tape file with the tape writer of the native SDK, without an endpoint
 - [x] [WriteTapeFileSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/File/WriteTapeFileSample)
   demonstrates how to write events to a tape file
 
