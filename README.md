@@ -605,6 +605,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to subscribe to the Order event and handle snapshots and updates
 - [x] [MultipleMarketDepthSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/MultipleMarketDepthSample)
   demonstrates how to use the `MarketDepthModel` to manage and display order books for multiple symbols
+- [x] [OrderBookModelSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Model/OrderBookModelSample)
+  demonstrates how to use the `OrderBookModel` to build the order book of a symbol with a filter and a lot size
 
 ### Schedule
 
@@ -756,6 +758,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener
+
+- [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
+  builds the order book of a symbol from its composite, regional, aggregate and individual orders
 
 - [x] [GetLastEvent](https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXFeed.html#getLastEvent-E-)
   returns the last event for the specified event instance
