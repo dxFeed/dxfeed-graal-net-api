@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
@@ -24,7 +25,8 @@ namespace DxFeed.Graal.Net.Models;
 /// <see cref="EventFlags.SnapshotSnip"/>) or the transaction ends, a complete snapshot replaces all previous events of
 /// its source, an event with <see cref="EventFlags.RemoveEvent"/> removes the event with its index, and the events
 /// kept in the list have their flags cleared. Events whose <see cref="IEventType.EventSymbol"/> differs from the
-/// symbol of the model are ignored, so the events left over from a previous symbol never reach the list.</para>
+/// symbol of the model, or whose source differs from the subscribed source, are ignored, so the events left over from a
+/// previous symbol or source never reach the list.</para>
 ///
 /// <para>The model is created detached: set the symbol and <see cref="Attach"/> it to a feed to start receiving
 /// events. A new subscription (another symbol, source or from-time) clears the list.</para>
@@ -38,8 +40,8 @@ namespace DxFeed.Graal.Net.Models;
 ///
 /// <para>This class is thread-safe. The <see cref="EventsChanged"/> handlers are never called concurrently: they are
 /// called under the lock of the model, on the thread that delivers the events of the feed or on the thread that
-/// changed the model (a new symbol, size limit). A handler may call the methods of this model, but it should return
-/// quickly.</para>
+/// changed the model (a new symbol, size limit). A handler may call the methods of this model, <see cref="Dispose()"/>
+/// included, but it should return quickly.</para>
 /// </summary>
 /// <typeparam name="TE">The type of the events.</typeparam>
 public abstract class AbstractIndexedEventModel<TE> : IDisposable
@@ -52,6 +54,7 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     private readonly SortedList<int, SourceState> _sources = new();
     private object? _subscriptionSymbol;
     private string? _expectedEventSymbol;
+    private int? _expectedSourceId;
     private int _sizeLimit = int.MaxValue;
     private bool _disposed;
     private EventHandler<EventModelChangedEventArgs<TE>>? _eventsChanged;
@@ -223,7 +226,8 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     /// <summary>
     /// Disposes this model and makes it permanently detached from all feeds: it receives no more events and calls
     /// no more handlers. The list keeps its last events; a new symbol, source or from-time does not change it.
-    /// Disposing a disposed model does nothing.
+    /// Disposing a disposed model does nothing. Called by an <see cref="EventsChanged"/> handler, it does not wait for
+    /// the deliveries of events in progress on other threads; they end without changing the model.
     /// </summary>
     public void Dispose()
     {
@@ -253,8 +257,17 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
             _eventsChanged = null;
         }
 
-        // Outside the lock: closing the subscription may wait for a notification that waits for the lock.
-        _subscription.Dispose();
+        // Closing the subscription waits for the deliveries in progress on other threads, which may wait for the lock.
+        // Called under the lock (by a handler on the thread that changed the model), close it on another thread; the
+        // deliveries meanwhile see that the model is disposed and ignore their events.
+        if (Monitor.IsEntered(_syncRoot))
+        {
+            ThreadPool.QueueUserWorkItem(_ => _subscription.Dispose());
+        }
+        else
+        {
+            _subscription.Dispose();
+        }
     }
 
     /// <summary>
@@ -281,6 +294,7 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
         _sources.Clear();
         _subscriptionSymbol = subscriptionSymbol;
         _expectedEventSymbol = subscriptionSymbol == null ? null : eventSymbol?.ToString();
+        _expectedSourceId = (subscriptionSymbol as IndexedEventSubscriptionSymbol<object>)?.Source.Id;
         if (subscriptionSymbol == null)
         {
             _subscription.Clear();
@@ -332,6 +346,11 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
                 }
 
                 var sourceId = e.EventSource.Id;
+                if (_expectedSourceId != null && _expectedSourceId != sourceId)
+                {
+                    continue; // left over from a previous source
+                }
+
                 if (source == null || source.Id != sourceId)
                 {
                     source = GetOrAddSource(sourceId);

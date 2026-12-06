@@ -65,8 +65,11 @@ public class TimeSeriesEventModelTest
         Subscribe(1_000);
         Publish(Candle(2_000, 2), Candle(4_000, 4), Candle(3_000, 3));
         CheckChanged(true);
-        Assert.That(Times(), Is.EqualTo(new long[] { 2_000, 3_000, 4_000 }));
-        Assert.That(_model.GetEvents().Select(candle => candle.Close), Is.EqualTo(new double[] { 2, 3, 4 }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(), Is.EqualTo(new long[] { 2_000, 3_000, 4_000 }));
+            Assert.That(_model.GetEvents().Select(candle => candle.Close), Is.EqualTo(new double[] { 2, 3, 4 }));
+        });
 
         Publish(Candle(3_000, 33)); // an update of the candle with the same time
         CheckChanged(true);
@@ -90,8 +93,11 @@ public class TimeSeriesEventModelTest
         Assert.That(_model.Count, Is.Zero);
         _executor.ProcessAllPendingTasks();
         CheckChanged(true);
-        Assert.That(Times(), Is.EqualTo(new long[] { 3_000, 4_000 }));
-        Assert.That(_model.GetEvents().Select(candle => candle.EventFlags), Is.All.Zero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Times(), Is.EqualTo(new long[] { 3_000, 4_000 }));
+            Assert.That(_model.GetEvents().Select(candle => candle.EventFlags), Is.All.Zero);
+        });
 
         // A pending transaction waits for its end.
         Publish(Candle(5_000, 5, TxPending));

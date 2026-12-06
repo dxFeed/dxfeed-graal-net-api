@@ -189,10 +189,26 @@ public class IndexedEventModelTest
     [Test]
     public void TestSnapshotSnip()
     {
+        Publish(5, 56.78, 0); // replaced by the snapshot
+        CheckChanged(true);
         Publish(1, 12.34, SnapshotBegin);
         Publish(0, 34.12, SnapshotSnip);
         CheckChanged(true);
         CheckSize(2);
+        Check(0, 0, 34.12);
+        Check(1, 1, 12.34);
+    }
+
+    [Test]
+    public void TestSnapshotEndWithoutBeginIsAnUpdate()
+    {
+        Publish(1, 12.34, 0);
+        CheckChanged(true);
+        Publish(0, 34.12, SnapshotEnd); // no snapshot began: the order is added and the others stay
+        CheckChanged(true);
+        CheckSize(2);
+        Check(0, 0, 34.12);
+        Check(1, 1, 12.34);
     }
 
     [Test]
@@ -401,6 +417,20 @@ public class IndexedEventModelTest
     }
 
     [Test]
+    public void TestLeftoversOfThePreviousSourceAreIgnored()
+    {
+        Publish(1, 1.0, 0, OrderSource.NTV, process: false); // all sources yet; delivered after the change, if at all
+        _model.Source = OrderSource.DEX;
+        _executor.ProcessAllPendingTasks();
+        CheckChanged(false);
+        CheckSize(0);
+
+        Publish(2, 2.0, 0, OrderSource.DEX);
+        CheckChanged(true);
+        Assert.That(_model.GetEvents().Single().EventSource, Is.EqualTo(OrderSource.DEX));
+    }
+
+    [Test]
     public void TestSizeLimit()
     {
         for (var i = 0; i < 5; i++)
@@ -461,6 +491,37 @@ public class IndexedEventModelTest
         Publish(1, 1.0, 0);
         Publish(2, 2.0, 0);
         Assert.That(counts, Is.EqualTo(new[] { 1, 2 }));
+    }
+
+    [Test]
+    public void TestDisposeFromAHandlerWhileEventsAreDelivered()
+    {
+        Publish(1, 1.0, 0);
+        CheckChanged(true);
+
+        // The handler runs under the lock of the model on the thread that sets the size limit, while another thread
+        // delivers an event and waits for that lock: disposing must not wait for that delivery.
+        Thread? delivery = null;
+        _model.EventsChanged += (_, _) =>
+        {
+            if (delivery != null)
+            {
+                return;
+            }
+
+            delivery = new Thread(() => Publish(2, 2.0, 0));
+            delivery.Start();
+            Thread.Sleep(500); // let the delivery reach the lock of the model
+            _model.Dispose();
+        };
+        var setter = Task.Run(() => _model.SizeLimit = 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(setter.Wait(TimeSpan.FromSeconds(10)), Is.True, "the setter returned");
+            Assert.That(delivery!.Join(TimeSpan.FromSeconds(10)), Is.True, "the delivery ended");
+            Assert.That(_model.IsDisposed, Is.True);
+        });
+        CheckSize(0);
     }
 
     private static Order CreateOrder(long index, double price, int eventFlags, OrderSource source, string symbol) =>
