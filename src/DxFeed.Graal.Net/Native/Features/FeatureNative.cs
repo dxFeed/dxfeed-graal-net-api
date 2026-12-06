@@ -53,6 +53,12 @@ internal sealed class FeatureNative
     public const string EventQueue = "event_queue";
 
     /// <summary>
+    /// The tape writer (<c>dxfg_v4_tape_writer_open</c> and the other functions of <c>dxfg_v4_tape.h</c>), since SDK
+    /// 3.20.0. The functions of this feature are experimental.
+    /// </summary>
+    public const string TapeWriter = "tape_writer";
+
+    /// <summary>
     /// The revision of the experimental functions this API is built for (<c>DXFG_V4_ADVANCED_REVISION</c>).
     /// The experimental functions are called only when the library reports the same revision.
     /// </summary>
