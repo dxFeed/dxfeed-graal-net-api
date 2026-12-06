@@ -709,6 +709,10 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [TextMessage](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.TextMessage.html)
   is a message event with a text payload: it is neither lasting nor indexed, so the messages are never conflated
 
+- [x] [Message](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Misc.Message.html)
+  is a message event with an application-specific attachment, a string in this API: like `TextMessage`, it is never
+  conflated
+
 - [x] [OtcMarketsOrder](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Events.Market.OtcMarketsOrder.html)
   represents an extension of `Order` for the symbols traded on the OTC Markets
 
