@@ -45,17 +45,36 @@ public class DiagnoseLoopbackTest
         try
         {
             var outcome = Run(server.Address, "Quote", "AAPL", "--report", report);
+            var stdout = outcome.Stdout.Replace("\r\n", "\n");
             Assert.Multiple(() =>
             {
                 Assert.That(outcome.ExitCode, Is.EqualTo(0), outcome.ToString());
-                Assert.That(outcome.Stdout, Does.Contain("Verdict: DATA"));
-                Assert.That(outcome.Stdout, Does.Contain("CONNECTING -> CONNECTED"));
-                Assert.That(outcome.Stdout, Does.Match(@"Quote: \d+ events, the first one \d+ ms after the connect"));
-                Assert.That(outcome.Stdout, Does.Contain("Quote AAPL: "));
-                Assert.That(outcome.Stdout, Does.Contain("=== QD"));
+                Assert.That(stdout, Does.Contain("CONNECTING -> CONNECTED"));
+                Assert.That(stdout, Does.Match(@"Quote: \d+ events, the first one \d+ ms after the connect"));
+                Assert.That(stdout, Does.Contain("Quote AAPL: "));
+
+                // The sections of the report of the C++ tool, in its order.
                 Assert.That(
-                    outcome.Stdout.Replace("\r\n", "\n"),
-                    Does.StartWith(File.ReadAllText(report)));
+                    SectionsInOrder(
+                        stdout,
+                        "Diagnose ",
+                        "Duration: ",
+                        "dxFeed Graal .NET API: ",
+                        "Graal Native SDK: ",
+                        "Platform: ",
+                        "=== Address: " + server.Address,
+                        "Network probe (",
+                        "Endpoint:",
+                        "Events:",
+                        "Last event per symbol:",
+                        "Verdict: DATA",
+                        "=== QD",
+                        "QD: "),
+                    Is.True,
+                    stdout);
+
+                // The report is the output, without the line that names the report.
+                Assert.That(stdout, Is.EqualTo(File.ReadAllText(report) + "The report is written to " + report + "\n"));
             });
         }
         finally
@@ -95,6 +114,56 @@ public class DiagnoseLoopbackTest
         });
     }
 
+    [Test]
+    public void TheCredentialsOfBothAddressesAndOfThePropertiesReachNeitherTheOutputNorTheReport()
+    {
+        using var server = new Server(publish: true);
+        var unreachable = $"127.0.0.1:{TestNetwork.GetFreePort()}[user=alice,password=PASS46]";
+        var report = Path.Combine(Path.GetTempPath(), "diagnose-" + Guid.NewGuid().ToString("N") + ".txt");
+        try
+        {
+            // A value with a blank: the whole of it is hidden, not only its first word.
+            var outcome = Run(
+                server.Address + $"[login=entitle:{Token}]",
+                "Quote",
+                "AAPL",
+                "--compare",
+                unreachable,
+                "--properties",
+                "dxfeed.password=PROPWORD tail47x",
+                "--report",
+                report);
+            var everything = outcome.Stdout + outcome.Stderr + File.ReadAllText(report);
+            Assert.Multiple(() =>
+            {
+                Assert.That(outcome.ExitCode, Is.EqualTo(4), outcome.ToString());
+                Assert.That(outcome.Stdout, Does.Contain("Properties: dxfeed.password=***"));
+                Assert.That(outcome.Stdout, Does.Contain("[user=***,password=***]"));
+                foreach (var secret in new[] { Token, "entitle", "alice", "PASS46", "PROPWORD", "tail47x" })
+                {
+                    Assert.That(everything, Does.Not.Contain(secret));
+                }
+            });
+        }
+        finally
+        {
+            File.Delete(report);
+        }
+    }
+
+    [Test]
+    public void AHostThatDoesNotResolveCannotResolve()
+    {
+        // The .invalid top-level domain never resolves (RFC 6761).
+        var outcome = Run("nosuchhost.invalid:7300", "Quote", "AAPL");
+        Assert.Multiple(() =>
+        {
+            Assert.That(outcome.ExitCode, Is.EqualTo(5), outcome.ToString());
+            Assert.That(outcome.Stdout, Does.Contain("nosuchhost.invalid:7300: DNS failed: "));
+            Assert.That(outcome.Stdout, Does.Contain("Verdict: CANNOT RESOLVE"));
+        });
+    }
+
     [TestCase("NoSuchEvent", "1")]
     [TestCase("Quote", "0")]
     public void AWrongArgumentIsExitCode1AndItsCredentialsAreHidden(string types, string duration)
@@ -122,6 +191,9 @@ public class DiagnoseLoopbackTest
                 case "--compare":
                     args.Compare = options[i + 1];
                     break;
+                case "--properties":
+                    args.Properties = options[i + 1];
+                    break;
                 case "--duration":
                     args.Duration = int.Parse(options[i + 1], System.Globalization.CultureInfo.InvariantCulture);
                     break;
@@ -132,6 +204,23 @@ public class DiagnoseLoopbackTest
         var stderr = new StringWriter();
         var code = DiagnoseTool.Execute(args, stdout, stderr);
         return new Outcome(code, stdout.ToString(), stderr.ToString());
+    }
+
+    private static bool SectionsInOrder(string text, params string[] sections)
+    {
+        var at = 0;
+        foreach (var section in sections)
+        {
+            at = text.IndexOf(section, at, StringComparison.Ordinal);
+            if (at < 0)
+            {
+                return false;
+            }
+
+            at += section.Length;
+        }
+
+        return true;
     }
 
     private sealed record Outcome(int ExitCode, string Stdout, string Stderr);

@@ -13,9 +13,10 @@ namespace DxFeed.Graal.Net.Tools.Diagnose;
 
 /// <summary>
 /// Hides the logins, user names, passwords and tokens in every line that the Diagnose tool prints or writes, as the
-/// Diagnose tools of the C++, Go and Rust APIs do. A line is masked twice: by the keys and the user information that
-/// stand in it (<see cref="Redact"/>), then by the values of the credentials of the addresses and the properties of the
-/// run wherever they occur (<see cref="NetTestSecrets"/>), so that a value quoted out of its place is hidden too.
+/// Diagnose tools of the C++, Go and Rust APIs do. A line is masked twice: by the values of the credentials of the
+/// addresses and the properties of the run wherever they occur (<see cref="NetTestSecrets"/>), so that a value quoted
+/// out of its place, or one with a blank or a quote in it, is hidden whole, then by the keys and the user information
+/// that stand in it (<see cref="Redact"/>).
 /// </summary>
 public sealed class DiagnoseSecrets
 {
@@ -48,12 +49,14 @@ public sealed class DiagnoseSecrets
         _values = new NetTestSecrets(addresses, properties);
 
     /// <summary>
-    /// Masks a line of the output: its keys and user information, then every credential value of the run in it.
+    /// Masks a line of the output: every credential value of the run in it, then its keys and user information. The
+    /// values go first: <see cref="Redact"/> ends a value that is not quoted at a blank or a quote, so it would leave
+    /// the rest of such a value in the line.
     /// </summary>
     /// <param name="text">The line.</param>
     /// <returns>The line with <see cref="Placeholder"/> for every credential.</returns>
     public string Mask(string text) =>
-        _values.Mask(Redact(text));
+        Redact(_values.Mask(text));
 
     /// <summary>
     /// Hides the credentials that a text holds by its form: the value after <c>=</c> of a key <c>login</c>,

@@ -62,6 +62,14 @@ public class DiagnoseTextTest
                 secrets.Mask("=== Address: alice:SECRETPASS43@127.0.0.1:2"),
                 Is.EqualTo("=== Address: ***@127.0.0.1:2"));
 
+            // A value with a blank or a quote is hidden whole: by its value before its key ends it.
+            Assert.That(
+                new DiagnoseSecrets(
+                        new[] { "host:7300[password=pa'ss]" },
+                        new Dictionary<string, string> { ["dxfeed.password"] = "my secret" })
+                    .Mask("Properties: dxfeed.password=my secret, address host:7300[password=pa'ss]"),
+                Is.EqualTo("Properties: dxfeed.password=***, address host:7300[password=***]"));
+
             // A value out of its place: only the values of the run say that it is a credential.
             Assert.That(
                 secrets.Mask("the token SECRETTOKEN42, the passwords SECRETPASS43 and SECRETPASS44"),

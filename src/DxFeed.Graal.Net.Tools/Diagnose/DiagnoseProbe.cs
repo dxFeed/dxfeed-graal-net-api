@@ -98,9 +98,11 @@ public static class DiagnoseProbe
     private static DiagnoseIpProbe Connect(IPAddress address, int port, TimeSpan timeout)
     {
         var watch = Stopwatch.StartNew();
-        var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+        Socket? socket = null;
         try
         {
+            // The constructor throws too where the address family is not supported (IPv6 turned off).
+            socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
             var connect = socket.ConnectAsync(new IPEndPoint(address, port));
             if (!connect.Wait(timeout))
             {
@@ -116,7 +118,7 @@ public static class DiagnoseProbe
         }
         finally
         {
-            socket.Dispose();
+            socket?.Dispose();
         }
     }
 
