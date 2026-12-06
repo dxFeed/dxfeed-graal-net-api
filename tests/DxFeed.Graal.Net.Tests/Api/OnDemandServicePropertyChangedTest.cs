@@ -109,6 +109,11 @@ public class OnDemandServicePropertyChangedTest
             {
                 WaitFor(calls, c => c == call);
             }
+
+            // The running replay reports its time many times a second, and every report throws in the first handler
+            // and writes to the error output on the thread of the handlers. The close waits for a call in progress
+            // and stops the calls, so nothing writes to the buffer while it is read.
+            _endpoint.CloseAndAwaitTermination();
         }
         finally
         {
