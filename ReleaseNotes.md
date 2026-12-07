@@ -1,3 +1,127 @@
+## v3.3.0
+
+* **\[MDAPI-751]\[.NET]** `OtcMarketsOrder.ToString()` prints the flags of the order (`open`, `unsolicited`,
+  `saturated`, `autoEx` and `NMS`) as `True` or `False`. Before, it printed the same bit-mask constants for every
+  order: `open=1, unsolicited=2, saturated=16, autoEx=32, NMS=64`.
+* **\[MDAPI-733]\[.NET]** `OrderBookModel` builds the order book of a symbol from its `Order` events, as the Java
+  `com.dxfeed.model.market.OrderBookModel` does: `GetBuyOrders()` and `GetSellOrders()` return the orders sorted by
+  price.
+  * `OrderBookModelFilter` chooses the scopes of the orders: composite, regional, aggregate, individual or their
+    combinations. The orders of a more detailed scope hide those of a less detailed one.
+  * `LotSize` multiplies the sizes of composite, regional and aggregate orders.
+  * `ModelChanged` reports each change of the book. The model runs on a thread of its own: the handlers are called
+    there, and calls from other threads wait for it.
+  * New sample `OrderBookModelSample` prints the book of orders published to a local hub, or of a symbol of a feed.
+* **\[MDAPI-732]\[.NET]** New sample: `SimpleOrderBookSample`, a console order book of a symbol and an order source
+  (`Order` events through `IndexedTxModel`) that prints its top levels with the scope of each order every second.
+* **\[MDAPI-731]\[.NET]** Added the `Diagnose` tool: it checks the way to the data of an address step by step (DNS, a
+  TCP connect to each IP address, the states and connection errors of the endpoint, the first events of each type) and
+  prints a verdict (`DATA`, `PARTIAL DATA`, `CONNECTED, NO DATA`, `CANNOT CONNECT`, `CANNOT RESOLVE`) with a hint, as
+  the Diagnose tools of the C++, Go and Rust APIs do. The verdict is the exit code; `--compare` checks a second address,
+  `--report` writes the output to a file. Logins, user names, passwords and tokens are hidden in the output and the
+  report.
+* **\[MDAPI-730]\[.NET]** `TapeWriter` (namespace `DxFeed.Graal.Net.Tape`) writes QD tapes, binary or text, from
+  records and fields of the QD scheme, without an endpoint: the tape writer of the Graal Native SDK 3.20.0, whose
+  functions are experimental. The tape has the bytes that QD writes for the same records and reads back as any tape.
+  * `TapeRecord` and `TapeField` list the records and fields of the scheme with their `TapeSerialType`; a record
+    is written by calls (`BeginRecord`, the setters, `EndRecord`, or `WriteRecord`) or in a batch (`WriteBatch`).
+  * Errors are `TapeException` with a `TapeErrorCode`, an unknown record or field included; `Close` reports the last
+    error of the file.
+  * New sample `TapeWriterSample` writes quotes to a tape that `ConvertTapeFileSample` reads.
+* **\[MDAPI-729]\[.NET]** `InstrumentProfileWriter` (namespace `DxFeed.Graal.Net.Ipf`) writes instrument profiles to a
+  file (`WriteToFile`) or a stream (`Write`) in the Instrument Profile Format, as the Java writer does: a header of the
+  used fields, the custom fields included, for each type of the profiles, CSV quoting of values with commas, quotes and
+  line breaks, and the `##COMPLETE` tag at the end. A name that ends with `.gz` gives gzip data, one that ends with
+  `.zip` gives a zip archive with one entry. `InstrumentProfileReader` reads the output back.
+* **\[MDAPI-728]\[.NET]** The list models `IndexedEventModel<TE>` and `TimeSeriesEventModel<TE>` (namespace
+  `DxFeed.Graal.Net.Models`), ports of the Java `IndexedEventModel` and `TimeSeriesEventModel`: the ordered list of
+  the events of one symbol (and source, or from a time) that applies snapshots, transactions and removals, with the
+  `EventsChanged` event, a size limit, attaching to a feed and `Dispose`.
+    * Unlike the Java model, a new from-time of `TimeSeriesEventModel` clears the list and subscribes anew.
+    * The `EventModelSample` sample keeps the daily candles and the orders of a symbol in these models.
+* **\[MDAPI-727]\[.NET]** The `Message` event (namespace `DxFeed.Graal.Net.Events.Misc`): a message with an
+  application-specific attachment that is neither lasting nor indexed, so the messages are never conflated. The
+  attachment is a string: an attachment of another type published from Java is received as its string representation.
+  It can be subscribed to and published like the other events.
+* **\[MDAPI-726]\[.NET]** The `Configuration` event (namespace `DxFeed.Graal.Net.Events.Misc`): a lasting event
+  with an application-specific attachment and a version. The attachment is a string: an attachment of another type
+  that a Java publisher sends is received as its string representation. It can be subscribed to and published like
+  the other events.
+* **\[MDAPI-725]\[.NET]** `DXFeed.GetLastEventIfSubscribed` is the correctly spelled name of
+  `DXFeed.GetLasEventIfSubscribed`. The old name still works, is marked obsolete and will be removed in the next major
+  version.
+* **\[MDAPI-722]\[.NET]** `CandleSymbol` removes the default value of every attribute from the normalized symbol, as
+  the C++ API does: `IBM{=t}`, `IBM{a=m}`, `IBM{price=last}`, `IBM{pl=NaN}` and `IBM{tho=false}` are now the same
+  candle symbol as `IBM`. The session attribute `tho` is read as in Java: any value other than `true` in any case
+  means the default session. Before, these symbols kept the default value, and `IBM{tho=foo}` threw `FormatException`.
+* **\[MDAPI-719]\[.NET]** `ToString()` of the events prints numbers with the invariant culture, as Java does:
+  `high52WeekPrice=360.83` and `NaN` on every machine. Before, a culture with a comma decimal separator printed
+  `360,83` and a localized NaN. The period and price level attributes of a candle symbol are culture-independent too.
+* **\[MDAPI-718]\[.NET]** `DXPublisher.GetSubscription(Type)` returns the subscription of the publisher to an event type:
+  the symbols that the clients of the endpoint subscribe to. A publisher can now publish only what is asked for.
+  * `DXPublisherSubscription` implements `IObservableSubscription` and raises `SymbolsAdded`, `SymbolsRemoved` and
+    `SubscriptionClosed`. Each added handler first receives the symbols already subscribed.
+  * The subscription closes with its endpoint; `GetSubscription` returns one instance per event type.
+  * New sample `PublishProfilesSample` publishes a profile for every subscribed `*:TEST` symbol.
+* **\[MDAPI-717]\[.NET]** `MarketEventSymbols` got the members of the Java class it lacked: `BuildSpreadSymbol`, which
+  builds the canonical spread symbol (`=2*A+B-C`) from the ratios of the legs, `GetExchangesByPattern`, which returns
+  the exchange codes matching a character class, and the constants `ExchangesPattern`, `SupportedExchanges` and
+  `DefaultExchanges`.
+* **\[MDAPI-716]\[.NET]** Added `CandleDataType`, the candle symbol attribute `dt` that selects the data used to build
+  the candles: `Source`, `Tho`, `All`, `Rth`, `Eth` or any other value, the default `Undefined` leaving the choice to
+  the chart server. `CandleSymbol.DataType` returns it, and the normalized candle symbol drops the default value, as
+  in Java: `AAPL{=d,dt=}` becomes `AAPL{=d}`.
+* **\[MDAPI-715]\[.NET]** The `DailyCandle` event (namespace `DxFeed.Graal.Net.Events.Candles`): a subclass of `Candle`
+  with the same fields, obsolete as in Java, for the feeds that still deliver it. Before, a `DailyCandle` from the
+  native layer failed with `NotImplementedException`.
+* **\[MDAPI-714]\[.NET]** The Nuam Exchange events `NuamOrder`, `NuamTimeAndSale` and `NuamTrade` with the
+  `NuamOrderType` and `NuamTimeInForceType` enums (namespace `DxFeed.Graal.Net.Events.Custom`): extensions of `Order`,
+  `TimeAndSale` and `Trade` with the Nuam Exchange data, as in Java.
+  `OrderSource.IsPublishable(typeof(NuamOrder))` is `true` for `DEFAULT`, `NUAM` and `nuam`.
+* **\[MDAPI-713]\[.NET]** The `OrderImbalance` event with the `ImbalanceSide` and `AuctionType` enums (namespace
+  `DxFeed.Graal.Net.Events.Market`): the order book statistics during auctions, such as the paired and imbalance sizes
+  and the near and far prices. As in Java, it is a market event with an order source, neither lasting nor indexed.
+  `OrderSource.IsPublishable(typeof(OrderImbalance))` is `true` for `DEFAULT`, `NTV`, `ARCA` and `NUAM`.
+* **\[MDAPI-712]\[.NET]** The `TextConfiguration` event (namespace `DxFeed.Graal.Net.Events.Misc`): a lasting event
+  with a text payload, a version, a time and a sequence. It can be subscribed to and published like the other events.
+* **\[MDAPI-711]\[.NET]** The `MarketMaker` event (namespace `DxFeed.Graal.Net.Events.Market`): an indexed event with
+  the aggregated top bid and ask of a market participant. The exchange code and the market maker id (Java
+  `getMarketMaker()`, here `MarketMakerId`) are packed into the index. It can be subscribed to and published like the
+  other events.
+* **\[MDAPI-706]\[.NET]** `JavaException` hides credentials in its message and Java stack trace: the user info of a URL
+  (`http://****@host`) and the values of the `user`, `password`, `login` and `token` properties. Before, a failed read
+  of instrument profiles from `http://user:password@host/...` showed the password.
+* **\[MDAPI-694]\[.NET]** The native layer moves from the deprecated `dxfg_*` functions of the Graal Native SDK to
+  `dxfg_v4_*`, which the SDK 4.0.0 keeps; the public API and its behaviour do not change.
+    * Handles, strings, symbols, events, lists, errors, the in-place executor, system properties and `QdsTools`.
+    * Endpoint, its builder and state listener, auth tokens, feed, subscriptions and publisher.
+    * Schedules, days, sessions and their filters, time format and time period.
+    * Instrument profile reader, collector, connection and custom fields, and the order book service.
+* **\[MDAPI-661]\[.NET]** Documented in the README section "Authentication": several endpoints of one `LoginHandler`
+  that connect at the same time while it has no current token may leave one of them without data until the QD server
+  closes the connection after its authentication timeout; give the handler an initial token, or connect the other
+  endpoints after the first one has logged in.
+* **\[MDAPI-126]\[.NET]** The UI samples clear what they show as soon as the symbol, the source or the start time
+  changes, instead of keeping the old data until the new one arrives.
+  * `MarketDepthModelSample` and `PriceLevelBookSample` clear both tables when the symbol or the source changes.
+  * `CandleChartSample` clears the chart when the symbol or the start time changes.
+  * Late updates of a replaced model no longer reach the screen.
+* **\[MDAPI-125]\[.NET]** `TimeSeriesTxModel<TE>.Builder.WithListener` takes the new `TimeSeriesTxModelListener<TE>`,
+  which receives the events and the snapshot flag without an `IndexedEventSource`: time series events have no
+  sources. The overload with `TxModelListener<TE>` still works, is marked obsolete and will be removed in the next
+  major version.
+* **\[MDAPI-111]\[.NET]** New sample: `RequestProfileSample`, which requests the last `Profile` of a symbol with
+  `DXFeed.GetLastEventAsync` and prints it.
+* **\[MDAPI-110]\[.NET]** New sample: `TimeAndSalesSample`, an Avalonia window with the last trades of a symbol
+  (`TimeAndSale` events through `IndexedTxModel`) and the description of the instrument from its `Profile`.
+* **\[MDAPI-105]\[.NET]** The `TextMessage` event (namespace `DxFeed.Graal.Net.Events.Misc`): a message with a text
+  payload that is neither lasting nor indexed, so the messages are never conflated. It can be subscribed to and
+  published like the other events, and the tools and samples that take all the event types include it.
+* **\[MDAPI-40]\[.NET]** Added `OnDemandService` for the replay of the tick-by-tick history of market data through an
+  endpoint of the role `OnDemandFeed` or `Feed`: `Replay`, `Pause`, `SetSpeed`, `StopAndResume`, `StopAndClear` and
+  the state properties, with the changes reported by the `PropertyChanged` event.
+    * New sample: `OnDemandSample`.
+
 ## v3.2.0
 
 * **\[MDAPI-690]\[.NET]** Migrated to the Graal Native SDK 3.20.0
