@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private string _symbol = string.Empty;
     private string _source = string.Empty;
     private PriceLevelBook<Order>? _model;
+    private int _generation;
 
     /// <summary>
     /// Initializes a new instance of the MainWindow class.
@@ -43,16 +44,7 @@ public partial class MainWindow : Window
         SellTable.Source = _priceLevels.SellPriceLevels;
 
         _builder = PriceLevelBook<Order>.NewBuilder()
-            .WithFeed(DXFeed.GetInstance())
-            .WithListener((buy, sell) =>
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    // Update UI.
-                    _priceLevels.UpdateBuy(buy);
-                    _priceLevels.UpdateSell(sell);
-                }, DispatcherPriority.Normal);
-            });
+            .WithFeed(DXFeed.GetInstance());
 
         HandleTextChanged(SymbolTextBox);
     }
@@ -116,7 +108,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Updates the price level book when the symbol or sources text changes.
-    /// Disposes the old model and creates a new one with the updated parameters.
+    /// Disposes the old model, clears the tables and creates a new model with the updated parameters.
     /// </summary>
     private void OnSymbolTextChanged()
     {
@@ -130,6 +122,11 @@ public partial class MainWindow : Window
         _source = SourceTextBox.Text ?? string.Empty;
 
         _model?.Dispose();
+        _model = null;
+
+        // The price levels of the old model must not stay on the screen or arrive later from the UI queue.
+        var generation = ++_generation;
+        _priceLevels.Clear();
         try
         {
             _model = _builder
@@ -137,6 +134,7 @@ public partial class MainWindow : Window
                 .WithSource(GetSource()!)
                 .WithDepthLimit(GetDepthLimit())
                 .WithAggregationPeriod(GetAggregationPeriod())
+                .WithListener((buy, sell) => OnPriceLevelsReceived(generation, buy, sell))
                 .Build();
         }
         catch(Exception e)
@@ -144,6 +142,26 @@ public partial class MainWindow : Window
             Console.WriteLine(e);
         }
     }
+
+    /// <summary>
+    /// Passes the price levels received by the price level book to the UI thread.
+    /// Drops them if the model has been replaced by the time the UI thread gets to them.
+    /// </summary>
+    /// <param name="generation">The generation of the model that received the price levels.</param>
+    /// <param name="buy">The buy price levels.</param>
+    /// <param name="sell">The sell price levels.</param>
+    private void OnPriceLevelsReceived(int generation, List<PriceLevel> buy, List<PriceLevel> sell) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            // Update UI.
+            _priceLevels.UpdateBuy(buy);
+            _priceLevels.UpdateSell(sell);
+        }, DispatcherPriority.Normal);
 
     /// <summary>
     /// Updates the depth limit of the price level book when the depth limit text changes.
