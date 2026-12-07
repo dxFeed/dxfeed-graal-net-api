@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -30,6 +31,8 @@ public partial class MainWindow : Window
     private readonly TimeSeriesTxModel<Candle>.Builder _modelBuilder = new();
     private TimeSeriesTxModel<Candle>? _model;
     private string _symbol = string.Empty;
+    private long _fromTime;
+    private int _generation;
 
     /// <summary>
     /// Initializes a new instance of the MainWindow class.
@@ -59,13 +62,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Initializes the model builder for creating a time series model of candles.
-    /// Configures the feed and listener for receiving candle events.
+    /// Configures the feed and snapshot processing; each model gets its own listener.
     /// </summary>
     private void InitializeModelBuilder() =>
         _modelBuilder
             .WithFeed(DXFeed.GetInstance())
-            .WithSnapshotProcessing(true)
-            .WithListener(OnCandleEventsReceived);
+            .WithSnapshotProcessing(true);
 
     /// <summary>
     /// Disposes the current time series model when the window is closed.
@@ -76,15 +78,24 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Handles the receipt of candle events.
-    /// Updates the candle list and refreshes the plot UI.
+    /// Updates the candle list and refreshes the plot on the UI thread,
+    /// unless the model has been replaced by the time the UI thread gets to them.
     /// </summary>
+    /// <param name="generation">The generation of the model that received the events.</param>
     /// <param name="events">The collection of candle events.</param>
     /// <param name="isSnapshot">Indicates if the events are part of a snapshot.</param>
-    private void OnCandleEventsReceived(IEnumerable<Candle> events, bool isSnapshot)
+    private void OnCandleEventsReceived(int generation, IEnumerable<Candle> events, bool isSnapshot)
     {
-        _candles.Update(events, isSnapshot);
-        Dispatcher.UIThread.Invoke(() =>
+        // The model may reuse the collection after this call returns, so copy it for the UI thread.
+        var candles = events.ToList();
+        Dispatcher.UIThread.Post(() =>
         {
+            if (generation != _generation)
+            {
+                return;
+            }
+
+            _candles.Update(candles, isSnapshot);
             if (isSnapshot)
             {
                 AvaPlot.Plot.Axes.AutoScale();
@@ -132,44 +143,40 @@ public partial class MainWindow : Window
         switch (textBox.Name)
         {
             case nameof(SymbolTextBox):
-                OnSymbolTextChanged();
-                break;
             case nameof(FromTimeTextBox):
-                OnFromTimeTextChanged();
+                OnModelParametersChanged();
                 break;
         }
     }
 
     /// <summary>
-    /// Updates the model when the symbol text changes.
-    /// Disposes the old model and creates a new one with the updated symbol.
+    /// Updates the model when the symbol or the from-time changes.
+    /// Disposes the old model, clears the chart and creates a new model with the updated parameters,
+    /// so that the chart never mixes the candles received for the old parameters with the new ones.
     /// </summary>
-    private void OnSymbolTextChanged()
+    private void OnModelParametersChanged()
     {
-        if (_symbol.Equals(GetSymbol(), StringComparison.Ordinal))
+        var symbol = GetSymbol();
+        var fromTime = GetFromTime();
+        if (_model != null && _symbol.Equals(symbol, StringComparison.Ordinal) && _fromTime == fromTime)
         {
             return;
         }
 
-        _symbol = GetSymbol();
+        _symbol = symbol;
+        _fromTime = fromTime;
         _model?.Dispose();
+        _model = null;
+
+        var generation = ++_generation;
+        _candles.Clear();
+        AvaPlot.Refresh();
+
         _model = _modelBuilder
             .WithSymbol(CandleSymbol.ValueOf(_symbol))
-            .WithFromTime(GetFromTime())
+            .WithFromTime(_fromTime)
+            .WithListener((events, isSnapshot) => OnCandleEventsReceived(generation, events, isSnapshot))
             .Build();
-    }
-
-    /// <summary>
-    /// Updates the model's from time when the from-time text changes.
-    /// </summary>
-    private void OnFromTimeTextChanged()
-    {
-        if (_model == null)
-        {
-            OnSymbolTextChanged();
-        }
-
-        _model?.SetFromTime(GetFromTime());
     }
 
     /// <summary>

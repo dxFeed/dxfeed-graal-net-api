@@ -57,6 +57,15 @@ public class Orders
         sellOrders.ReplaceRange(orders);
 
     /// <summary>
+    /// Removes all buy and sell orders.
+    /// </summary>
+    public void Clear()
+    {
+        buyOrders.Clear();
+        sellOrders.Clear();
+    }
+
+    /// <summary>
     /// Creates a data grid source from an observable collection of orders.
     /// Configures the columns to display order details.
     /// </summary>

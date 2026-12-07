@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private string symbol = string.Empty;
     private string sources = string.Empty;
     private MarketDepthModel<Order>? model;
+    private int generation;
 
     /// <summary>
     /// Initializes a new instance of the MainWindow class.
@@ -44,16 +45,7 @@ public partial class MainWindow : Window
         SellTable.Source = orders.SellOrders;
 
         builder = MarketDepthModel<Order>.NewBuilder()
-            .WithFeed(DXFeed.GetInstance())
-            .WithListener((buy, sell) =>
-            {
-                Dispatcher.UIThread.Post(() =>
-                {
-                    // Update UI.
-                    orders.UpdateBuy(buy);
-                    orders.UpdateSell(sell);
-                }, DispatcherPriority.Normal);
-            });
+            .WithFeed(DXFeed.GetInstance());
 
         HandleTextChanged(SymbolTextBox);
     }
@@ -117,7 +109,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Updates the market depth model when the symbol or sources text changes.
-    /// Disposes the old model and creates a new one with the updated parameters.
+    /// Disposes the old model, clears the tables and creates a new model with the updated parameters.
     /// </summary>
     private void OnSymbolTextChanged()
     {
@@ -131,6 +123,11 @@ public partial class MainWindow : Window
         sources = SourcesTextBox.Text ?? string.Empty;
 
         model?.Dispose();
+        model = null;
+
+        // The orders of the old model must not stay on the screen or arrive later from the UI queue.
+        var modelGeneration = ++generation;
+        orders.Clear();
         try
         {
             model = builder
@@ -138,6 +135,7 @@ public partial class MainWindow : Window
                 .WithSources(GetSources())
                 .WithDepthLimit(GetDepthLimit())
                 .WithAggregationPeriod(GetAggregationPeriod())
+                .WithListener((buy, sell) => OnOrdersReceived(modelGeneration, buy, sell))
                 .Build();
         }
         catch
@@ -145,6 +143,26 @@ public partial class MainWindow : Window
             // ignored
         }
     }
+
+    /// <summary>
+    /// Passes the orders received by the market depth model to the UI thread.
+    /// Drops them if the model has been replaced by the time the UI thread gets to them.
+    /// </summary>
+    /// <param name="modelGeneration">The generation of the model that received the orders.</param>
+    /// <param name="buy">The buy orders.</param>
+    /// <param name="sell">The sell orders.</param>
+    private void OnOrdersReceived(int modelGeneration, List<Order> buy, List<Order> sell) =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (modelGeneration != generation)
+            {
+                return;
+            }
+
+            // Update UI.
+            orders.UpdateBuy(buy);
+            orders.UpdateSell(sell);
+        }, DispatcherPriority.Normal);
 
     /// <summary>
     /// Updates the depth limit of the market depth model when the depth limit text changes.

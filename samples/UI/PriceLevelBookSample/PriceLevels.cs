@@ -56,6 +56,15 @@ public class PriceLevels
         sellPriceLevels.ReplaceRange(priceLevel);
 
     /// <summary>
+    /// Removes all buy and sell price levels.
+    /// </summary>
+    public void Clear()
+    {
+        buyPriceLevels.Clear();
+        sellPriceLevels.Clear();
+    }
+
+    /// <summary>
     /// Creates a data grid source from an observable collection of price levels.
     /// Configures the columns to display price levels details.
     /// </summary>
