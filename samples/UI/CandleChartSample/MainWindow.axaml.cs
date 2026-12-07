@@ -13,7 +13,6 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using DxFeed.Graal.Net;
 using DxFeed.Graal.Net.Api;
-using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Models;
 using DxFeed.Graal.Net.Utils;
@@ -79,10 +78,9 @@ public partial class MainWindow : Window
     /// Handles the receipt of candle events.
     /// Updates the candle list and refreshes the plot UI.
     /// </summary>
-    /// <param name="source">The source of the indexed event.</param>
     /// <param name="events">The collection of candle events.</param>
     /// <param name="isSnapshot">Indicates if the events are part of a snapshot.</param>
-    private void OnCandleEventsReceived(IndexedEventSource source, IEnumerable<Candle> events, bool isSnapshot)
+    private void OnCandleEventsReceived(IEnumerable<Candle> events, bool isSnapshot)
     {
         _candles.Update(events, isSnapshot);
         Dispatcher.UIThread.Invoke(() =>
