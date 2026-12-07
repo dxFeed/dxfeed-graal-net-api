@@ -90,20 +90,27 @@ public abstract class LoopbackTestBase
         string[]? producerExtra = null)
     {
         var port = TestNetwork.GetFreePort();
-        var producerArgs = new[] { "p", ":" + port, "-S", "100", "-r", "*/1k", "--batch", "10", "--duration", "4s", "-s", "1s", "-n", "prod", "--warmup", "1s", "--event", eventType }
+        var producerArgs = new[] { "p", ":" + port, "-S", "100", "-r", "*/1k", "--batch", "10", "--duration", "3s", "-s", "1s", "-n", "prod", "--warmup", "1s", "--event", eventType }
             .Concat(producerExtra ?? Array.Empty<string>()).ToArray();
         var consumerArgs = new[] { "c", "127.0.0.1:" + port, "-S", "100", "--duration", "6s", "-s", "1s", "-n", "cons", "--warmup", "1s", "--event", eventType }
             .Concat(consumerExtra).ToArray();
         var at = Array.IndexOf(consumerExtra, "-C");
         var consumers = at >= 0 ? int.Parse(consumerExtra[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 1;
         Task<Outcome>? consumerTask = null;
+        var connectMs = 0L;
 
         // The producer publishes only what is subscribed, so the consumer starts once the sockets are bound, and the
         // first batch waits until it is connected and its subscription has had time to arrive.
+        //
+        // Each side counts its duration from its own start: the consumer from its connect call, the producer from its
+        // first batch. The consumer has to outlive the producer and receive its last records, so it runs 3 s longer
+        // than the producer publishes: 0.7 s go to the wait below, the rest to the connection and the last records
+        // (with 1.3 s, a stall of the connection or of the delivery in a loaded full run could cut the last ones off).
         var hooks = new NetTestRunHooks
         {
             BeforeGenerators = endpoints =>
             {
+                var connecting = System.Diagnostics.Stopwatch.StartNew();
                 consumerTask = Task.Run(() => Run(consumerArgs));
                 var deadline = DateTime.UtcNow.AddSeconds(30);
                 while (endpoints.Sum(e => e.GetConnectors().Sum(c => c.ConnectionCount)) < consumers)
@@ -112,6 +119,7 @@ public abstract class LoopbackTestBase
                     Thread.Sleep(20);
                 }
 
+                connectMs = connecting.ElapsedMilliseconds;
                 Thread.Sleep(700);
             },
         };
@@ -137,7 +145,7 @@ public abstract class LoopbackTestBase
             var sent = produced.Summary!.Value.GetProperty("records").GetInt64();
             var received = consumer.Summary!.Value.GetProperty("records").GetInt64();
             Assert.That(sent, Is.GreaterThan(1000), "the producer published");
-            Assert.That(received, Is.EqualTo(sent), "no loss");
+            Assert.That(received, Is.EqualTo(sent), $"no loss (the consumer connected in {connectMs} ms)");
             Assert.That(
                 consumer.Summary!.Value.GetProperty("symbols_seen").GetInt64(),
                 Is.EqualTo(100),
