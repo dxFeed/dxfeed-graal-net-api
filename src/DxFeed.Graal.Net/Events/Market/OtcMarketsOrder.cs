@@ -139,11 +139,11 @@ public class OtcMarketsOrder : Order
         "OtcMarketsOrder{" + BaseFieldsToString() +
         ", marketMaker='" + StringUtil.EncodeNullableString(MarketMaker) + "'" +
         ", QAP=" + QuoteAccessPayment.ToString(CultureInfo.InvariantCulture) +
-        ", open=" + Open.ToString(CultureInfo.InvariantCulture) +
-        ", unsolicited=" + Unsolicited +
+        ", open=" + IsOpen +
+        ", unsolicited=" + IsUnsolicited +
         ", priceType=" + OtcMarketsPriceType +
-        ", saturated=" + Saturated +
-        ", autoEx=" + AutoExecution +
-        ", NMS=" + NmsConditional +
+        ", saturated=" + IsSaturated +
+        ", autoEx=" + IsAutoExecution +
+        ", NMS=" + IsNmsConditional +
         "}";
 }
