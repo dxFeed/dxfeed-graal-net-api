@@ -6,153 +6,101 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.IO.Compression;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
-using CsvHelper;
-using CsvHelper.Configuration;
-using DxFeed.Graal.Net.Auth;
+using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Events.Market;
-using static System.Globalization.CultureInfo;
+using DxFeed.Graal.Net.Native.ErrorHandling;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Samples;
 
 /// <summary>
-/// Demonstrates how to parse response from CandleData service.
-/// Candlewebservice provides Candle and TimeAndSale data for particular time period
-/// in the past with from-to period via REST-like API.
-/// For more details see <a href="https://kb.dxfeed.com/en/data-services/aggregated-data-services/candlewebservice.html">KB</a>.
+/// Demonstrates how to download the history of candles and time and sales from the candle web service
+/// with <see cref="HistoryEndpoint"/>, without a feed connection.
+/// For more details about the service see
+/// <a href="https://kb.dxfeed.com/en/data-services/aggregated-data-services/candlewebservice.html">KB</a>.
 /// </summary>
 internal abstract class Program
 {
-    private static async Task Main(string[] args)
+    private static void WriteHelp() =>
+        Console.WriteLine(
+            "Usage: <address> <user> <password> <baseSymbol> <fromTime> <toTime>\n" +
+            "where\n" +
+            "    address    - The address of the candle web service, for example:\n" +
+            "                     https://tools-demo.dxfeed.com/candledata-preview\n" +
+            "                     https://tools.dxfeed.com/candledata\n" +
+            "    user       - The user name.\n" +
+            "    password   - The password.\n" +
+            "    baseSymbol - The symbol of the time and sales; the candles are hourly ones of it ({=h}),\n" +
+            "                 for example IBM, AAPL, MSFT.\n" +
+            "    fromTime   - The start of the time range, for example 20261207-100000,\n" +
+            "                 2026-12-07T15:00:00Z or a number of milliseconds since the Unix epoch.\n" +
+            "    toTime     - The end of the time range, in the same formats.\n" +
+            "                 The service keeps a limited depth of history. It reads the range in its own\n" +
+            "                 time zone, while the range is sent in the local time zone of this process.\n" +
+            "example:\n" +
+            "    https://tools-demo.dxfeed.com/candledata-preview demo demo IBM 20261207-100000 20261207-120000\n");
+
+    private static async Task<int> Main(string[] args)
     {
-        // Create an authentication token. It can be Basic or Bearer authorization.
-        var token = AuthToken.CreateBasicToken("user", "password");
-        // Create an HTTP client with the base URL and the authentication token
-        using var client = CreateHttpClient("https://tools.dxfeed.com/", token);
-
-        var start = DateTimeOffset.Now.AddDays(-2).ToString("yyyyMMdd", InvariantCulture);
-        var stop = DateTimeOffset.Now.AddDays(-1).ToString("yyyyMMdd", InvariantCulture);
-        // URL for fetching candle events.
-        var candleUrl = $"candledata?records=Candle&symbols=IBM{{=h}}&start={start}&stop={stop}&format=csv&compression=gzip";
-        var response = await client.GetAsync(candleUrl);
-        // Ensure the HTTP response status is successful.
-        response.EnsureSuccessStatusCode();
-        // Parse the response content into a list of Candle events.
-        var candles = ParseEvents<Candle>(response);
-        Console.WriteLine($"Received candles count: {candles.Count}");
-
-        start = DateTimeOffset.Now.AddDays(-1).AddHours(-1).ToString("yyyyMMdd-hhmmss", InvariantCulture);
-        stop = DateTimeOffset.Now.AddDays(-1).ToString("yyyyMMdd-hhmmss", InvariantCulture);
-        // URL for fetching tns events.
-        var tnsUrl = $"candledata?records=TimeAndSale&symbols=IBM&start={start}&stop={stop}&format=csv&compression=gzip";
-        response = await client.GetAsync(tnsUrl);
-        // Ensure the HTTP response status is successful.
-        response.EnsureSuccessStatusCode();
-        // Parse the response content into a list of TimeAndSale events.
-        var timeAndSales = ParseEvents<TimeAndSale>(response);
-        Console.WriteLine($"Received tns count: {timeAndSales.Count}");
-    }
-
-    /// <summary>
-    /// Creates an <see cref="HttpClient"/> configured with the base URL and authorization token.
-    /// </summary>
-    /// <param name="baseUrl">The base URL for the API requests.</param>
-    /// <param name="token">The authorization token.</param>
-    /// <returns>A configured <see cref="HttpClient"/>  instance.</returns>
-    private static HttpClient CreateHttpClient(string baseUrl, AuthToken? token)
-    {
-        var client = new HttpClient { BaseAddress = new Uri(baseUrl) };
-        if (token != null)
+        if (args.Length < 6)
         {
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(token.Scheme, token.Value);
+            WriteHelp();
+            return 0;
         }
 
-        return client;
-    }
+        var address = args[0];
+        var user = args[1];
+        var password = args[2];
+        var baseSymbol = args[3];
+        var from = TimeFormat.Default.Parse(args[4]);
+        var to = TimeFormat.Default.Parse(args[5]);
 
-    /// <summary>
-    /// Parses events from the <see cref="HttpResponseMessage"/> based on the content type.
-    /// </summary>
-    /// <typeparam name="T">The type of event to parse.</typeparam>
-    /// <param name="message">The <see cref="HttpResponseMessage"/> containing the event data.</param>
-    /// <returns>A list of parsed events.</returns>
-    private static List<T> ParseEvents<T>(HttpResponseMessage message)
-        where T : ITimeSeriesEvent
-    {
-        var contentType = message.Content.Headers.ContentType?.MediaType;
-        switch (contentType)
+        try
         {
-            case "application/gzip":
-            {
-                using var stream = message.Content.ReadAsStream();
-                using var gZipStream = new GZipStream(stream, CompressionMode.Decompress);
-                using var reader = new StreamReader(gZipStream);
-                return ParseEvents<T>(reader);
-            }
-            case "application/zip":
-            {
-                var events = new List<T>();
-                using var stream = message.Content.ReadAsStream();
-                using var archive = new ZipArchive(stream);
-                foreach (var entry in archive.Entries)
-                {
-                    using var reader = new StreamReader(entry.Open());
-                    events.AddRange(ParseEvents<T>(reader));
-                }
+            // The endpoint keeps the credentials and never shows them: neither in ToString nor in exception texts.
+            using var endpoint = HistoryEndpoint.NewBuilder()
+                .WithAddress(address)
+                .WithUserName(user)
+                .WithPassword(password)
+                .Build();
 
-                return events;
-            }
-            case "text/csv":
-            {
-                using var stream = message.Content.ReadAsStream();
-                using var reader = new StreamReader(stream);
-                return ParseEvents<T>(reader);
-            }
-            default:
-                throw new InvalidOperationException($"Unknown content type: {contentType}");
+            // A blocking request: the hourly candles of the symbol.
+            var candleSymbol = CandleSymbol.ValueOf(baseSymbol, CandlePeriod.ValueOf(1, CandleType.Hour));
+            var candles = endpoint.GetTimeSeries<Candle>(candleSymbol, from, to);
+            Print("candles", candles);
+
+            // A request that does not block the thread; the token stops waiting for it after a minute.
+            using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+            var timeAndSales = await endpoint.GetTimeSeriesAsync<TimeAndSale>(baseSymbol, from, to, timeout.Token);
+            Print("time and sales", timeAndSales);
+            return 0;
+        }
+        catch (JavaException e)
+        {
+            // The text of the exception hides the credentials.
+            Console.Error.WriteLine($"The request failed: {e.Message}");
+            return 1;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.Error.WriteLine("The request did not complete in time.");
+            return 1;
         }
     }
 
-    /// <summary>
-    /// Parses events from the provided <see cref="StreamReader"/>.
-    /// </summary>
-    /// <typeparam name="T">The type of event to parse.</typeparam>
-    /// <param name="reader">The <see cref="StreamReader"/> containing the event data.</param>
-    /// <returns>A list of parsed events.</returns>
-    private static List<T> ParseEvents<T>(StreamReader reader)
-        where T : ITimeSeriesEvent
+    private static void Print<TE>(string name, IList<TE> events)
+        where TE : IEventType
     {
-        if (reader.EndOfStream)
+        Console.WriteLine($"Received {name}: {events.Count}");
+        if (events.Count > 0)
         {
-            return new List<T>();
+            Console.WriteLine($"    first: {events[0]}");
+            Console.WriteLine($"    last:  {events.Last()}");
         }
-
-        var config = new CsvConfiguration(InvariantCulture)
-        {
-            AllowComments = false, HasHeaderRecord = true, MissingFieldFound = null, DetectDelimiter = true,
-        };
-        using var csv = new CsvReader(reader, config);
-        csv.Context.RegisterClassMap<TimeAndSaleMap>();
-        csv.Context.RegisterClassMap<CandleMap>();
-        csv.Read();
-        csv.ReadHeader();
-
-        // Check event type.
-        var expectedType = typeof(T).Name;
-        var actualType = csv.HeaderRecord?.First();
-        if (string.IsNullOrEmpty(actualType) || !actualType.Contains(expectedType, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new InvalidOperationException(
-                $"Incorrect event type. Expected: {expectedType}, but found: {actualType ?? "null"}");
-        }
-
-        return csv.GetRecords<T>().ToList();
     }
 }
