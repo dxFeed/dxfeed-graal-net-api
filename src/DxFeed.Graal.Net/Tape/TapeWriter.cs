@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Features;
 using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Tape;
@@ -612,6 +613,7 @@ public sealed class TapeWriter : IDisposable
         }
     }
 
+    // The message of the native code may quote the address with its credentials: they are masked.
     private static unsafe string ReadMessage(byte* message)
     {
         var length = 0;
@@ -620,7 +622,7 @@ public sealed class TapeWriter : IDisposable
             length++;
         }
 
-        return Utf8.GetString(message, length);
+        return Credentials.Hide(Utf8.GetString(message, length))!;
     }
 
     private static void Grow<T>(ref T[] array, int size)

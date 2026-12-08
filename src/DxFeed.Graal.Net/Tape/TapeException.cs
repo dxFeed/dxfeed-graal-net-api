@@ -10,8 +10,8 @@ using System.Collections.Generic;
 namespace DxFeed.Graal.Net.Tape;
 
 /// <summary>
-/// An error of the tape writer: its kind and the message of the Graal Native SDK, and for
-/// <see cref="TapeWriter.WriteBatch"/> the outcome of each record.
+/// An error of the tape writer: its kind and the message of the Graal Native SDK, with the credentials that it quotes
+/// replaced by <c>****</c>, and for <see cref="TapeWriter.WriteBatch"/> the outcome of each record.
 /// </summary>
 public sealed class TapeException : Exception
 {

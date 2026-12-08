@@ -1,0 +1,138 @@
+// <copyright file="CredentialFormsTest.cs" company="Devexperts LLC">
+// Copyright © 2026 Devexperts LLC. All rights reserved.
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+// </copyright>
+
+using DxFeed.Graal.Net.Native.ErrorHandling;
+using DxFeed.Graal.Net.Native.Interop;
+
+namespace DxFeed.Graal.Net.Tests.Native;
+
+/// <summary>
+/// The forms of the credentials that <see cref="Credentials.Hide(string)"/> masks, each at the start, in the middle
+/// and at the end of a text and in a multi-line Java stack trace. The secrets are fakes.
+/// </summary>
+[TestFixture]
+public class CredentialFormsTest
+{
+    // A form of a credential and the same form masked.
+    private static readonly (string Text, string Masked)[] Forms =
+    {
+        // Keys that end with a secret word, any case, with or without a prefix.
+        ("username=S3CR3T", "username=****"),
+        ("USERNAME=S3CR3T", "USERNAME=****"),
+        ("user=S3CR3T", "user=****"),
+        ("Login=S3CR3T", "Login=****"),
+        ("password=S3CR3T", "password=****"),
+        ("keyStorePassword=S3CR3T", "keyStorePassword=****"),
+        ("trustStorePassword=S3CR3T", "trustStorePassword=****"),
+        ("access_token=S3CR3T", "access_token=****"),
+        ("authToken=S3CR3T", "authToken=****"),
+        ("TOKEN=S3CR3T", "TOKEN=****"),
+        ("apikey=S3CR3T", "apikey=****"),
+        ("api_key=S3CR3T", "api_key=****"),
+        ("X-Api-Key=S3CR3T", "X-Api-Key=****"),
+        ("secret=S3CR3T", "secret=****"),
+        ("client_secret=S3CR3T", "client_secret=****"),
+        ("authorization=S3CR3T", "authorization=****"),
+        ("auth=alice:S3CR3T", "auth=****"),
+        ("dxfeed.password=S3CR3T", "dxfeed.password=****"),
+        ("-Ddxfeed.password=S3CR3T", "-Ddxfeed.password=****"),
+        ("password = S3CR3T", "password =****"),
+
+        // Quoted values end with their quote.
+        ("password=\"S3 CR,3T]\"", "password=****"),
+        ("password='S3)CR;3T'", "password=****"),
+
+        // A property block: a value ends at "]", or at "," that starts the next property.
+        ("host:7300[user=a,password=ab,cd]", "host:7300[user=****,password=****]"),
+        ("host:7300[password=a)b;c&d/e f,login=x]", "host:7300[password=****,login=****]"),
+        ("host:7300[tls,trustStore=a.jks,trustStorePassword=S3CR3T]", "host:7300[tls,trustStore=a.jks,trustStorePassword=****]"),
+        ("host:7300[PASSWORD=S3CR3T,tls=true]", "host:7300[PASSWORD=****,tls=true]"),
+        ("host:7300(token=S3,CR]3T)", "host:7300(token=****)"),
+        ("(host:7300[login=entitle:S3CR3T])(other:7301)", "(host:7300[login=****])(other:7301)"),
+
+        // A query: a value ends at "&".
+        ("http://host/x?user=alice&password=S3(CR)3T;],&q=1", "http://host/x?user=****&password=****&q=1"),
+        ("http://host/x?access_token=S3CR3T", "http://host/x?access_token=****"),
+
+        // The user information of an address, with or without a scheme.
+        ("http://alice:S3CR3T@host/x", "http://****@host/x"),
+        ("https://alice@host/x", "https://****@host/x"),
+        ("ws://alice:S3/CR3T@host:1/ws", "ws://****@host:1/ws"),
+        ("dxlink:wss://alice:S3:CR@3T@host/ws", "dxlink:wss://****@host/ws"),
+        ("http://alice:S3,CR;3T&(x)?@host/x", "http://****@host/x"),
+        ("alice:S3CR3T@host:1", "****@host:1"),
+        ("tls+alice:S3/CR+3T=@host:1", "tls+****@host:1"),
+        ("address=alice:S3CR3T@host:1", "address=****@host:1"),
+    };
+
+    // Where a form stands in a text: {0} is the form.
+    private static readonly string[] Places =
+    {
+        "{0}",
+        "{0} next",
+        "Cannot connect to {0}",
+        "Cannot connect to {0} now",
+        "java.io.IOException: {0}\n\tat A.b(A.java:1)\n\tat java.base@21/C.d(C.java:2)\n",
+        "java.lang.Exception: wrapped\r\nCaused by: {0}\r\n\tat A.b(A.java:1)",
+    };
+
+    private static IEnumerable<TestCaseData> FormsInPlaces() =>
+        from form in Forms
+        from place in Places
+        select new TestCaseData(string.Format(place, form.Text), string.Format(place, form.Masked));
+
+    [TestCaseSource(nameof(FormsInPlaces))]
+    public void EveryFormIsMaskedWhereverItStands(string text, string expected) =>
+        Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
+
+    [Test]
+    public void TheMaskIsTheGivenPlaceholder() =>
+        Assert.That(
+            Credentials.Hide("host:7300[login=S3CR3T] alice:S3CR3T@host:1", "***"),
+            Is.EqualTo("host:7300[login=***] ***@host:1"));
+
+    [TestCase("Quote{AAPL, bid=1.5@Q}")]
+    [TestCase("keyStore=a.jks,address=host:7300")]
+    [TestCase("a == b")]
+    [TestCase("at java.base@21.0.1/java.lang.Thread.run(Thread.java:1583)")]
+    [TestCase("com.devexperts.Foo@1a2b3c")]
+    [TestCase("user")]
+    [TestCase("Token is empty")]
+    public void TextWithoutCredentialsStaysAsItIs(string text) =>
+        Assert.That(Credentials.Hide(text), Is.EqualTo(text));
+
+    [Test]
+    public void TheClassNameOfAJavaExceptionIsMaskedToo()
+    {
+        var exception = new JavaException("failed", "a.B?token=S3CR3T", null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception.JavaClassName, Is.EqualTo("a.B?token=****"));
+            Assert.That(exception.ToString(), Does.Not.Contain("S3CR3T"));
+        });
+    }
+
+    [TestCase("127.0.0.1:1\0[login=S3CR3T]")]
+    [TestCase("AAPL\0,IBM")]
+    [TestCase("Bearer S3\0CR3T")]
+    public void TheStringMarshalerRejectsANulCharacter(string value) =>
+        Assert.Throws<ArgumentException>(() => StringMarshaler.GetInstance(string.Empty).MarshalManagedToNative(value));
+
+    [Test]
+    public void AStringWithoutNulPassesTheStringMarshaler()
+    {
+        var marshaler = StringMarshaler.GetInstance(string.Empty);
+        var ptr = marshaler.MarshalManagedToNative("127.0.0.1:1[login=ü]");
+        try
+        {
+            Assert.That(Utf8StringMarshaler.PtrToStringUTF8(ptr), Is.EqualTo("127.0.0.1:1[login=ü]"));
+        }
+        finally
+        {
+            marshaler.CleanUpNativeData(ptr);
+        }
+    }
+}

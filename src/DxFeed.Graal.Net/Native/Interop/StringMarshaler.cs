@@ -6,6 +6,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Native.Glossary;
 using DxFeed.Graal.Net.Native.Graal;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -28,7 +29,8 @@ internal sealed class StringMarshaler : AbstractMarshaler
             throw new ArgumentException("Managed object must be a string.", nameof(managed));
         }
 
-        return Utf8StringMarshaler.StringToCoTaskMemUTF8(str);
+        // The native code would see only the part before a NUL: a token or an address cut short.
+        return GlossaryNative.ToUtf8(str, nameof(managed));
     }
 
     public override void CleanUpFromManaged(IntPtr ptr) =>
