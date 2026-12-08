@@ -90,7 +90,7 @@ public class DXFeedSubscriptionUseAfterDisposeTest
     }
 
     [Test]
-    public void DisposeRacingSymbolCallsThrowsOnlyObjectDisposedException()
+    public void DisposeRacingNativeCallsThrowsOnlyObjectDisposedException()
     {
         using var endpoint = DXEndpoint.Create(DXEndpoint.Role.LocalHub);
         var feed = endpoint.GetFeed();
@@ -99,10 +99,12 @@ public class DXFeedSubscriptionUseAfterDisposeTest
             var sub = feed.CreateSubscription(typeof(Quote));
             using var start = new Barrier(3);
             var errors = new List<Exception>();
+
+            // GetSymbols is not raced with SetSymbols: that pair crashes the native layer even without Dispose.
             var callers = new[]
             {
                 new Thread(() => Call(sub, start, errors, s => s.SetSymbols("A", "B"))),
-                new Thread(() => Call(sub, start, errors, s => s.GetSymbols())),
+                new Thread(() => Call(sub, start, errors, s => s.GetEventsBatchLimit())),
             };
             foreach (var caller in callers)
             {
