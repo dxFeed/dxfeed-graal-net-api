@@ -8,12 +8,13 @@ The tag starts the `Release` workflow (`.github/workflows/release.yml`):
 1. the notes: the section of the version in `ReleaseNotes.md` (the workflow fails at the start if there is none);
 2. the build and the tests of the `CI` workflow on the tagged commit;
 3. the tools and the samples (self-contained zips of win-x64, linux-x64, osx-x64 and osx-arm64) and the NuGet package
-   `DxFeed.Graal.Net`;
+   `DxFeed.Graal.Net`, strong-named with the key of the repository secret `DXFEED_SNK_BASE64` (public key token
+   `776250f069ec9557`; without the secret only a draft builds, unsigned);
 4. the GitHub release with the notes, these files, `SHA256SUMS` and the build provenance attestation
    (`gh attestation verify <file> --repo dxFeed/dxfeed-graal-net-api`);
-5. the package on nuget.org, by Trusted Publishing (no stored API key: the policy of the nuget.org owner `dxFeed` trusts
-   this repository and `release.yml`; the repository secret `NUGET_USER` is the nuget.org profile name of the user who
-   created the policy);
+5. the package on nuget.org, checked against `SHA256SUMS` first, by Trusted Publishing (no stored API key: the policy
+   of the nuget.org owner `dxFeed` trusts this repository and `release.yml`; the repository secret `NUGET_USER` is the
+   nuget.org profile name of the user who created the policy);
 6. the documentation on GitHub Pages (https://dxfeed.github.io/dxfeed-graal-net-api/), deployed by the workflow.
 
 A failed job can be rerun from the run page of the workflow: the GitHub release is updated and nuget.org skips a
