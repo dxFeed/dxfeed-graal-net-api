@@ -71,15 +71,26 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # A release or a pre-release is signed with the strong-name key (Directory.Build.props signs when DxFeed.snk
+      # exists); only a draft may build without the key.
       - name: Write signing key
+        id: snk
         env:
           SNK_BASE64: ${{ secrets.DXFEED_SNK_BASE64 }}
+          DRAFT: ${{ needs.notes.outputs.draft }}
         run: |
+          set -eu
           if [ -z "$SNK_BASE64" ]; then
-            echo "DXFEED_SNK_BASE64 is not set; skip writing DxFeed.snk (unsigned build)."
+            if [ "$DRAFT" != "true" ]; then
+              echo "::error::DXFEED_SNK_BASE64 is not set: a release or a pre-release must be signed"
+              exit 1
+            fi
+            echo "DXFEED_SNK_BASE64 is not set; skip writing DxFeed.snk (unsigned draft build)."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           printf '%s' "$SNK_BASE64" | base64 -d > "${GITHUB_WORKSPACE}/DxFeed.snk"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -97,6 +108,36 @@ jobs:
 
       - name: Pack NuGet
         run: dotnet pack src/DxFeed.Graal.Net -c Release --property:PackageOutputPath="$GITHUB_WORKSPACE/artifacts/Packages"
+
+      # Every assembly of the package has the public key token of the key when the key was written, and none without
+      # it, so a silent change of the signing condition fails here.
+      - name: Check the strong name of the package
+        shell: pwsh
+        env:
+          SIGNED: ${{ steps.snk.outputs.signed }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $expected = if ($env:SIGNED -eq 'true') { '776250f069ec9557' } else { '' }
+          $packages = @(Get-ChildItem "$env:GITHUB_WORKSPACE/artifacts/Packages" -Filter '*.nupkg')
+          if ($packages.Count -eq 0) { Write-Output '::error::No package'; exit 1 }
+          $checked = 0
+          foreach ($package in $packages) {
+            $dir = Join-Path $env:RUNNER_TEMP ([IO.Path]::GetFileNameWithoutExtension($package.Name))
+            [IO.Compression.ZipFile]::ExtractToDirectory($package.FullName, $dir)
+            foreach ($dll in Get-ChildItem (Join-Path $dir 'lib') -Recurse -Filter 'DxFeed.Graal.Net.dll') {
+              $token = -join ([Reflection.AssemblyName]::GetAssemblyName($dll.FullName).GetPublicKeyToken() |
+                ForEach-Object { $_.ToString('x2') })
+              $framework = $dll.Directory.Name
+              Write-Output "$($package.Name) $framework public key token: '$token'"
+              if ($token -ne $expected) {
+                Write-Output "::error::$($package.Name) $framework has the key token '$token', expected '$expected'"
+                exit 1
+              }
+              $checked++
+            }
+          }
+          if ($checked -eq 0) { Write-Output '::error::No DxFeed.Graal.Net.dll in the packages'; exit 1 }
 
       - name: Upload Tools, Samples & NuGet Package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -203,14 +244,22 @@ jobs:
           files: files/*
           fail_on_unmatched_files: true
 
+      # The checksums of the release for the nuget job, which checks the package against them before the push.
+      - name: Upload SHA256SUMS
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-checksums
+          path: files/SHA256SUMS
+          if-no-files-found: error
+
   # Trusted Publishing: the job gets an API key for one hour from nuget.org with the OIDC token of GitHub, so no key is
   # stored. The policy on nuget.org (owner dxFeed) trusts this repository and this file name; the secret NUGET_USER is
   # the nuget.org profile name of the user who created the policy.
+  # A draft is a trial run: the package is checked against SHA256SUMS, but it keeps the version of the last release
+  # and is not published.
   nuget:
     name: Publish to nuget.org
     needs: [ notes, github_release ]
-    # A draft is a trial run: its package keeps the version of the last release and is not published.
-    if: ${{ needs.notes.outputs.draft != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -223,7 +272,35 @@ jobs:
           name: release-files
           path: release-files
 
+      - name: Download SHA256SUMS
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-checksums
+          path: release-checksums
+
+      # The packages are the files github_release uploaded: each must be listed in the SHA256SUMS it attested and
+      # uploaded with them, with the same SHA-256, so a package changed or added between the jobs is not pushed.
+      - name: Check the packages against SHA256SUMS
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(release-files/Packages/*.nupkg)
+          if [ "${#packages[@]}" -eq 0 ]; then
+            echo "::error::No package in the release files"
+            exit 1
+          fi
+          for package in "${packages[@]}"; do
+            name=$(basename "$package")
+            expected=$(awk -v name="$name" '$2 == name { print $1 }' release-checksums/SHA256SUMS)
+            if [ -z "$expected" ]; then
+              echo "::error::$name is not in SHA256SUMS"
+              exit 1
+            fi
+            echo "$expected  $package" | sha256sum -c -
+          done
+
       - name: Get a temporary API key of nuget.org
+        if: ${{ needs.notes.outputs.draft != 'true' }}
         id: login
         uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
         with:
@@ -231,6 +308,7 @@ jobs:
 
       # The package of the tag's version (the notes job has checked version.txt). --skip-duplicate makes a rerun safe.
       - name: Push the package
+        if: ${{ needs.notes.outputs.draft != 'true' }}
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
           VERSION: ${{ needs.notes.outputs.version }}

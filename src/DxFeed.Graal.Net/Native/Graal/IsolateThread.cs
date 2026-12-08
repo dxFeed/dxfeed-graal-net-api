@@ -137,7 +137,7 @@ internal sealed class IsolateThread
 
     /// <summary>
     /// Finds <c>graal_detach_thread</c> in the native library, looked up the way a P/Invoke call of this assembly
-    /// finds it by default (the native assets of the package, the application directory).
+    /// finds it (the native assets of the package, then <see cref="ImportInfo.SearchPaths"/>).
     /// An application that redirects this library to another file with its own <c>DllImportResolver</c> or
     /// assembly load context would make the lookup find a second copy; that setup is not supported.
     /// The handle is never freed, so the library stays loaded while threads can still exit.
@@ -148,7 +148,11 @@ internal sealed class IsolateThread
         try
         {
 #if NET5_0_OR_GREATER
-            return NativeLibrary.TryLoad(ImportInfo.DllName, typeof(IsolateThread).Assembly, null, out var library)
+            return NativeLibrary.TryLoad(
+                       ImportInfo.DllName,
+                       typeof(IsolateThread).Assembly,
+                       ImportInfo.SearchPaths,
+                       out var library)
                    && NativeLibrary.TryGetExport(library, DetachThreadEntryPoint, out var address)
                 ? address
                 : 0;
@@ -171,7 +175,13 @@ internal sealed class IsolateThread
                 return 0;
             }
 
-            var loadArgs = new object?[] { ImportInfo.DllName, typeof(IsolateThread).Assembly, null, (nint)0 };
+            var loadArgs = new object?[]
+            {
+                ImportInfo.DllName,
+                typeof(IsolateThread).Assembly,
+                (DllImportSearchPath?)ImportInfo.SearchPaths,
+                (nint)0,
+            };
             if (!(bool)tryLoad.Invoke(null, loadArgs)!)
             {
                 return 0;
