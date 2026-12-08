@@ -23,6 +23,13 @@
     <Nullable>enable</Nullable>
     <CodeAnalysisRuleSet>../../StyleCop.xml</CodeAnalysisRuleSet>
     <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    <!-- packages.lock.json of each project pins the whole dependency graph; CI restores with locked mode, so a change of
+         the graph is a visible diff. The samples have Directory.Build.props of their own and no lock files. A restore
+         for one runtime ("dotnet publish -r", as publish.csx does) would add sections of that runtime to the committed
+         lock files, so it writes a lock file of its own under artifacts/ (NuGet refuses to turn lock files off for a
+         project that has one). -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath Condition=" '$(RuntimeIdentifier)' != '' ">$(MSBuildThisFileDirectory)artifacts/lock/$(MSBuildProjectName).$(RuntimeIdentifier).packages.lock.json</NuGetLockFilePath>
 
     <!-- Versioning -->
     <!-- Assembly version (System.Reflection.Assembly.GetExecutingAssembly()) -->

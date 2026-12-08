@@ -31,15 +31,29 @@ it are audited in the repository of the SDK, and an SDK update here is a manual 
 
 ## Tests
 
-| Package                                                                         | Version | Licence    |
-|---------------------------------------------------------------------------------|---------|------------|
-| [coverlet.collector](https://www.nuget.org/packages/coverlet.collector)         | 6.0.2   | MIT        |
-| [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk) | 17.10.0 | MIT        |
-| [NodaTime](https://www.nuget.org/packages/NodaTime)                             | 3.1.11  | Apache-2.0 |
-| [NUnit](https://www.nuget.org/packages/NUnit)                                   | 4.1.0   | MIT        |
-| [NUnit.Analyzers](https://www.nuget.org/packages/NUnit.Analyzers)               | 4.2.0   | MIT        |
-| [NUnit3TestAdapter](https://www.nuget.org/packages/NUnit3TestAdapter)           | 4.5.0   | MIT        |
-| [System.Text.Json](https://www.nuget.org/packages/System.Text.Json) (`net462`, `net481` only) | 8.0.5   | MIT        |
+| Package                                                                                                                    | Version | Licence    |
+|----------------------------------------------------------------------------------------------------------------------------|---------|------------|
+| [coverlet.collector](https://www.nuget.org/packages/coverlet.collector)                                                    | 10.1.1  | MIT        |
+| [Microsoft.NET.Test.Sdk](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk)                                            | 17.13.0 | MIT        |
+| [Microsoft.NETFramework.ReferenceAssemblies](https://www.nuget.org/packages/Microsoft.NETFramework.ReferenceAssemblies) (`net462`, `net481` only) | 1.0.3   | MIT        |
+| [NodaTime](https://www.nuget.org/packages/NodaTime)                                                                        | 3.3.7   | Apache-2.0 |
+| [NUnit](https://www.nuget.org/packages/NUnit)                                                                              | 4.6.1   | MIT        |
+| [NUnit.Analyzers](https://www.nuget.org/packages/NUnit.Analyzers)                                                          | 4.15.0  | MIT        |
+| [NUnit3TestAdapter](https://www.nuget.org/packages/NUnit3TestAdapter)                                                      | 5.2.0   | MIT        |
+| [System.Text.Json](https://www.nuget.org/packages/System.Text.Json) (`net462`, `net481` only)                              | 10.0.15 | MIT        |
+
+The tests keep a `net6.0` build: it runs the `netstandard2.0` library on CoreCLR, as applications on .NET 6 and 7 get
+it. NUnit 5, NUnit3TestAdapter 6 and Microsoft.NET.Test.Sdk 17.14 and later have no build for it, so the tests stay on
+the newest versions that do (Dependabot skips the others).
+
+## Lock files
+
+The library, the Tools and the tests have a `packages.lock.json` (`RestorePackagesWithLockFile` in
+`Directory.Build.props`); CI restores with `--locked-mode`. A change of a package reference therefore comes with the
+changed lock files: run `dotnet restore` and commit them. The tests have the same target frameworks on every platform,
+so their lock file is the same everywhere. The samples and the isolate host of the tests have none (see their project
+files). A restore for one runtime (`dotnet publish -r`, as `publish.csx` does) writes its lock file under
+`artifacts/lock/` instead, so the committed ones stay as they are.
 
 ## Samples
 

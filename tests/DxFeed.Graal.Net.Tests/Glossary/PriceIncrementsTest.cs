@@ -553,7 +553,7 @@ public class PriceIncrementsTest
 
     private static bool OperatorNotEquals(PriceIncrements? left, PriceIncrements? right) => left != right;
 
-    private static void AssertJavaArgument(TestDelegate action)
+    private static void AssertJavaArgument(Action action)
     {
         var e = Assert.Throws<ArgumentException>(action);
         Assert.That(e!.InnerException, Is.InstanceOf<JavaException>());

@@ -207,7 +207,7 @@ public class AdditionalUnderlyingsTest
     private static Dictionary<string, double> Map(string symbol, double value) =>
         new() { [symbol] = value };
 
-    private static void AssertJavaArgument(TestDelegate action)
+    private static void AssertJavaArgument(Action action)
     {
         var e = Assert.Throws<ArgumentException>(action);
         Assert.That(e!.InnerException, Is.InstanceOf<JavaException>());
