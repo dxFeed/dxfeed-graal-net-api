@@ -77,6 +77,8 @@ public sealed class TimeSeriesEventModel<TE> : AbstractIndexedEventModel<TE>
                 _symbol = value;
                 Update();
             }
+
+            DeliverChanges();
         }
     }
 
@@ -101,6 +103,8 @@ public sealed class TimeSeriesEventModel<TE> : AbstractIndexedEventModel<TE>
                 _fromTime = value;
                 Update();
             }
+
+            DeliverChanges();
         }
     }
 
@@ -115,6 +119,8 @@ public sealed class TimeSeriesEventModel<TE> : AbstractIndexedEventModel<TE>
             _fromTime = long.MaxValue;
             Update();
         }
+
+        DeliverChanges();
     }
 
     private void Update()

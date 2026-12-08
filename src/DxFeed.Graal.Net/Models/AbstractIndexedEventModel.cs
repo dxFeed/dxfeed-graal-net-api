@@ -38,10 +38,14 @@ namespace DxFeed.Graal.Net.Models;
 ///
 /// <h3>Threads and locks</h3>
 ///
-/// <para>This class is thread-safe. The <see cref="EventsChanged"/> handlers are never called concurrently: they are
-/// called under the lock of the model, on the thread that delivers the events of the feed or on the thread that
-/// changed the model (a new symbol, size limit). A handler may call the methods of this model, <see cref="Dispose()"/>
-/// included, but it should return quickly.</para>
+/// <para>This class is thread-safe. The <see cref="EventsChanged"/> handlers are called after the lock of the model is
+/// released, on the thread that delivers the events of the feed or on the thread that changed the model (a new symbol,
+/// size limit), and they are never called concurrently: while a handler runs, the changes made on other threads do not
+/// wait for it; the thread of the handler reports them when the handler returns. Each call carries the list as it is
+/// at that moment, so the calls follow the changes in order, and changes made while a handler runs are reported
+/// together by the next call. A handler may call the methods of this model, <see cref="Dispose()"/> included, and may
+/// wait for other threads that read or change it; a handler that changes the model gets its next call after it
+/// returns, not inside the change. A slow handler delays only the calls of this model, not its readers.</para>
 /// </summary>
 /// <typeparam name="TE">The type of the events.</typeparam>
 public abstract class AbstractIndexedEventModel<TE> : IDisposable
@@ -57,6 +61,8 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     private int? _expectedSourceId;
     private int _sizeLimit = int.MaxValue;
     private bool _disposed;
+    private bool _changed;
+    private Thread? _deliveringThread;
     private EventHandler<EventModelChangedEventArgs<TE>>? _eventsChanged;
 
     private protected AbstractIndexedEventModel(DXFeed? feed)
@@ -140,6 +146,8 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
                     NotifyChanged();
                 }
             }
+
+            DeliverChanges();
         }
     }
 
@@ -226,8 +234,9 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     /// <summary>
     /// Disposes this model and makes it permanently detached from all feeds: it receives no more events and calls
     /// no more handlers. The list keeps its last events; a new symbol, source or from-time does not change it.
-    /// Disposing a disposed model does nothing. Called by an <see cref="EventsChanged"/> handler, it does not wait for
-    /// the deliveries of events in progress on other threads; they end without changing the model.
+    /// Disposing a disposed model does nothing. Called on another thread while an <see cref="EventsChanged"/> handler
+    /// runs, it waits for the handler to return. Called by a handler, it does not wait for the deliveries of events in
+    /// progress on other threads; they end without changing the model.
     /// </summary>
     public void Dispose()
     {
@@ -255,23 +264,23 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
 
             _disposed = true;
             _eventsChanged = null;
+            _changed = false;
+
+            // A handler in progress on another thread ends before this method returns; no call starts after it.
+            while (_deliveringThread != null && _deliveringThread != Thread.CurrentThread)
+            {
+                Monitor.Wait(_syncRoot);
+            }
         }
 
-        // Closing the subscription waits for the deliveries in progress on other threads, which may wait for the lock.
-        // Called under the lock (by a handler on the thread that changed the model), close it on another thread; the
-        // deliveries meanwhile see that the model is disposed and ignore their events.
-        if (Monitor.IsEntered(_syncRoot))
-        {
-            ThreadPool.QueueUserWorkItem(_ => _subscription.Dispose());
-        }
-        else
-        {
-            _subscription.Dispose();
-        }
+        // No handler runs under the lock, so this thread does not hold it, and the deliveries in progress on other
+        // threads, which closing the subscription waits for, see that the model is disposed and end.
+        _subscription.Dispose();
     }
 
     /// <summary>
-    /// Changes the subscription of this model; must be called under the <see cref="SyncRoot"/> lock.
+    /// Changes the subscription of this model; must be called under the <see cref="SyncRoot"/> lock, and followed by
+    /// <see cref="DeliverChanges"/> after the lock is released.
     /// When the subscription changes, the list is cleared and the handlers are notified.
     /// A disposed model keeps its list and has no subscription to change.
     /// </summary>
@@ -365,6 +374,8 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
                 NotifyChanged();
             }
         }
+
+        DeliverChanges();
     }
 
     private SourceState GetOrAddSource(int sourceId)
@@ -425,11 +436,58 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
         return true;
     }
 
-    private void NotifyChanged()
+    /// <summary>
+    /// Calls the <see cref="EventsChanged"/> handlers for the changes made so far, unless another thread is calling
+    /// them: that thread reports these changes when its handlers return. Must be called after a change, with the
+    /// <see cref="SyncRoot"/> lock released, as the handlers are called outside it.
+    /// </summary>
+    private protected void DeliverChanges()
     {
-        var handlers = _eventsChanged;
-        handlers?.Invoke(this, new EventModelChangedEventArgs<TE>(GetEventsImpl()));
+        lock (_syncRoot)
+        {
+            if (!_changed || _deliveringThread != null)
+            {
+                return;
+            }
+
+            _deliveringThread = Thread.CurrentThread;
+        }
+
+        try
+        {
+            while (true)
+            {
+                EventHandler<EventModelChangedEventArgs<TE>>? handlers;
+                List<TE> events;
+                lock (_syncRoot)
+                {
+                    handlers = _eventsChanged;
+                    if (!_changed || handlers == null)
+                    {
+                        _changed = false;
+                        return;
+                    }
+
+                    _changed = false;
+                    events = GetEventsImpl();
+                }
+
+                handlers(this, new EventModelChangedEventArgs<TE>(events));
+            }
+        }
+        finally
+        {
+            lock (_syncRoot)
+            {
+                _deliveringThread = null;
+                Monitor.PulseAll(_syncRoot);
+            }
+        }
     }
+
+    // Marks the list as changed under the lock; DeliverChanges calls the handlers after the lock is released.
+    private void NotifyChanged() =>
+        _changed = true;
 
     private sealed class SourceState
     {

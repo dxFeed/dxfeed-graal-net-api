@@ -55,7 +55,15 @@ namespace DxFeed.Graal.Net.Models;
 /// <h3>Threads and locks</h3>
 ///
 /// <p>This class is thread-safe and can be used concurrently from multiple threads without external synchronization.</p>
-/// The corresponding <see cref="MarketDepthModelListener{TE}"/> to never be concurrent.
+///
+/// <p>The <see cref="MarketDepthModelListener{TE}"/> is called after the lock of the model is released, on the thread
+/// that delivers the events of the feed, on the thread of the aggregation timer or on the thread that changed the
+/// model (<see cref="SetDepthLimit"/>, <see cref="SetAggregationPeriod"/>), and it is never called concurrently: while
+/// the listener runs, the changes made on other threads do not wait for it; the thread of the listener reports them
+/// when the listener returns. Each call carries the orders as they are at that moment, so the calls follow the
+/// changes in order, and changes made while the listener runs are reported together by the next call. The listener
+/// may call the methods of this model, <see cref="Dispose()"/> included, and may wait for other threads that read or
+/// change it; a listener that changes the model gets its next call after it returns, not inside the change.</p>
 /// </summary>
 /// <typeparam name="TE">The type of order derived from <see cref="OrderBase"/>.</typeparam>
 public sealed class MarketDepthModel<TE> : IDisposable
@@ -170,6 +178,8 @@ public sealed class MarketDepthModel<TE> : IDisposable
     private bool _taskScheduled;
     private long _taskGeneration;
     private bool _disposed;
+    private bool _changed;
+    private Thread? _deliveringThread;
     private long _aggregationPeriodMillis;
     private int _depthLimit;
 
@@ -226,6 +236,8 @@ public sealed class MarketDepthModel<TE> : IDisposable
             TryCancelTask();
             NotifyListeners();
         }
+
+        DeliverChanges();
     }
 
     /// <summary>
@@ -261,11 +273,14 @@ public sealed class MarketDepthModel<TE> : IDisposable
             _aggregationPeriodMillis = value;
             RescheduleTaskIfNeeded(_aggregationPeriodMillis);
         }
+
+        DeliverChanges();
     }
 
     /// <summary>
     /// Closes this model and makes it <i>permanently detached</i>.
-    /// A pending aggregation timer is cancelled: the listener is not called after this method returns.
+    /// A pending aggregation timer is cancelled: no listener call starts after this method returns. Called on another
+    /// thread while the listener runs, it waits for the listener to return.
     /// </summary>
     public void Dispose()
     {
@@ -277,9 +292,16 @@ public sealed class MarketDepthModel<TE> : IDisposable
             }
 
             _disposed = true;
+            _changed = false;
             TryCancelTask();
+            while (_deliveringThread != null && _deliveringThread != Thread.CurrentThread)
+            {
+                Monitor.Wait(_syncRoot);
+            }
         }
 
+        // No listener runs under the lock, so the deliveries in progress on other threads, which disposing the
+        // transaction model waits for, do not wait for this thread.
         _txModel.Dispose();
     }
 
@@ -305,18 +327,65 @@ public sealed class MarketDepthModel<TE> : IDisposable
                 ScheduleTaskIfNeeded(_aggregationPeriodMillis);
             }
         }
+
+        DeliverChanges();
     }
 
+    // Marks the orders as changed under the lock; DeliverChanges calls the listener after the lock is released.
     private void NotifyListeners()
     {
         lock (_syncRoot)
         {
-            if (_disposed)
+            if (!_disposed)
+            {
+                _changed = true;
+            }
+        }
+    }
+
+    // Calls the listener for the changes made so far, unless another thread is calling it: that thread reports these
+    // changes when the listener returns. Called after a change, with the lock released.
+    private void DeliverChanges()
+    {
+        lock (_syncRoot)
+        {
+            if (!_changed || _deliveringThread != null)
             {
                 return;
             }
 
-            _listener?.Invoke(GetBuyOrders(), GetSellOrders());
+            _deliveringThread = Thread.CurrentThread;
+        }
+
+        try
+        {
+            while (true)
+            {
+                List<TE> buyOrders;
+                List<TE> sellOrders;
+                lock (_syncRoot)
+                {
+                    if (!_changed || _disposed || _listener == null)
+                    {
+                        _changed = false;
+                        return;
+                    }
+
+                    _changed = false;
+                    buyOrders = GetBuyOrders();
+                    sellOrders = GetSellOrders();
+                }
+
+                _listener(buyOrders, sellOrders);
+            }
+        }
+        finally
+        {
+            lock (_syncRoot)
+            {
+                _deliveringThread = null;
+                Monitor.PulseAll(_syncRoot);
+            }
         }
     }
 
@@ -369,6 +438,8 @@ public sealed class MarketDepthModel<TE> : IDisposable
             _cts = null;
             NotifyListeners();
         }
+
+        DeliverChanges();
     }
 
     private void RescheduleTaskIfNeeded(long delay)

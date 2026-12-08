@@ -524,6 +524,149 @@ public class IndexedEventModelTest
         CheckSize(0);
     }
 
+    [Test]
+    public void TestHandlerMayWaitForAReader()
+    {
+        var read = new List<bool>();
+        _model.EventsChanged += (_, _) =>
+        {
+            var reader = Task.Run(() => _model.GetEvents().Count + _model.Count);
+            read.Add(reader.Wait(TimeSpan.FromSeconds(5)));
+        };
+        Publish(1, 1.0, 0);
+        Assert.That(read, Is.EqualTo(new[] { true }), "the reader did not wait for the handler");
+    }
+
+    [Test]
+    public void TestHandlerMayWaitForAWriter()
+    {
+        var counts = new List<int>();
+        var written = new List<bool>();
+        _model.EventsChanged += (_, args) =>
+        {
+            counts.Add(args.Events.Count);
+            if (counts.Count == 1)
+            {
+                var writer = Task.Run(() => _model.SizeLimit = 0);
+                written.Add(writer.Wait(TimeSpan.FromSeconds(5)));
+            }
+        };
+        Publish(1, 1.0, 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(written, Is.EqualTo(new[] { true }), "the writer did not wait for the handler");
+            Assert.That(counts, Is.EqualTo(new[] { 1, 0 }), "the change of the writer is reported after the handler");
+        });
+    }
+
+    [Test]
+    public void TestHandlerThatChangesTheModelGetsTheNextCallAfterItReturns()
+    {
+        var calls = new List<(int Depth, int Count)>();
+        var depth = 0;
+        _model.EventsChanged += (_, args) =>
+        {
+            calls.Add((++depth, args.Events.Count));
+            if (calls.Count == 1)
+            {
+                _model.SizeLimit = 0;
+            }
+
+            --depth;
+        };
+        Publish(1, 1.0, 0);
+        Assert.That(calls, Is.EqualTo(new[] { (1, 1), (1, 0) }));
+    }
+
+    [Test]
+    public void TestHandlersAreNeverConcurrentAndFollowTheChanges()
+    {
+        const int eventCount = 300;
+        var active = 0;
+        var overlaps = 0;
+        var outOfOrder = 0;
+        long lastIndex = -1;
+        IReadOnlyList<Order>? last = null;
+        _model.EventsChanged += (_, args) =>
+        {
+            if (Interlocked.Increment(ref active) != 1)
+            {
+                Interlocked.Increment(ref overlaps);
+            }
+
+            var index = args.Events.Count == 0 ? -1 : args.Events.Max(e => e.Index & 0xFFFFFFFF);
+            if (index < lastIndex)
+            {
+                Interlocked.Increment(ref outOfOrder);
+            }
+
+            lastIndex = Math.Max(lastIndex, index);
+            last = args.Events;
+            Thread.SpinWait(1000);
+            Interlocked.Decrement(ref active);
+        };
+
+        using var stop = new CancellationTokenSource();
+        var limiter = Task.Run(() =>
+        {
+            for (var i = 0; !stop.IsCancellationRequested; ++i)
+            {
+                _model.SizeLimit = i % 2 == 0 ? 10 : int.MaxValue;
+            }
+        });
+        for (var i = 1; i <= eventCount; ++i)
+        {
+            Publish(i, i, 0);
+        }
+
+        stop.Cancel();
+        Assert.That(limiter.Wait(TimeSpan.FromSeconds(10)), Is.True, "the size limit thread ended");
+        _model.SizeLimit = 10;
+        Assert.Multiple(() =>
+        {
+            Assert.That(overlaps, Is.Zero, "concurrent calls");
+            Assert.That(outOfOrder, Is.Zero, "calls out of order");
+            Assert.That(lastIndex, Is.EqualTo(eventCount), "the last event was reported");
+            Assert.That(last, Is.EqualTo(_model.GetEvents()), "the last call carries the final list");
+        });
+    }
+
+    [Test]
+    public void TestExceptionOfAHandlerReachesTheThreadThatChangedTheModel()
+    {
+        Publish(1, 1.0, 0);
+        CheckChanged(true);
+        EventHandler<EventModelChangedEventArgs<Order>> thrower = (_, _) => throw new InvalidOperationException();
+        _model.EventsChanged += thrower;
+        Assert.Throws<InvalidOperationException>(() => _model.SizeLimit = 0);
+        CheckChanged(true);
+
+        // The failed call leaves no state behind: the next change is reported.
+        _model.EventsChanged -= thrower;
+        _model.SizeLimit = int.MaxValue;
+        Publish(2, 2.0, 0);
+        CheckChanged(true);
+        CheckSize(1);
+    }
+
+    [Test]
+    public void TestDisposeWaitsForAHandlerOnAnotherThread()
+    {
+        using var started = new ManualResetEventSlim();
+        var finished = false;
+        _model.EventsChanged += (_, _) =>
+        {
+            started.Set();
+            Thread.Sleep(300);
+            Volatile.Write(ref finished, true);
+        };
+        var delivery = Task.Run(() => Publish(1, 1.0, 0));
+        Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True, "the handler started");
+        _model.Dispose();
+        Assert.That(Volatile.Read(ref finished), Is.True, "the handler ended before Dispose returned");
+        Assert.That(delivery.Wait(TimeSpan.FromSeconds(10)), Is.True, "the delivery ended");
+    }
+
     private static Order CreateOrder(long index, double price, int eventFlags, OrderSource source, string symbol) =>
         new(symbol)
         {

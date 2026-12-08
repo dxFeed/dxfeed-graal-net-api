@@ -388,6 +388,82 @@ public class MarketDepthModelTest
         Assert.That(calls.Count, Is.EqualTo(1), "a disposed model does not call the listener");
     }
 
+    [Test]
+    public void TestListenerMayWaitForAReader()
+    {
+        var read = new List<bool>();
+        MarketDepthModel<Order>? model = null;
+        model = CreateBuilder()
+            .WithListener((_, _) =>
+            {
+                var reader = Task.Run(() => model!.GetDepthLimit() + model.GetAggregationPeriod());
+                read.Add(reader.Wait(TimeSpan.FromSeconds(5)));
+            })
+            .Build();
+        using (model)
+        {
+            PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+            Assert.That(read, Is.EqualTo(new[] { true }), "the reader did not wait for the listener");
+        }
+    }
+
+    [Test]
+    public void TestListenerMayWaitForAWriter()
+    {
+        var counts = new List<int>();
+        var written = new List<bool>();
+        MarketDepthModel<Order>? model = null;
+        model = CreateBuilder()
+            .WithListener((buyOrders, _) =>
+            {
+                counts.Add(buyOrders.Count);
+                if (counts.Count == 1)
+                {
+                    var writer = Task.Run(() => model!.SetDepthLimit(1));
+                    written.Add(writer.Wait(TimeSpan.FromSeconds(5)));
+                }
+            })
+            .Build();
+        using (model)
+        {
+            PublishAndProcess(
+                CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+                CreateOrder(1, Side.Buy, 2, 1, 0));
+            Assert.Multiple(() =>
+            {
+                Assert.That(written, Is.EqualTo(new[] { true }), "the writer did not wait for the listener");
+                Assert.That(counts, Has.Count.GreaterThan(1), "the change of the writer is reported");
+                Assert.That(counts[^1], Is.EqualTo(1), "the last call has the new depth limit");
+            });
+        }
+    }
+
+    [Test]
+    public void TestDisposeFromTheListenerOfTheTimer()
+    {
+        var disposed = new ManualResetEventSlim();
+        MarketDepthModel<Order>? model = null;
+        var calls = 0;
+        model = CreateBuilder()
+            .WithAggregationPeriod(100)
+            .WithListener((_, _) =>
+            {
+                if (Interlocked.Increment(ref calls) == 2)
+                {
+                    model!.Dispose();
+                    disposed.Set();
+                }
+            })
+            .Build();
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        Assert.That(disposed.Wait(TimeSpan.FromSeconds(10)), Is.True, "the listener of the timer disposed the model");
+        PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
+        Thread.Sleep(300);
+        Assert.That(Volatile.Read(ref calls), Is.EqualTo(2), "a disposed model does not call the listener");
+        disposed.Dispose();
+    }
+
     private void CheckChanged(bool expected)
     {
         Assert.That(expected ? _listenerCalls > 0 : _listenerCalls == 0);

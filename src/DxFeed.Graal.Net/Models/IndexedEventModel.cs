@@ -76,6 +76,8 @@ public sealed class IndexedEventModel<TE> : AbstractIndexedEventModel<TE>
                 _symbol = value;
                 Update();
             }
+
+            DeliverChanges();
         }
     }
 
@@ -99,6 +101,8 @@ public sealed class IndexedEventModel<TE> : AbstractIndexedEventModel<TE>
                 _source = value;
                 Update();
             }
+
+            DeliverChanges();
         }
     }
 
