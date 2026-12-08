@@ -74,6 +74,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_close")]
         public static extern int Close(
             nint thread,
@@ -83,6 +84,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_closeAndAwaitTermination")]
         public static extern int CloseAndAwaitTermination(
             nint thread,
@@ -131,6 +133,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_reconnect")]
         public static extern int Reconnect(
             nint thread,
@@ -140,6 +143,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_disconnect")]
         public static extern int Disconnect(
             nint thread,
@@ -149,6 +153,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_disconnectAndClear")]
         public static extern int DisconnectAndClear(
             nint thread,
@@ -158,6 +163,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_awaitProcessed")]
         public static extern int AwaitProcessed(
             nint thread,
@@ -167,6 +173,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_awaitNotConnected")]
         public static extern int AwaitNotConnected(
             nint thread,
@@ -176,6 +183,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_getState")]
         public static extern int GetState(
             nint thread,
@@ -186,6 +194,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_addStateChangeListener")]
         public static extern int AddStateChangeListener(
             nint thread,
@@ -196,6 +205,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_removeStateChangeListener")]
         public static extern int RemoveStateChangeListener(
             nint thread,
@@ -206,6 +216,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_getFeed")]
         public static extern int GetFeed(
             nint thread,
@@ -216,6 +227,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_getPublisher")]
         public static extern int GetPublisher(
             nint thread,
@@ -226,6 +238,7 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_DXEndpoint_executor")]
         public static extern int Executor(
             nint thread,

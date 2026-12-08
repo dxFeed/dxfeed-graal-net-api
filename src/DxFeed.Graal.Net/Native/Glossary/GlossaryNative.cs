@@ -255,36 +255,42 @@ internal static class GlossaryNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_String_release")]
         public static extern int ReleaseString(nint thread, nint str);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Object_equals")]
         public static extern int ObjectEquals(nint thread, GlossaryHandle handle, GlossaryHandle other, out int equal);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Object_hashCode")]
         public static extern int ObjectHashCode(nint thread, GlossaryHandle handle, out int hashCode);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Object_toString")]
         public static extern int ObjectToString(nint thread, GlossaryHandle handle, out nint str);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_JavaObjectHandler_clone")]
         public static extern int Clone(nint thread, nint handle, out nint clone);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_cfi_value_list_release")]
         public static extern int ReleaseCfiValueList(nint thread, ListNative<JavaObjectHandle>* list);
     }

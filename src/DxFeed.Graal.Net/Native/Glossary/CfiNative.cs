@@ -153,78 +153,85 @@ internal static class CfiNative
 
     private static unsafe class Import
     {
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_EMPTY")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_EMPTY")]
         public static extern int Empty(nint thread, out nint handle);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_valueOf")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_valueOf")]
         public static extern int ValueOf(nint thread, nint code, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_valueOfIntCode")]
         public static extern int ValueOfIntCode(nint thread, int intCode, out nint handle);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_getCode")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_getCode")]
         public static extern int GetCode(nint thread, GlossaryHandle cfi, out nint code);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_getIntCode")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_getIntCode")]
         public static extern int GetIntCode(nint thread, GlossaryHandle cfi, out int intCode);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_getCategory")]
         public static extern int GetCategory(nint thread, GlossaryHandle cfi, out short category);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_getGroup")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_getGroup")]
         public static extern int GetGroup(nint thread, GlossaryHandle cfi, out short group);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_isEquity")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_isEquity")]
         public static extern int IsEquity(nint thread, GlossaryHandle cfi, out int flag);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_isDebtInstrument")]
         public static extern int IsDebtInstrument(nint thread, GlossaryHandle cfi, out int flag);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_isEntitlement")]
         public static extern int IsEntitlement(nint thread, GlossaryHandle cfi, out int flag);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_isOption")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_isOption")]
         public static extern int IsOption(nint thread, GlossaryHandle cfi, out int flag);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_isFuture")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_isFuture")]
         public static extern int IsFuture(nint thread, GlossaryHandle cfi, out int flag);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_isOther")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_isOther")]
         public static extern int IsOther(nint thread, GlossaryHandle cfi, out int flag);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_decipher")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_decipher")]
         public static extern int Decipher(nint thread, GlossaryHandle cfi, out ListNative<JavaObjectHandle>* values);
 
-        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, EntryPoint = "dxfg_v4_CFI_describe")]
+        [DllImport(ImportInfo.DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true, EntryPoint = "dxfg_v4_CFI_describe")]
         public static extern int Describe(nint thread, GlossaryHandle cfi, out nint description);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Attribute_getName")]
         public static extern int AttributeGetName(nint thread, GlossaryHandle attribute, out nint name);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Attribute_getDescription")]
         public static extern int AttributeGetDescription(nint thread, GlossaryHandle attribute, out nint description);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Attribute_getValues")]
         public static extern int AttributeGetValues(
             nint thread,
@@ -234,24 +241,28 @@ internal static class CfiNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Value_getAttribute")]
         public static extern int ValueGetAttribute(nint thread, GlossaryHandle value, out nint attribute);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Value_getCode")]
         public static extern int ValueGetCode(nint thread, GlossaryHandle value, out short code);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Value_getName")]
         public static extern int ValueGetName(nint thread, GlossaryHandle value, out nint name);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_CFI_Value_getDescription")]
         public static extern int ValueGetDescription(nint thread, GlossaryHandle value, out nint description);
     }

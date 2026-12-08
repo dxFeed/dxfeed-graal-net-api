@@ -116,6 +116,7 @@ internal sealed class IndexedEventSourceMarshaller : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_IndexedEventSource_release")]
         public static extern int Release(nint thread, nint handle);
     }

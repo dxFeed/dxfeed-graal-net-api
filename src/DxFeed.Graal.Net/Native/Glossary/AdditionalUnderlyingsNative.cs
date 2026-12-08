@@ -169,36 +169,42 @@ internal static class AdditionalUnderlyingsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_EMPTY")]
         public static extern int Empty(nint thread, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_valueOf")]
         public static extern int ValueOf(nint thread, nint text, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_valueOfMap")]
         public static extern int ValueOfMap(nint thread, StringToDoubleMapEntryListNative* map, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_getSPCFromText")]
         public static extern int GetSpcFromText(nint thread, nint text, nint symbol, out double spc);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_getText")]
         public static extern int GetText(nint thread, GlossaryHandle handle, out nint text);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_getMap")]
         public static extern int GetMap(
             nint thread,
@@ -208,12 +214,14 @@ internal static class AdditionalUnderlyingsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_AdditionalUnderlyings_getSPC")]
         public static extern int GetSpc(nint thread, GlossaryHandle handle, nint symbol, out double spc);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_string_to_double_map_entry_list_release")]
         public static extern int ReleaseMap(nint thread, StringToDoubleMapEntryListNative* map);
     }

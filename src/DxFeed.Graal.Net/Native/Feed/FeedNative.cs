@@ -322,6 +322,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getTimeSeriesIfSubscribed")]
         public static extern int GetTimeSeriesIfSubscribed(
             nint thread,
@@ -337,6 +338,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getTimeSeriesPromise")]
         public static extern int GetTimeSeriesPromise(
             nint thread,
@@ -352,6 +354,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getLastEventPromise")]
         public static extern int GetLastEventPromise(
             nint thread,
@@ -365,6 +368,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getLastEventsPromises")]
         public static extern int GetLastEventsPromises(
             nint thread,
@@ -378,6 +382,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getIndexedEventsPromise")]
         public static extern int GetIndexedEventsPromise(
             nint thread,
@@ -393,6 +398,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_getLastEventIfSubscribed")]
         private static extern int NativeGetLastEventIfSubscribed(
             nint thread,
@@ -406,6 +412,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_createSubscription")]
         private static extern int NativeCreateSubscription(
             nint thread,
@@ -417,6 +424,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_createSubscriptionWithEventTypes")]
         private static extern int NativeCreateSubscription(
             nint thread,
@@ -428,6 +436,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_createTimeSeriesSubscription")]
         private static extern int NativeCreateTimeSeriesSubscription(
             nint thread,
@@ -439,6 +448,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_createTimeSeriesSubscriptionWithEventTypes")]
         private static extern int NativeCreateTimeSeriesSubscription(
             nint thread,
@@ -450,6 +460,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_attachSubscription")]
         private static extern int NativeAttachSubscription(
             nint thread,
@@ -460,6 +471,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_detachSubscription")]
         private static extern int NativeDetachSubscription(
             nint thread,
@@ -470,6 +482,7 @@ internal sealed unsafe class FeedNative
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXFeed_detachSubscriptionAndClear")]
         private static extern int NativeDetachSubscriptionAndClear(
             nint thread,

@@ -67,6 +67,7 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_InstrumentProfileUpdateListener_new")]
         public static extern int New(
             nint thread,

@@ -142,36 +142,42 @@ internal static unsafe class PromiseNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_whenDone")]
         public static extern int WhenDone(nint thread, nint promise, HandlerFunc handler, nint userData);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_cancel")]
         public static extern int Cancel(nint thread, nint promise);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_hasResult")]
         public static extern int HasResult(nint thread, nint promise, out int hasResult);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_getException")]
         public static extern int GetException(nint thread, nint promise, out nint exception);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_EventType_getResult")]
         public static extern int GetEventResult(nint thread, nint promise, out EventTypeNative* nativeEvent);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Promise_List_EventType_getResult")]
         public static extern int GetEventListResult(
             nint thread,
@@ -181,12 +187,14 @@ internal static unsafe class PromiseNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(nint thread, nint promise);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_promise_list_release")]
         public static extern int ReleaseList(nint thread, ListNative<JavaObjectHandle>* promises);
     }

@@ -27,7 +27,11 @@ public static class EnumUtil
     public static T ValueOf<T>(T value)
         where T : struct, Enum
     {
+#if NET5_0_OR_GREATER
+        if (Enum.IsDefined(value))
+#else
         if (Enum.IsDefined(typeof(T), value))
+#endif
         {
             return value;
         }
@@ -42,7 +46,11 @@ public static class EnumUtil
     /// <returns>Returns the number of values of the specified enum type.</returns>
     public static int GetCountValues<T>()
         where T : struct, Enum =>
+#if NET5_0_OR_GREATER
+        Enum.GetValues<T>().Length;
+#else
         Enum.GetValues(typeof(T)).Length;
+#endif
 
     /// <summary>
     /// Creates an array containing elements of the specified enum type <c>T</c>,

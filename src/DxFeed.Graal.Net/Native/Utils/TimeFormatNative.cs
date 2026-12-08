@@ -49,6 +49,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_DEFAULT")]
         public static extern int TimeFormatDefault(nint thread, out TimeFormatNative timeFormat);
 
@@ -56,6 +57,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_GMT")]
         public static extern int TimeFormatGMT(nint thread, out TimeFormatNative timeFormat);
 
@@ -63,6 +65,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_getInstance")]
         public static extern int TimeFormatWithTimeZone(
             nint thread,
@@ -73,6 +76,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_withMillis")]
         public static extern int TimeFormatWithMillis(
             nint thread,
@@ -83,6 +87,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_asFullIso")]
         public static extern int TimeFormatAsFullIso(
             nint thread,
@@ -94,6 +99,7 @@ internal sealed class TimeFormatNative : JavaHandle
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_parse")]
         public static extern int Parse(
             nint thread,
@@ -107,6 +113,7 @@ internal sealed class TimeFormatNative : JavaHandle
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeFormat_format")]
         public static extern int Format(
             nint thread,
@@ -119,6 +126,7 @@ internal sealed class TimeFormatNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeZone_getDefault")]
         public static extern int TimeZoneDefault(nint thread, out TimeZoneNative timeZone);
 
@@ -127,6 +135,7 @@ internal sealed class TimeFormatNative : JavaHandle
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimeZone_getTimeZone")]
         public static extern int TimeZoneWithID(
             nint thread,

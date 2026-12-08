@@ -86,6 +86,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_InstrumentProfileReader_new")]
         public static extern int NativeCreate(nint thread, out InstrumentProfileReaderHandle reader);
 
@@ -93,6 +94,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_InstrumentProfileReader_getLastModified")]
         public static extern int GetLastModified(
             nint thread,
@@ -103,6 +105,7 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_InstrumentProfileReader_wasComplete")]
         public static extern int WasComplete(
             nint thread,

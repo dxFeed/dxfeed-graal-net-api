@@ -100,6 +100,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getDayId")]
         public static extern int GetDayId(nint thread, DayHandle day, out int dayId);
 
@@ -107,6 +108,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getYearMonthDay")]
         public static extern int GetYearMonthDay(nint thread, DayHandle day, out int yearMonthDay);
 
@@ -114,6 +116,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getYear")]
         public static extern int GetYear(nint thread, DayHandle day, out int year);
 
@@ -121,6 +124,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getMonthOfYear")]
         public static extern int GetMonthOfYear(nint thread, DayHandle day, out int monthOfYear);
 
@@ -128,6 +132,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getDayOfMonth")]
         public static extern int GetDayOfMonth(nint thread, DayHandle day, out int dayOfMonth);
 
@@ -135,6 +140,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getDayOfWeek")]
         public static extern int GetDayOfWeek(nint thread, DayHandle day, out int dayOfWeek);
 
@@ -142,6 +148,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_isHoliday")]
         public static extern int IsHoliday(nint thread, DayHandle day, out int holiday);
 
@@ -149,6 +156,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_isShortDay")]
         public static extern int IsShortDay(nint thread, DayHandle day, out int shortDay);
 
@@ -156,6 +164,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_isTrading")]
         public static extern int IsTrading(nint thread, DayHandle day, out int trading);
 
@@ -163,6 +172,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getStartTime")]
         public static extern int GetStartTime(nint thread, DayHandle day, out long startTime);
 
@@ -170,6 +180,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getEndTime")]
         public static extern int GetEndTime(nint thread, DayHandle day, out long endTime);
 
@@ -177,6 +188,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getResetTime")]
         public static extern int GetResetTime(nint thread, DayHandle day, out long resetTime);
 
@@ -184,6 +196,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_containsTime")]
         public static extern int ContainsTime(nint thread, DayHandle day, long time, out int contains);
 
@@ -191,6 +204,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getSessions")]
         public static extern unsafe int GetSessions(nint thread, DayHandle day, out ListNative<IntPtr>* sessions);
 
@@ -198,6 +212,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_getSessionByTime")]
         public static extern int GetSessionByTime(nint thread, DayHandle day, long time, out SessionHandle session);
 
@@ -205,6 +220,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_findFirstSession")]
         public static extern int FindFirstSession(
             nint thread,
@@ -216,6 +232,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_findLastSession")]
         public static extern int FindLastSession(
             nint thread,
@@ -227,6 +244,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_findPrevDay")]
         public static extern int FindPrevDay(
             nint thread,
@@ -238,6 +256,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_findNextDay")]
         public static extern int FindNextDay(
             nint thread,
@@ -249,6 +268,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_hashCode")]
         public static extern int HashCode(nint thread, DayHandle day, out int hashCode);
 
@@ -256,6 +276,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_equals")]
         public static extern int NativeEquals(nint thread, DayHandle day, DayHandle otherDay, out int equal);
 
@@ -277,6 +298,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_session_list_wrapper_release")]
         public static extern int ReleaseSessionList(
             nint thread,
@@ -286,6 +308,7 @@ internal sealed class DayHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Day_release")]
         public static extern int ReleaseDay(
             nint thread,

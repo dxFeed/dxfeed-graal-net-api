@@ -4,21 +4,27 @@
     <Nullable>enable</Nullable>
     <RootNamespace>DxFeed.Graal.Net.Samples</RootNamespace>
     <SatelliteResourceLanguages>en-US;en</SatelliteResourceLanguages>
-    <CodeAnalysisRuleSet>$(SolutionDir)/StyleCop.xml</CodeAnalysisRuleSet>
-    <OutputPath>$(SolutionDir)/artifacts/$(Configuration)/Samples/</OutputPath>
+    <!-- Paths from this file, not $(SolutionDir): that one is set only when the solution is built, so a sample built by
+         its own project file (dotnet build samples/Console/LastEventConsoleSample) would get none. -->
+    <DxFeedRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))</DxFeedRoot>
+    <CodeAnalysisRuleSet>$(DxFeedRoot)/StyleCop.xml</CodeAnalysisRuleSet>
+    <OutputPath>$(DxFeedRoot)/artifacts/$(Configuration)/Samples/</OutputPath>
     <OutDir>$(OutputPath)</OutDir>
     <TargetFrameworks>net10.0</TargetFrameworks>
     <BuildPassReferences>false</BuildPassReferences>
     <AllowParallelCompileInReferencedProjects>false</AllowParallelCompileInReferencedProjects>
     <UseCommonOutputDir>true</UseCommonOutputDir>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- As in the root Directory.Build.props: advisories and the end of support of a framework stay warnings. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904;NETSDK1138</WarningsNotAsErrors>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(SolutionDir)/src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj"/>
+    <ProjectReference Include="$(DxFeedRoot)/src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj"/>
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="$(SolutionDir)/samples/dxfeed.system.properties">
+    <Content Include="$(MSBuildThisFileDirectory)dxfeed.system.properties">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

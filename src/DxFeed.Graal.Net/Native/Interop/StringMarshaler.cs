@@ -48,6 +48,7 @@ internal sealed class StringMarshaler : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_String_release")]
         public static extern int Release(nint thread, nint handle);
 
@@ -55,6 +56,7 @@ internal sealed class StringMarshaler : AbstractMarshaler
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_string_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }

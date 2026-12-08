@@ -109,6 +109,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_new")]
     private static extern int NativeCreate(nint thread, out InstrumentProfileCollectorHandle ipfCollector);
 
@@ -116,6 +117,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_getLastUpdateTime")]
     private static extern int NativeGetLastUpdateTime(
         nint thread,
@@ -126,6 +128,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_updateInstrumentProfile")]
     private static extern int NativeUpdateInstrumentProfile(
         nint thread,
@@ -137,6 +140,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_view")]
     private static extern int NativeView(
         nint thread,
@@ -147,6 +151,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_addUpdateListener")]
     private static extern int NativeAddUpdateListener(
         nint thread,
@@ -157,6 +162,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_InstrumentProfileCollector_removeUpdateListener")]
     private static extern int NativeRemoveUpdateListener(
         nint thread,

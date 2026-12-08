@@ -52,6 +52,7 @@ internal sealed class ObservableSubscriptionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_ObservableSubscription_isClosed")]
         public static extern int IsClosed(
             nint thread,
@@ -62,6 +63,7 @@ internal sealed class ObservableSubscriptionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_ObservableSubscription_addChangeListener")]
         public static extern int AddChangeListener(
             nint thread,
@@ -72,6 +74,7 @@ internal sealed class ObservableSubscriptionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_ObservableSubscription_removeChangeListener")]
         public static extern int RemoveChangeListener(
             nint thread,

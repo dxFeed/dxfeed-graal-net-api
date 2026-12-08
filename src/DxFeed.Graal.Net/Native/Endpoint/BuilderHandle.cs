@@ -40,6 +40,7 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_newBuilder")]
         public static extern int New(nint thread, out BuilderHandle builder);
 
@@ -47,6 +48,7 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_Builder_withRole")]
         public static extern int WithRole(
             nint thread,
@@ -87,6 +89,7 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_Builder_withExecutor")]
         public static extern int WithExecutor(
             nint thread,
@@ -97,6 +100,7 @@ internal sealed class BuilderHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXEndpoint_Builder_build")]
         public static extern int Build(
             nint thread,

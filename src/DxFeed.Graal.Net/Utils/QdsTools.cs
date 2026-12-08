@@ -42,6 +42,7 @@ public static class QdsTools
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Tools_main")]
         public static extern int Main(
             nint thread,

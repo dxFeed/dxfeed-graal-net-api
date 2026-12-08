@@ -64,8 +64,17 @@ jobs:
           DOTNET_ROLL_FORWARD: LatestMajor
         run: dotnet test tests/DxFeed.Graal.Net.Tests --configuration Release --no-build --framework net8.0
 
+      # The package and its symbol package (.snupkg, a debugger steps into the library with it).
       - name: Pack Project
-        run: dotnet pack src/DxFeed.Graal.Net -c Release
+        shell: bash
+        run: |
+          dotnet pack src/DxFeed.Graal.Net -c Release -o "$RUNNER_TEMP/packages"
+          ls -l "$RUNNER_TEMP"/packages/DxFeed.Graal.Net.*.nupkg "$RUNNER_TEMP"/packages/DxFeed.Graal.Net.*.snupkg
+
+      # A sample built by its own project file, as a user who copies one does (without the solution, so without
+      # $(SolutionDir)).
+      - name: Build a Sample by Its Project File
+        run: dotnet build samples/API/ConnectSample/ConnectSample.csproj -c Release
 
       # The single-file tools as publish.csx builds them for a release, run from another directory: "Qds help" loads
       # the native library from the bundle; "NetTest --help" prints the specification version without an isolate.

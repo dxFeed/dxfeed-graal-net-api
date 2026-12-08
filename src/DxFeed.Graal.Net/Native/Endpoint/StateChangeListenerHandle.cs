@@ -50,6 +50,7 @@ internal sealed class StateChangeListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PropertyChangeListener_new")]
         public static extern int New(
             nint thread,

@@ -22,7 +22,19 @@
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
     <CodeAnalysisRuleSet>../../StyleCop.xml</CodeAnalysisRuleSet>
-    <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    <!-- No PathMap of our own: the SDK maps the repository root to /_/ in a deterministic build (the library sets
+         DeterministicSourcePaths, CI sets ContinuousIntegrationBuild), and the Source Link of the PDB maps /_/ to the
+         sources of the commit on GitHub; a PathMap to the project name made the PDB paths miss that map. -->
+    <!-- The library and the Tools (src/): warnings are errors, and a build on GitHub Actions is a CI build (normalised
+         source paths in the PDB). The tests are not included: new versions of the test packages bring new analyzer
+         suggestions, which are not defects of the product. The samples set the same in samples/Directory.Build.props. -->
+    <DxFeedProductProject>$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))</DxFeedProductProject>
+    <TreatWarningsAsErrors Condition=" '$(DxFeedProductProject)' == 'true' ">true</TreatWarningsAsErrors>
+    <!-- Warnings about the world, not the code, stay warnings: a vulnerability advisory published for a package
+         (NU1901-NU1904) and the end of support of a target framework (NETSDK1138) would otherwise stop every build and
+         the release on the day they appear. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904;NETSDK1138</WarningsNotAsErrors>
+    <ContinuousIntegrationBuild Condition=" '$(DxFeedProductProject)' == 'true' And '$(GITHUB_ACTIONS)' == 'true' ">true</ContinuousIntegrationBuild>
     <!-- packages.lock.json of each project pins the whole dependency graph; CI restores with locked mode, so a change of
          the graph is a visible diff. The samples have Directory.Build.props of their own and no lock files. A restore
          for one runtime ("dotnet publish -r", as publish.csx does) would add sections of that runtime to the committed

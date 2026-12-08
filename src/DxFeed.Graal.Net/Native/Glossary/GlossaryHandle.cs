@@ -39,6 +39,7 @@ internal sealed class GlossaryHandle : JavaHandle
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(nint thread, nint handle);
     }

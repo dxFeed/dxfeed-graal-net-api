@@ -35,6 +35,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_ZERO")]
         public static extern int Zero(nint thread, out TimePeriodNative timePeriod);
 
@@ -42,6 +43,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_UNLIMITED")]
         public static extern int Unlimited(nint thread, out TimePeriodNative timePeriod);
 
@@ -49,6 +51,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_valueOf")]
         public static extern int ValueOf(nint thread, long value, out TimePeriodNative timePeriod);
 
@@ -57,6 +60,7 @@ internal sealed class TimePeriodNative : JavaHandle
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_valueOfString")]
         public static extern int ValueOf(
             nint thread,
@@ -68,6 +72,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_getTime")]
         public static extern int GetTime(
             nint thread,
@@ -78,6 +83,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_getSeconds")]
         public static extern int GetSeconds(
             nint thread,
@@ -88,6 +94,7 @@ internal sealed class TimePeriodNative : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_TimePeriod_getNanos")]
         public static extern int GetNanos(
             nint thread,
