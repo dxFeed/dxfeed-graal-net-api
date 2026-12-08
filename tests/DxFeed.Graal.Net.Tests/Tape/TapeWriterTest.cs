@@ -180,6 +180,21 @@ public class TapeWriterTest
     }
 
     [Test]
+    public void TheMessageOfAnOpenErrorHasNoCredentials()
+    {
+        // The native message quotes the path of the file that it cannot create.
+        var address = Path.Combine(TempFile("no-such-dir"), "token=S3CR3T", "tape.qds");
+        var e = Assert.Throws<TapeException>(() => TapeWriter.Open(address));
+        Assert.Multiple(() =>
+        {
+            Assert.That(e!.Code, Is.EqualTo(TapeErrorCode.Open));
+            Assert.That(e.Message, Does.Contain("no-such-dir"));
+            Assert.That(e.Message, Does.Contain("token=****"));
+            Assert.That(e.Message, Does.Not.Contain("S3CR3T"));
+        });
+    }
+
+    [Test]
     public void AnUnknownFieldIsATapeException()
     {
         using var writer = TapeWriter.Open(TempFile("fields.txt") + "[format=text,time=none]");

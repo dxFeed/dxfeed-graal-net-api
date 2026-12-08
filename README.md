@@ -605,7 +605,7 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [CandleSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleSample)
   demonstrates how to subscribe to `Candle` events
 - [x] [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)
-  demonstrates how to parse response from CandleData service
+  demonstrates how to download `Candle` and `TimeAndSale` events from the candle web service with `HistoryEndpoint`
 - [x] [FetchDailyCandlesSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/FetchDailyCandlesSample)
   demonstrates how to fetch last N-days of candles for a specified symbol
 

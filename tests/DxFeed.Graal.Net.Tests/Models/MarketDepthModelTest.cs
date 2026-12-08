@@ -286,6 +286,108 @@ public class MarketDepthModelTest
         Assert.That(_model.GetDepthLimit(), Is.EqualTo(0));
     }
 
+    [Test]
+    public void TestAggregatedChangesAreNotifiedOncePerPeriod()
+    {
+        var calls = new CallCounter();
+        using var model = CreateAggregatingModel(calls, 300);
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        Assert.That(calls.Count, Is.EqualTo(1), "a snapshot is notified at once");
+
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
+        Assert.That(calls.Count, Is.EqualTo(1), "updates wait for the aggregation period");
+
+        calls.WaitFor(2);
+        Thread.Sleep(900);
+        Assert.That(calls.Count, Is.EqualTo(2), "updates of one period are notified once");
+    }
+
+    [Test]
+    public void TestSnapshotCancelsPendingTimer()
+    {
+        var calls = new CallCounter();
+        using var model = CreateBuilder()
+            .WithSources(OrderSource.DEFAULT, OrderSource.NTV)
+            .WithAggregationPeriod(500)
+            .WithListener((_, _) => calls.Increment())
+            .Build();
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        var snapshot = CreateOrder(0, Side.Buy, 5, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd);
+        snapshot.EventSource = OrderSource.NTV;
+        PublishAndProcess(snapshot);
+        Assert.That(calls.Count, Is.EqualTo(2), "a snapshot is notified at once");
+
+        Thread.Sleep(800);
+        Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
+    }
+
+    [Test]
+    public void TestSetDepthLimitCancelsPendingTimer()
+    {
+        var calls = new CallCounter();
+        using var model = CreateAggregatingModel(calls, 500);
+        PublishAndProcess(
+            CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+            CreateOrder(1, Side.Buy, 2, 1, 0));
+        PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
+        model.SetDepthLimit(1);
+        Assert.That(calls.Count, Is.EqualTo(2), "a new depth limit is notified at once");
+
+        Thread.Sleep(800);
+        Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
+    }
+
+    [Test]
+    public void TestSetAggregationPeriodReschedulesPendingTimer()
+    {
+        var calls = new CallCounter();
+        using var model = CreateAggregatingModel(calls, 300);
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        model.SetAggregationPeriod(100);
+        calls.WaitFor(2);
+
+        Thread.Sleep(500);
+        Assert.That(calls.Count, Is.EqualTo(2), "pending changes are notified once, by the new timer only");
+
+        PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
+        PublishAndProcess(CreateOrder(3, Side.Buy, 4, 1, 0));
+        calls.WaitFor(3);
+        Thread.Sleep(500);
+        Assert.That(calls.Count, Is.EqualTo(3), "the next updates are coalesced by one timer");
+    }
+
+    [Test]
+    public void TestZeroAggregationPeriodNotifiesPendingChangesAtOnce()
+    {
+        var calls = new CallCounter();
+        using var model = CreateAggregatingModel(calls, 300);
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        model.SetAggregationPeriod(0);
+        Assert.That(calls.Count, Is.EqualTo(2), "pending changes are notified at once");
+
+        Thread.Sleep(900);
+        Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
+    }
+
+    [Test]
+    public void TestNoNotificationAfterDispose()
+    {
+        var calls = new CallCounter();
+        var model = CreateAggregatingModel(calls, 500);
+        PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
+        PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
+        model.Dispose();
+        model.SetDepthLimit(1);
+        model.Dispose();
+
+        Thread.Sleep(800);
+        Assert.That(calls.Count, Is.EqualTo(1), "a disposed model does not call the listener");
+    }
+
     private void CheckChanged(bool expected)
     {
         Assert.That(expected ? _listenerCalls > 0 : _listenerCalls == 0);
@@ -406,6 +508,12 @@ public class MarketDepthModelTest
         return order;
     }
 
+    private MarketDepthModel<Order> CreateAggregatingModel(CallCounter calls, long aggregationPeriodMillis) =>
+        CreateBuilder()
+            .WithAggregationPeriod(aggregationPeriodMillis)
+            .WithListener((_, _) => calls.Increment())
+            .Build();
+
     private MarketDepthModel<Order>.Builder CreateBuilder() =>
         MarketDepthModel<Order>.NewBuilder()
             .WithFeed(_feed)
@@ -430,4 +538,19 @@ public class MarketDepthModelTest
                 _sellOrders.Clear();
                 _sellOrders.AddRange(sellOrders);
             });
+
+    private sealed class CallCounter
+    {
+        private int _count;
+
+        public int Count => Volatile.Read(ref _count);
+
+        public void Increment() => Interlocked.Increment(ref _count);
+
+        public void WaitFor(int count) =>
+            Assert.That(
+                SpinWait.SpinUntil(() => Count >= count, TimeSpan.FromSeconds(10)),
+                Is.True,
+                $"the listener is called {count} times");
+    }
 }

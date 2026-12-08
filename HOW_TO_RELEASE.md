@@ -86,3 +86,20 @@ The TeamCity sync of the Native SDK repository releases the Jira version `graal-
 ```shell
 python3 -m unittest discover -s scripts/tests
 ```
+
+## Update of the Graal Native SDK
+
+1. Set the version of the `DxFeed.Graal.Native` package in `src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj` and in the
+   Graal Native SDK badge of `README.md` (`scripts/tests/test_readme.py` checks that they agree).
+2. Vendor the API description of the new SDK for the contract test of the native imports:
+
+   ```shell
+   python3 scripts/sdk_api_baseline.py --sdk-repo <clone of dxfeed-graal-native-sdk> --ref <tag or commit>
+   ```
+
+   It writes `tests/DxFeed.Graal.Net.Tests/Native/Data/dxfg-api.json`. The SDK refreshes its baseline
+   (`scripts/check-api-headers/baseline/dxfg-api.json`) by a commit after the release tag, so take a `--ref` whose
+   baseline has the new version in `sdk_version`; the file records the commit it comes from.
+3. Run the tests. `SdkContractTest` fails on an import, a callback or an event struct that no longer matches the SDK,
+   on a new feature of the SDK and on a new import of the experimental tier: each of them needs a decision, recorded
+   in the lists of the test.

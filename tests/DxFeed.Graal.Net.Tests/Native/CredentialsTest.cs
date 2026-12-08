@@ -32,6 +32,7 @@ public class CredentialsTest
     [TestCase(
         "http://host/x?user=demo\r\n\tat A.b(A.java:1)",
         "http://host/x?user=****\r\n\tat A.b(A.java:1)")]
+    [TestCase("authtoken=abc", "authtoken=****")]
     public void CredentialsAreReplacedByAMask(string text, string expected) =>
         Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
 
@@ -39,7 +40,6 @@ public class CredentialsTest
     [TestCase("Invalid address: demo:7300")]
     [TestCase("http://host/path?q=1")]
     [TestCase("mail me at someone@host")]
-    [TestCase("authtoken=abc")]
     [TestCase("tcp://h1:7300,tcp://h2:7301")]
     [TestCase("(tcp://h1:7300)(tcp://h2:7301)")]
     [TestCase("demo:7300[tls]")]

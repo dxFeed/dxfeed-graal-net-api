@@ -167,8 +167,9 @@ public sealed class MarketDepthModel<TE> : IDisposable
     private readonly IndexedTxModel<TE> _txModel;
     private readonly MarketDepthModelListener<TE>? _listener;
     private CancellationTokenSource? _cts;
-    private volatile bool _taskScheduled;
-    private Task? _task;
+    private bool _taskScheduled;
+    private long _taskGeneration;
+    private bool _disposed;
     private long _aggregationPeriodMillis;
     private int _depthLimit;
 
@@ -264,9 +265,23 @@ public sealed class MarketDepthModel<TE> : IDisposable
 
     /// <summary>
     /// Closes this model and makes it <i>permanently detached</i>.
+    /// A pending aggregation timer is cancelled: the listener is not called after this method returns.
     /// </summary>
-    public void Dispose() =>
+    public void Dispose()
+    {
+        lock (_syncRoot)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
+            TryCancelTask();
+        }
+
         _txModel.Dispose();
+    }
 
     private static bool ShallAdd(TE order) =>
         order.HasSize && (order.EventFlags & EventFlags.RemoveEvent) == 0;
@@ -275,7 +290,7 @@ public sealed class MarketDepthModel<TE> : IDisposable
     {
         lock (_syncRoot)
         {
-            if (!Update(source, events, isSnapshot))
+            if (_disposed || !Update(source, events, isSnapshot))
             {
                 return;
             }
@@ -296,14 +311,12 @@ public sealed class MarketDepthModel<TE> : IDisposable
     {
         lock (_syncRoot)
         {
-            try
+            if (_disposed)
             {
-                _listener?.Invoke(GetBuyOrders(), GetSellOrders());
+                return;
             }
-            finally
-            {
-                _taskScheduled = false;
-            }
+
+            _listener?.Invoke(GetBuyOrders(), GetSellOrders());
         }
     }
 
@@ -311,13 +324,50 @@ public sealed class MarketDepthModel<TE> : IDisposable
     {
         lock (_syncRoot)
         {
-            if (!_taskScheduled)
+            if (_taskScheduled || _disposed)
             {
-                _taskScheduled = true;
-                _cts = new CancellationTokenSource();
-                _task = Task.Delay(TimeSpan.FromMilliseconds(delay), _cts.Token)
-                    .ContinueWith(_ => NotifyListeners(), TaskScheduler.Default);
+                return;
             }
+
+            var generation = _taskGeneration + 1;
+            var cts = new CancellationTokenSource();
+            Task timer;
+            try
+            {
+                timer = Task.Delay(TimeSpan.FromMilliseconds(delay), cts.Token);
+            }
+            catch
+            {
+                cts.Dispose();
+                throw;
+            }
+
+            _taskScheduled = true;
+            _taskGeneration = generation;
+            _cts = cts;
+            timer.ContinueWith(
+                _ => OnTaskFired(generation),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnRanToCompletion,
+                TaskScheduler.Default);
+        }
+    }
+
+    private void OnTaskFired(long generation)
+    {
+        lock (_syncRoot)
+        {
+            // A timer that has fired can still lose the race for the lock to TryCancelTask:
+            // only the timer that is still current may notify and reset the flag.
+            if (!_taskScheduled || generation != _taskGeneration)
+            {
+                return;
+            }
+
+            _taskScheduled = false;
+            _cts?.Dispose();
+            _cts = null;
+            NotifyListeners();
         }
     }
 
@@ -325,7 +375,17 @@ public sealed class MarketDepthModel<TE> : IDisposable
     {
         lock (_syncRoot)
         {
-            if (TryCancelTask() && delay != 0)
+            if (!TryCancelTask())
+            {
+                return;
+            }
+
+            // The cancelled timer had changes to deliver: deliver them with the new period.
+            if (delay == 0)
+            {
+                NotifyListeners();
+            }
+            else
             {
                 ScheduleTaskIfNeeded(delay);
             }
@@ -336,15 +396,17 @@ public sealed class MarketDepthModel<TE> : IDisposable
     {
         lock (_syncRoot)
         {
-            if (_taskScheduled && _task is { IsCompleted: false })
+            if (!_taskScheduled)
             {
-                _cts?.Cancel();
-                _cts?.Dispose();
-                _taskScheduled = false;
-                return true;
+                return false;
             }
 
-            return false;
+            _taskScheduled = false;
+            ++_taskGeneration;
+            _cts?.Cancel();
+            _cts?.Dispose();
+            _cts = null;
+            return true;
         }
     }
 

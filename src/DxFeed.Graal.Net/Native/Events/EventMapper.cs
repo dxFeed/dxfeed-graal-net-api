@@ -84,6 +84,38 @@ internal static class EventMapper
     }
 
     /// <summary>
+    /// Creates a list of <see cref="IEventType"/> from a <see cref="ListNative{T}"/> unsafe pointer, one event at a
+    /// time: an event that cannot be mapped (an event code without a mapper or a mapper that fails) is skipped and
+    /// passed to <paramref name="skipped"/>, and the other events are mapped.
+    /// </summary>
+    /// <param name="list">The unsafe pointer to <see cref="ListNative{T}"/>.</param>
+    /// <param name="skipped">
+    /// Called for each skipped event with its event code and the exception of the mapping; it must not throw.
+    /// </param>
+    /// <returns>The mapped events, in the order of the native list.</returns>
+    public static unsafe List<IEventType> FromNativeSkippingUnmapped(
+        ListNative<EventTypeNative>* list,
+        Action<EventCodeNative, Exception> skipped)
+    {
+        var size = list->Size;
+        var eventList = new List<IEventType>(size);
+        for (var i = 0; i < size; ++i)
+        {
+            var eventTypeNative = list->Elements[i];
+            try
+            {
+                eventList.Add(FromNative(eventTypeNative));
+            }
+            catch (Exception e)
+            {
+                skipped(eventTypeNative->EventCode, e);
+            }
+        }
+
+        return eventList;
+    }
+
+    /// <summary>
     /// Creates a specific <see cref="IEventType"/> from a <see cref="EventTypeNative"/> unsafe pointer.
     /// The specific type of <see cref="IEventType"/> define by <see cref="EventTypeNative.EventCode"/>.
     /// </summary>
