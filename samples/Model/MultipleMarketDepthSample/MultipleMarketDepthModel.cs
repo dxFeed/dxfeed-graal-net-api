@@ -31,6 +31,11 @@ public class MultipleMarketDepthModel<T>
     /// <summary>
     /// A delegate type for handling updates to the order book.
     /// </summary>
+    /// <remarks>
+    /// The listener is called outside the lock of this model, on the thread that delivers the changes of the symbol:
+    /// the calls for one symbol are never concurrent, the calls for different symbols may be.
+    /// It may call any method of this model.
+    /// </remarks>
     /// <param name="symbol">The symbol for which the order book is updated.</param>
     /// <param name="book">The updated order book.</param>
     public delegate void Listener(IndexedEventSubscriptionSymbol symbol, OrderBook<T> book);
@@ -63,15 +68,21 @@ public class MultipleMarketDepthModel<T>
     /// <param name="symbol">The symbol to remove.</param>
     public void RemoveSymbol(IndexedEventSubscriptionSymbol symbol)
     {
+        MarketDepthModel<T>? model;
         lock (_syncRoot)
         {
-            if (_models.TryGetValue(symbol, out var model))
+            if (!_models.TryGetValue(symbol, out model))
             {
-                model.Dispose();
-                _models.Remove(symbol);
-                _books.Remove(symbol);
+                return;
             }
+
+            _models.Remove(symbol);
+            _books.Remove(symbol);
         }
+
+        // Dispose waits for a listener call in progress on another thread, and that call takes the lock of this class:
+        // dispose outside the lock, or the two threads wait for each other.
+        model.Dispose();
     }
 
     /// <summary>
@@ -93,19 +104,23 @@ public class MultipleMarketDepthModel<T>
     /// </summary>
     /// <param name="symbol">The symbol for which to create the model.</param>
     /// <returns>The created market depth model.</returns>
-    private MarketDepthModel<T> CreateModel(IndexedEventSubscriptionSymbol symbol) =>
-        _builder
+    private MarketDepthModel<T> CreateModel(IndexedEventSubscriptionSymbol symbol)
+    {
+        MarketDepthModel<T>? model = null;
+        model = _builder
             .WithSymbol(symbol.EventSymbol)
             .WithSources(symbol.Source)
             .WithListener((buy, sell) =>
             {
+                OrderBook<T>? book;
                 lock (_syncRoot)
                 {
-                    if (!_models.ContainsKey(symbol))
+                    // Ignore a removed model, also when the symbol was added again before the model was disposed.
+                    if (!_models.TryGetValue(symbol, out var current) || !ReferenceEquals(current, model))
                     {
                         return;
                     }
-                    if (_books.TryGetValue(symbol, out var book))
+                    if (_books.TryGetValue(symbol, out book))
                     {
                         book.Buy = buy;
                         book.Sell = sell;
@@ -115,11 +130,15 @@ public class MultipleMarketDepthModel<T>
                         book = new OrderBook<T> { Buy = buy, Sell = sell };
                         _books.Add(symbol, book);
                     }
-
-                    _listener?.Invoke(symbol, book);
                 }
+
+                // Outside the lock: a listener that removes another symbol waits for the delivery of its model, which
+                // takes the lock too.
+                _listener?.Invoke(symbol, book);
             })
             .Build();
+        return model;
+    }
 
     /// <summary>
     /// A builder class for creating instances of <see cref="MultipleMarketDepthModel{T}"/>.
