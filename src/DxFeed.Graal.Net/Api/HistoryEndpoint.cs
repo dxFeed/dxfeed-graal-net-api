@@ -104,7 +104,8 @@ public sealed class HistoryEndpoint : IDisposable
         where TE : ITimeSeriesEvent
     {
         CheckRequest(symbol, fromTime, toTime);
-        return Request<TE>(symbol, fromTime, toTime);
+        using var endpoint = NewNativeEndpoint();
+        return endpoint.GetTimeSeries<TE>(symbol, fromTime, toTime);
     }
 
     /// <summary>
@@ -158,6 +159,7 @@ public sealed class HistoryEndpoint : IDisposable
     /// <see cref="EventCodeAttribute"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
+    /// <exception cref="JavaException">If the native endpoint for the request cannot be created.</exception>
     public Task<IList<TE>> GetTimeSeriesAsync<TE>(
         object symbol,
         long fromTime,
@@ -172,35 +174,39 @@ public sealed class HistoryEndpoint : IDisposable
             return Task.FromCanceled<IList<TE>>(token);
         }
 
+        // The native endpoint is built here, so a Dispose of this endpoint after the call does not reach the request.
         // The SDK call is synchronous: it runs on a thread of its own, and the token only ends the wait for it.
+        var endpoint = NewNativeEndpoint();
         var completion = new TaskCompletionSource<IList<TE>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var registration = token.Register(() => completion.TrySetCanceled(token));
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                completion.TrySetResult(Request<TE>(symbol, fromTime, toTime));
-            }
-            catch (Exception e)
-            {
-                completion.TrySetException(e);
-            }
-            finally
-            {
-                registration.Dispose();
-            }
-        })
-        {
-            IsBackground = true,
-            Name = nameof(HistoryEndpoint),
-        };
+        CancellationTokenRegistration registration = default;
         try
         {
-            thread.Start();
+            registration = token.Register(() => completion.TrySetCanceled(token));
+            new Thread(() =>
+            {
+                try
+                {
+                    completion.TrySetResult(endpoint.GetTimeSeries<TE>(symbol, fromTime, toTime));
+                }
+                catch (Exception e)
+                {
+                    completion.TrySetException(e);
+                }
+                finally
+                {
+                    endpoint.Dispose();
+                    registration.Dispose();
+                }
+            })
+            {
+                IsBackground = true,
+                Name = nameof(HistoryEndpoint),
+            }.Start();
         }
         catch
         {
             registration.Dispose();
+            endpoint.Dispose();
             throw;
         }
 
@@ -281,14 +287,10 @@ public sealed class HistoryEndpoint : IDisposable
 #endif
     }
 
-    private List<TE> Request<TE>(object symbol, long fromTime, long toTime)
-        where TE : ITimeSeriesEvent
-    {
-        // A native endpoint per request: the SDK endpoint formats the time range with a date format
-        // that is not safe for concurrent use, so the requests of this endpoint do not share one.
-        using var endpoint = builder.Build();
-        return endpoint.GetTimeSeries<TE>(symbol, fromTime, toTime);
-    }
+    // A native endpoint per request: the SDK endpoint formats the time range with a date format
+    // that is not safe for concurrent use, so the requests of this endpoint do not share one.
+    private HistoryEndpointHandle NewNativeEndpoint() =>
+        builder.Build();
 
     /// <summary>
     /// Collects the settings of a <see cref="HistoryEndpoint"/>; create it with <see cref="NewBuilder"/>.
@@ -357,6 +359,7 @@ public sealed class HistoryEndpoint : IDisposable
         /// <summary>
         /// Sets the credentials from an <see cref="AuthToken"/>: the user name and the password of a
         /// <see cref="AuthToken.BasicScheme"/> token, or the value of a <see cref="AuthToken.BearerScheme"/> token.
+        /// The token replaces the credentials of the other scheme that were set before.
         /// </summary>
         /// <param name="authToken">The token, or <c>null</c> to clear the authentication token.</param>
         /// <returns>This builder.</returns>
@@ -374,12 +377,15 @@ public sealed class HistoryEndpoint : IDisposable
             {
                 userName = authToken.User;
                 password = authToken.Password;
+                this.authToken = null;
                 return this;
             }
 
             if (string.Equals(scheme, AuthToken.BearerScheme, StringComparison.OrdinalIgnoreCase))
             {
                 this.authToken = authToken.Value;
+                userName = null;
+                password = null;
                 return this;
             }
 

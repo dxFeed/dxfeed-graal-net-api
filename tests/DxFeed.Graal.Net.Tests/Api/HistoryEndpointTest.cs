@@ -247,6 +247,35 @@ public class HistoryEndpointTest
     }
 
     [Test]
+    public void AnAuthTokenReplacesTheCredentialsOfTheOtherScheme()
+    {
+        using var service = new ServiceStub(_ => (200, Array.Empty<byte>()));
+        using (var basic = Builder(service)
+                   .WithAuthToken(AuthToken.CreateBearerToken(Token))
+                   .WithAuthToken(AuthToken.CreateBasicToken("user", Password))
+                   .Build())
+        {
+            basic.GetTimeSeries<Candle>(CandleSymbolOfTest, From, To);
+        }
+
+        using (var bearer = Builder(service)
+                   .WithAuthToken(AuthToken.CreateBasicToken("user", Password))
+                   .WithAuthToken(AuthToken.CreateBearerToken(Token))
+                   .Build())
+        {
+            bearer.GetTimeSeries<Candle>(CandleSymbolOfTest, From, To);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                service.Requests[0].Authorization,
+                Is.EqualTo("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("user:" + Password))));
+            Assert.That(service.Requests[1].Authorization, Is.EqualTo("Bearer " + Token));
+        });
+    }
+
+    [Test]
     public void AnErrorOfTheServiceThrowsWithoutTheCredentials()
     {
         using var service = new ServiceStub(_ => (401, Encoding.ASCII.GetBytes("denied")));
@@ -280,8 +309,29 @@ public class HistoryEndpointTest
             Assert.Throws<ArgumentException>(() => endpoint.GetTimeSeries<Candle>(CandleSymbolOfTest, To, From));
             Assert.Throws<ArgumentNullException>(() => endpoint.GetTimeSeriesAsync<Candle>(null!, From, To));
             Assert.Throws<ArgumentException>(() => endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, To, From));
+            Assert.Throws<ArgumentException>(() =>
+                endpoint.GetTimeSeries<CandleWithoutEventCode>(CandleSymbolOfTest, From, To));
+            Assert.Throws<ArgumentException>(() =>
+                endpoint.GetTimeSeriesAsync<CandleWithoutEventCode>(CandleSymbolOfTest, From, To));
         });
         Assert.That(service.Requests, Is.Empty);
+    }
+
+    [Test]
+    public async Task ADisposeAfterTheAsyncCallDoesNotStopTheRequest()
+    {
+        using var answer = new ManualResetEventSlim();
+        using var service = new ServiceStub(_ =>
+        {
+            answer.Wait(TimeSpan.FromSeconds(30));
+            return (200, Array.Empty<byte>());
+        });
+        var endpoint = Builder(service).Build();
+        var task = endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To);
+        endpoint.Dispose();
+        answer.Set();
+
+        Assert.That(await task.ConfigureAwait(false), Is.Empty);
     }
 
     [Test]
@@ -458,6 +508,13 @@ public class HistoryEndpointTest
         }
 
         return File.ReadAllBytes(file);
+    }
+
+    /// <summary>
+    /// A candle without an <see cref="EventCodeAttribute"/> of its own, which the endpoint cannot request.
+    /// </summary>
+    private sealed class CandleWithoutEventCode : Candle
+    {
     }
 
     /// <summary>
