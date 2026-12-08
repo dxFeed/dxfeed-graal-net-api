@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Globalization;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Interop;
 
@@ -82,7 +83,9 @@ public class CredentialFormsTest
     private static IEnumerable<TestCaseData> FormsInPlaces() =>
         from form in Forms
         from place in Places
-        select new TestCaseData(string.Format(place, form.Text), string.Format(place, form.Masked));
+        select new TestCaseData(
+            string.Format(CultureInfo.InvariantCulture, place, form.Text),
+            string.Format(CultureInfo.InvariantCulture, place, form.Masked));
 
     [TestCaseSource(nameof(FormsInPlaces))]
     public void EveryFormIsMaskedWhereverItStands(string text, string expected) =>
@@ -93,6 +96,36 @@ public class CredentialFormsTest
         Assert.That(
             Credentials.Hide("host:7300[login=S3CR3T] alice:S3CR3T@host:1", "***"),
             Is.EqualTo("host:7300[login=***] ***@host:1"));
+
+    // A value masked before the user information is shorter than the value: the user information is still found.
+    [TestCase("http://h/x?token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&u:p@h", "http://h/x?token=****@h")]
+    [TestCase("?token=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&u:p@h", "?token=****@h")]
+    [TestCase("x?token=abcdefghijkl#a:b@h", "x?token=****@h")]
+
+    // A quote that is not closed ends the value at the line break: the stack frames stay.
+    [TestCase("password='S3CR3T\n\tat A.b(A.java:1) 'x'", "password=****\n\tat A.b(A.java:1) 'x'")]
+
+    // A NUL character does not end a value.
+    [TestCase("password=S3\0CR3T next", "password=**** next")]
+    public void TheMaskingKeepsItsPlace(string text, string expected) =>
+        Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
+
+    [Test]
+    public void ALongTextIsMaskedInLinearTime()
+    {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        Credentials.Hide(new string('@', 200_000));
+        Credentials.Hide("x://" + string.Concat(Enumerable.Repeat("a@", 100_000)));
+        Credentials.Hide(string.Concat(Enumerable.Repeat("password=a ", 20_000)));
+        Credentials.Hide("[" + string.Concat(Enumerable.Repeat("password=a,", 20_000)) + "]");
+        Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+    }
+
+    [Test]
+    public void AKeyFarInABlockIsMaskedAsOneOutOfABlock() =>
+        Assert.That(
+            Credentials.Hide("[" + new string('x', 5000) + ",password=S3CR3T next]"),
+            Is.EqualTo("[" + new string('x', 5000) + ",password=**** next]"));
 
     [TestCase("Quote{AAPL, bid=1.5@Q}")]
     [TestCase("keyStore=a.jks,address=host:7300")]

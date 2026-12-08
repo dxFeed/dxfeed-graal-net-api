@@ -27,7 +27,8 @@ namespace DxFeed.Graal.Net.Native.ErrorHandling;
 /// <list type="bullet">
 /// <item>after <c>?</c> or <c>&amp;</c> (a query): at <c>&amp;</c>, <c>#</c>, a blank, a quote or the end of the
 /// block around it;</item>
-/// <item>in a block <c>[...]</c> or <c>(...)</c>: at its <c>]</c> or <c>)</c>;</item>
+/// <item>in a block <c>[...]</c> or <c>(...)</c> that opens at most 4096 characters before the key: at its
+/// <c>]</c> or <c>)</c>;</item>
 /// <item>elsewhere: at a blank, a quote or <c>]</c>.</item>
 /// </list>
 /// <para>
@@ -50,6 +51,12 @@ internal static class Credentials
     /// The text that stands for a credential in the texts of the library.
     /// </summary>
     public const string Mask = "****";
+
+    // How far back from a key a block "[" or "(" is looked for: a key farther in a block is read as one out of a block.
+    private const int MaxBlockDistance = 4096;
+
+    // The closer of a value out of a block: none.
+    private const char NoCloser = '\0';
 
     private static readonly string[] SecretNames = { "login", "user", "username", "auth", "authorization" };
 
@@ -102,6 +109,13 @@ internal static class Credentials
     private static string HideByForm(string text, string placeholder)
     {
         var result = new StringBuilder(text.Length);
+
+        // The run is the part of the result after the last boundary of the user information. It is read from the
+        // result, not from the text: a value masked in it has another length. Its ":" are counted, so that a run
+        // without user information is not read again for each of its "@" until it has another ":".
+        var runStart = 0;
+        var runColons = 0;
+        var colonsWithoutUserInfo = -1;
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
@@ -112,17 +126,10 @@ internal static class Credentials
                 continue;
             }
 
-            if (c == '@')
+            if (c == '@' && runColons > 0 && runColons != colonsWithoutUserInfo)
             {
-                // "user:password@host": the fragment back to a boundary, which the result holds as is, has a password.
-                var fragmentStart = i;
-                while (fragmentStart > 0 && !IsUserInfoBoundary(text[fragmentStart - 1]))
-                {
-                    fragmentStart--;
-                }
-
-                var fragment = text.Substring(fragmentStart, i - fragmentStart);
-                var infoStart = FindUserInfoStart(fragment);
+                // "user:password@host": the run before "@" has a password.
+                var infoStart = FindUserInfoStart(result.ToString(runStart, result.Length - runStart));
                 if (infoStart >= 0)
                 {
                     // The password may have "@" too: the user information ends with the last "@" before a boundary.
@@ -135,14 +142,27 @@ internal static class Credentials
                         }
                     }
 
-                    result.Length -= fragment.Length - infoStart;
+                    result.Length = runStart + infoStart;
                     result.Append(placeholder).Append('@');
+                    runColons = 0;
                     i = lastAt;
                     continue;
                 }
+
+                colonsWithoutUserInfo = runColons;
             }
 
             result.Append(c);
+            if (IsUserInfoBoundary(c))
+            {
+                runStart = result.Length;
+                runColons = 0;
+                colonsWithoutUserInfo = -1;
+            }
+            else if (c == ':')
+            {
+                runColons++;
+            }
         }
 
         return result.ToString();
@@ -215,9 +235,21 @@ internal static class Credentials
 
         if (i < text.Length && IsQuote(text[i]))
         {
-            // A quoted value ends with the same quote (or with the text).
-            var closing = text.IndexOf(text[i], i + 1);
-            return closing < 0 ? text.Length : closing + 1;
+            // A quoted value ends with the same quote, or with the line when the quote is not closed.
+            for (var j = i + 1; j < text.Length; j++)
+            {
+                if (text[j] == text[i])
+                {
+                    return j + 1;
+                }
+
+                if (text[j] is '\r' or '\n')
+                {
+                    return j;
+                }
+            }
+
+            return text.Length;
         }
 
         var closer = FindCloser(text, keyStart);
@@ -225,7 +257,7 @@ internal static class Credentials
         for (; i < text.Length; i++)
         {
             var c = text[i];
-            if (c is '\r' or '\n' || c == closer)
+            if (c is '\r' or '\n' || (closer != NoCloser && c == closer))
             {
                 return i;
             }
@@ -284,12 +316,12 @@ internal static class Credentials
     private static char FindCloser(string text, int keyStart)
     {
         var depth = 0;
-        for (var i = keyStart - 1; i >= 0; i--)
+        for (var i = keyStart - 1; i >= 0 && i >= keyStart - MaxBlockDistance; i--)
         {
             switch (text[i])
             {
                 case '\r' or '\n':
-                    return '\0';
+                    return NoCloser;
                 case ']' or ')':
                     depth++;
                     break;
@@ -303,7 +335,7 @@ internal static class Credentials
             }
         }
 
-        return '\0';
+        return NoCloser;
     }
 
     // Whether the "," at the given index ends a value: a blank, a line break, another "," or the next "key=" follows.
