@@ -8,6 +8,7 @@ using System;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Graal;
 
@@ -112,6 +113,28 @@ internal sealed class IsolateThread
         value._isolateThreadHandle;
 
     /// <summary>
+    /// Makes the current thread detach from the isolate when it exits, where the runtime allows it.
+    /// Called for a thread that the API attaches: by <c>graal_attach_thread</c>, or by <c>graal_create_isolate</c>
+    /// for the thread that creates the isolate. Never for a thread of the isolate itself.
+    /// </summary>
+    /// <param name="threadHandle">The isolate thread of the current thread.</param>
+    internal static void DetachOnThreadExit(nint threadHandle)
+    {
+        if (IsThreadExitCallbackEnabled)
+        {
+            ThreadExitManager.EnableCallbackForCurrentThread(ThreadExitCallbackId, threadHandle);
+        }
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the current thread detaches from the isolate when it exits:
+    /// the thread exit callback is enabled for it with its isolate thread.
+    /// </summary>
+    /// <returns><c>true</c> if the current thread detaches on exit.</returns>
+    internal static bool IsDetachOnThreadExitEnabledForCurrentThread() =>
+        IsThreadExitCallbackEnabled && ThreadExitManager.GetValueForCurrentThread(ThreadExitCallbackId) != 0;
+
+    /// <summary>
     /// Gets or attaches current thread to specified isolate.
     /// If an isolate thread has been attached, it will be detached before the current thread exit.
     /// </summary>
@@ -119,17 +142,14 @@ internal sealed class IsolateThread
     /// <returns>Returns created <see cref="IsolateThread"/>.</returns>
     private static IsolateThread GetOrAttachIsolateThread(Isolate isolate)
     {
+        // A thread that is attached already either created the isolate, and was set to detach on exit then,
+        // or is a thread of the isolate itself, which the isolate detaches.
         var threadHandle = GraalGetCurrentThread(isolate);
         if (threadHandle == 0)
         {
             // Attach a thread only when the thread has not yet been attached.
             ErrorCheck.SafeCall(GraalAttachThread(isolate, out threadHandle));
-
-            // Enable the thread exit callback with the current handle, where the runtime allows it.
-            if (IsThreadExitCallbackEnabled)
-            {
-                ThreadExitManager.EnableCallbackForCurrentThread(ThreadExitCallbackId, threadHandle);
-            }
+            DetachOnThreadExit(threadHandle);
         }
 
         return new IsolateThread(threadHandle);
@@ -137,7 +157,7 @@ internal sealed class IsolateThread
 
     /// <summary>
     /// Finds <c>graal_detach_thread</c> in the native library, looked up the way a P/Invoke call of this assembly
-    /// finds it by default (the native assets of the package, the application directory).
+    /// finds it (the native assets of the package, then <see cref="ImportInfo.SearchPaths"/>).
     /// An application that redirects this library to another file with its own <c>DllImportResolver</c> or
     /// assembly load context would make the lookup find a second copy; that setup is not supported.
     /// The handle is never freed, so the library stays loaded while threads can still exit.
@@ -148,13 +168,18 @@ internal sealed class IsolateThread
         try
         {
 #if NET5_0_OR_GREATER
-            return NativeLibrary.TryLoad(ImportInfo.DllName, typeof(IsolateThread).Assembly, null, out var library)
+            return NativeLibrary.TryLoad(
+                       ImportInfo.DllName,
+                       typeof(IsolateThread).Assembly,
+                       ImportInfo.SearchPaths,
+                       out var library)
                    && NativeLibrary.TryGetExport(library, DetachThreadEntryPoint, out var address)
                 ? address
                 : 0;
 #else
             // The netstandard2.0 build has no NativeLibrary at compile time, but .NET Core 3.0 and later have it.
-            // .NET Framework and Mono without it keep the managed callback, which works on their runtimes.
+            // .NET Framework has not: there the export is taken from the module that DllImport loads.
+            // Mono without it keeps the managed callback.
             var nativeLibrary = Type.GetType("System.Runtime.InteropServices.NativeLibrary", false);
             var tryLoad = nativeLibrary?.GetMethod(
                 "TryLoad",
@@ -168,10 +193,16 @@ internal sealed class IsolateThread
                 new[] { typeof(nint), typeof(string), typeof(nint).MakeByRefType() });
             if (tryLoad == null || tryGetExport == null)
             {
-                return 0;
+                return PlatformUtils.IsWindows && !PlatformUtils.IsMono ? FindDetachThreadInLoadedModule() : 0;
             }
 
-            var loadArgs = new object?[] { ImportInfo.DllName, typeof(IsolateThread).Assembly, null, (nint)0 };
+            var loadArgs = new object?[]
+            {
+                ImportInfo.DllName,
+                typeof(IsolateThread).Assembly,
+                (DllImportSearchPath?)ImportInfo.SearchPaths,
+                (nint)0,
+            };
             if (!(bool)tryLoad.Invoke(null, loadArgs)!)
             {
                 return 0;
@@ -186,6 +217,33 @@ internal sealed class IsolateThread
             return 0;
         }
     }
+
+#if !NET5_0_OR_GREATER
+    /// <summary>
+    /// Finds <c>graal_detach_thread</c> on Windows without <c>NativeLibrary</c> (.NET Framework): loads the native
+    /// library through the DllImport of <see cref="GraalDetachThread"/>, so the runtime finds the same file as for every
+    /// other call, and takes the export from that module. The module is pinned, so it stays loaded while threads can
+    /// still exit.
+    /// <br/>
+    /// With the native callback no managed code runs when a thread exits. A managed callback would fail the process
+    /// for a thread that exits after the application domain of the library is unloaded (a test host unloads the
+    /// domain of the tests): the callback is then code of an unloaded domain.
+    /// </summary>
+    /// <returns>The address of the function, or <c>0</c> if it is not found.</returns>
+    private static nint FindDetachThreadInLoadedModule()
+    {
+        var detachThread = typeof(IsolateThread).GetMethod(
+            nameof(GraalDetachThread),
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Marshal.Prelink(detachThread!);
+        return WindowsModuleImport.GetModuleHandleExW(
+                   WindowsModuleImport.GetModuleHandleExFlagPin,
+                   ImportInfo.DllName,
+                   out var module)
+            ? WindowsModuleImport.GetProcAddress(module, DetachThreadEntryPoint)
+            : 0;
+    }
+#endif
 
     /// <summary>
     /// Detaches isolate thread. Called before exiting the current thread.
@@ -257,4 +315,26 @@ internal sealed class IsolateThread
         CharSet = CharSet.Ansi,
         EntryPoint = DetachThreadEntryPoint)]
     private static extern GraalErrorCode GraalDetachThread(nint isolateThread);
+
+#if !NET5_0_OR_GREATER
+    /// <summary>
+    /// Windows kernel32.dll imports that find an export of a loaded module.
+    /// </summary>
+    private static class WindowsModuleImport
+    {
+        /// <summary>
+        /// <c>GET_MODULE_HANDLE_EX_FLAG_PIN</c>: the module stays loaded until the process ends.
+        /// </summary>
+        public const int GetModuleHandleExFlagPin = 1;
+
+        private const string DllName = "kernel32.dll";
+
+        [DllImport(DllName, CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool GetModuleHandleExW(int flags, string moduleName, out nint module);
+
+        [DllImport(DllName, CharSet = CharSet.Ansi, ExactSpelling = true, SetLastError = true)]
+        public static extern nint GetProcAddress(nint module, string procName);
+    }
+#endif
 }

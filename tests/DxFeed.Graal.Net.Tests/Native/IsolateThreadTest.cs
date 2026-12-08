@@ -24,13 +24,9 @@ public class IsolateThreadTest
     private const int ThreadCountSlack = 100;
 
     [Test]
-    public void TheNativeCallbackDetachesOnDotNetCore()
+    public void TheNativeCallbackDetaches()
     {
-        if (RuntimeInformation.FrameworkDescription.StartsWith(".NET Framework", StringComparison.Ordinal))
-        {
-            Assert.Ignore(".NET Framework has no NativeLibrary and keeps the managed callback.");
-        }
-
+        // .NET Framework has no NativeLibrary: there the export is taken from the module that DllImport loaded.
         Assert.Multiple(() =>
         {
             Assert.That(IsolateThread.HasNativeThreadExitCallback, Is.True);

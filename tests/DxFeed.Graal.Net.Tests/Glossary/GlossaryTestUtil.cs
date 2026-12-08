@@ -37,7 +37,7 @@ internal static class GlossaryTestUtil
     /// Asserts that the action rejects a NUL character in the named parameter before any native call,
     /// so the exception has no Java inner exception.
     /// </summary>
-    public static void AssertNulRejected(TestDelegate action, string paramName)
+    public static void AssertNulRejected(Action action, string paramName)
     {
         var e = Assert.Throws<ArgumentException>(action);
         Assert.Multiple(() =>

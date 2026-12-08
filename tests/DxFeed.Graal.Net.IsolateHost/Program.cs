@@ -14,8 +14,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// one after another, each replacing the one before. The exit code is 0 when the isolate was created
 /// (<c>sdkVersion</c> and <c>heapMaxBytes</c>), 3 for a <see cref="GraalException"/> (<c>graalErrorCode</c>, and
 /// <c>setAfterFailure</c> with the outcome of setting the arguments again) and 4 for another exception
-/// (<c>exception</c>). The first argument <see cref="ThrowingUpdateListener.Option"/> runs
-/// <see cref="ThrowingUpdateListener"/> instead.
+/// (<c>exception</c>). The first argument <see cref="ThrowingUpdateListener.Option"/>,
+/// <see cref="CreatingThreadDetach.Option"/> or <see cref="AppDomainUnload.Option"/> runs that scenario instead.
 /// </summary>
 public static class Program
 {
@@ -29,6 +29,16 @@ public static class Program
         if (args.Length > 0 && args[0] == ThrowingUpdateListener.Option)
         {
             return ThrowingUpdateListener.Run();
+        }
+
+        if (args.Length > 0 && args[0] == CreatingThreadDetach.Option)
+        {
+            return CreatingThreadDetach.Run();
+        }
+
+        if (args.Length > 0 && args[0] == AppDomainUnload.Option)
+        {
+            return AppDomainUnload.Run();
         }
 
         try

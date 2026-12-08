@@ -8,19 +8,22 @@
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <!-- No lock file: on Windows only, the SDK gives a .NET Framework executable the runtime identifier win-x86, which
+         adds win-x86 sections to the lock file that a restore elsewhere does not write. The host has no packages of
+         its own; the lock file of the library pins what it references. -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
 
+  <!-- The same frameworks as DxFeed.Graal.Net.Tests, on every platform as there: each test build runs the host of its
+       own framework. The .NET Framework builds compile everywhere and run only on Windows. -->
   <PropertyGroup>
-    <IsWindows Condition="$([MSBuild]::IsOSPlatform('Windows'))">true</IsWindows>
-  </PropertyGroup>
-
-  <!-- The same frameworks as DxFeed.Graal.Net.Tests: each test build runs the host of its own framework. -->
-  <PropertyGroup Condition=" '$(IsWindows)' == 'true' ">
     <TargetFrameworks>net462;net481;net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(IsWindows)' != 'true' ">
-    <TargetFrameworks>net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+  <!-- The Microsoft.Extensions 10 packages of the library warn that they do not support net6.0; the net6.0 build tests
+       the netstandard2.0 library as an application on .NET 6 or 7 gets it. -->
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net6.0' ">
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
 
   <ItemGroup>

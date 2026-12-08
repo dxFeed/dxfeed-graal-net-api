@@ -12,5 +12,9 @@
     <Rule Id="SA1310" Action="None"/><!-- FieldNamesMustNotContainUnderscore -->
     <Rule Id="SA1629" Action="None"/><!-- DocumentationTextMustEndWithAPeriod -->
     <Rule Id="SA1401" Action="None"/><!-- FieldsMustBePrivate -->
+    <!-- New in StyleCop.Analyzers 1.3; the code predates them, and adopting them is a cleanup of its own. -->
+    <Rule Id="SA1143" Action="None"/><!-- ConditionalExpressionsMustBeFormattedConsistently -->
+    <Rule Id="SA1315" Action="None"/><!-- ParameterNamesMustMatchInheritedNames -->
+    <Rule Id="SA1504" Action="None"/><!-- AllAccessorsMustBeSingleLineOrMultiLine -->
   </Rules>
 </RuleSet>

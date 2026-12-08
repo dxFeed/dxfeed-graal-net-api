@@ -4,9 +4,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
+    <!-- C# 13 at least: NUnit 4.5 and later give Assert.That, Throws, Multiple and the like an Action overload next to
+         the TestDelegate one and mark the preferred one with OverloadResolutionPriority, which older C# ignores, so a
+         lambda would match both (CS0121). The library itself stays on the C# of Directory.Build.props. -->
+    <LangVersion>13</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- The tests use the experimental API (LoginHandler, LoginRequest). -->
-    <NoWarn>$(NoWarn);DXFEED0001</NoWarn>
+    <!-- The tests use the experimental API (LoginHandler, LoginRequest). SYSLIB1045 (use GeneratedRegex), which C# 13
+         brings up: the few regular expressions of the tests do not need a compile-time implementation. The style
+         suggestions that NUnit.Analyzers added after 4.2 (NUnit2056 Assert.EnterMultipleScope, NUnit2057, NUnit4001,
+         NUnit4002), about 3800 in the present tests: adopting them is a cleanup of its own. -->
+    <NoWarn>$(NoWarn);DXFEED0001;SYSLIB1045;NUnit2056;NUnit2057;NUnit4001;NUnit4002</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
@@ -16,27 +23,42 @@
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(IsWindows)' == 'true' ">
+  <!-- The same frameworks on every platform, so that packages.lock.json is the same file everywhere (a restore with
+       another set of frameworks rejects it). The .NET Framework builds compile everywhere, but they run only on
+       Windows: elsewhere `dotnet test` skips them. -->
+  <PropertyGroup>
     <TargetFrameworks>net462;net481;net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
 
-  <PropertyGroup Condition=" '$(IsWindows)' != 'true' ">
-    <TargetFrameworks>net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
+  <PropertyGroup Condition=" '$(IsWindows)' != 'true' And $(TargetFramework.StartsWith('net4')) ">
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <!-- The Microsoft.Extensions 10 packages of the library warn that they do not support net6.0; the net6.0 build tests
+       the netstandard2.0 library as an application on .NET 6 or 7 gets it. -->
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net6.0' ">
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.10.0"/>
-    <PackageReference Include="NodaTime" Version="3.1.11"/>
-    <PackageReference Include="NUnit" Version="4.1.0"/>
-    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0"/>
-    <PackageReference Include="NUnit.Analyzers" Version="4.2.0">
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.13.0"/>
+    <PackageReference Include="NodaTime" Version="3.3.7"/>
+    <PackageReference Include="NUnit" Version="4.6.1"/>
+    <PackageReference Include="NUnit3TestAdapter" Version="5.2.0"/>
+    <PackageReference Include="NUnit.Analyzers" Version="4.15.0">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="coverlet.collector" Version="6.0.2">
+    <PackageReference Include="coverlet.collector" Version="10.1.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+  </ItemGroup>
+
+  <!-- The reference assemblies of .NET Framework from a package on every platform: the SDK adds this package by itself
+       only where no targeting pack is installed, which would make the lock file differ between machines. -->
+  <ItemGroup Condition=" $(TargetFramework.StartsWith('net4')) ">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/>
   </ItemGroup>
 
   <ItemGroup>
@@ -78,7 +100,7 @@
 
   <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
     <!-- SdkContractTest reads JSON; .NET has System.Text.Json in the box. -->
-    <PackageReference Include="System.Text.Json" Version="8.0.5"/>
+    <PackageReference Include="System.Text.Json" Version="10.0.15"/>
     <Reference Include="System.IO.Compression"/>
     <Reference Include="System.IO.Compression.FileSystem"/>
   </ItemGroup>
