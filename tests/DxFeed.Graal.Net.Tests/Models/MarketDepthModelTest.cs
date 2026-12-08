@@ -309,7 +309,7 @@ public class MarketDepthModelTest
         var calls = new CallCounter();
         using var model = CreateBuilder()
             .WithSources(OrderSource.DEFAULT, OrderSource.NTV)
-            .WithAggregationPeriod(100)
+            .WithAggregationPeriod(500)
             .WithListener((_, _) => calls.Increment())
             .Build();
         PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
@@ -319,7 +319,7 @@ public class MarketDepthModelTest
         PublishAndProcess(snapshot);
         Assert.That(calls.Count, Is.EqualTo(2), "a snapshot is notified at once");
 
-        Thread.Sleep(500);
+        Thread.Sleep(800);
         Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
     }
 
@@ -327,7 +327,7 @@ public class MarketDepthModelTest
     public void TestSetDepthLimitCancelsPendingTimer()
     {
         var calls = new CallCounter();
-        using var model = CreateAggregatingModel(calls, 100);
+        using var model = CreateAggregatingModel(calls, 500);
         PublishAndProcess(
             CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
             CreateOrder(1, Side.Buy, 2, 1, 0));
@@ -335,7 +335,7 @@ public class MarketDepthModelTest
         model.SetDepthLimit(1);
         Assert.That(calls.Count, Is.EqualTo(2), "a new depth limit is notified at once");
 
-        Thread.Sleep(500);
+        Thread.Sleep(800);
         Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
     }
 
@@ -377,14 +377,14 @@ public class MarketDepthModelTest
     public void TestNoNotificationAfterDispose()
     {
         var calls = new CallCounter();
-        var model = CreateAggregatingModel(calls, 100);
+        var model = CreateAggregatingModel(calls, 500);
         PublishAndProcess(CreateOrder(0, Side.Buy, 1, 1, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd));
         PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
         model.Dispose();
         model.SetDepthLimit(1);
         model.Dispose();
 
-        Thread.Sleep(500);
+        Thread.Sleep(800);
         Assert.That(calls.Count, Is.EqualTo(1), "a disposed model does not call the listener");
     }
 

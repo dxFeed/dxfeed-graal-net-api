@@ -329,15 +329,27 @@ public sealed class MarketDepthModel<TE> : IDisposable
                 return;
             }
 
+            var generation = _taskGeneration + 1;
+            var cts = new CancellationTokenSource();
+            Task timer;
+            try
+            {
+                timer = Task.Delay(TimeSpan.FromMilliseconds(delay), cts.Token);
+            }
+            catch
+            {
+                cts.Dispose();
+                throw;
+            }
+
             _taskScheduled = true;
-            var generation = ++_taskGeneration;
-            _cts = new CancellationTokenSource();
-            Task.Delay(TimeSpan.FromMilliseconds(delay), _cts.Token)
-                .ContinueWith(
-                    _ => OnTaskFired(generation),
-                    CancellationToken.None,
-                    TaskContinuationOptions.OnlyOnRanToCompletion,
-                    TaskScheduler.Default);
+            _taskGeneration = generation;
+            _cts = cts;
+            timer.ContinueWith(
+                _ => OnTaskFired(generation),
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnRanToCompletion,
+                TaskScheduler.Default);
         }
     }
 
