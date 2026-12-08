@@ -20,13 +20,13 @@ namespace DxFeed.Graal.Net.Native.Interop;
 internal static class ThreadExitManager
 {
     /// <inheritdoc cref="RegisterCallback"/>
-    private static readonly Func<nint, int> RegisterCallbackDelegate;
+    private static readonly Func<nint, nint> RegisterCallbackDelegate;
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static readonly Action<int> UnregisterCallbackDelegate;
+    private static readonly Action<nint> UnregisterCallbackDelegate;
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static readonly Action<int, nint> EnableCallbackForCurrentThreadDelegate;
+    private static readonly Action<nint, nint> EnableCallbackForCurrentThreadDelegate;
 
     /// <summary>
     /// Initializes static members of the <see cref="ThreadExitManager"/> class.
@@ -118,7 +118,7 @@ internal static class ThreadExitManager
     /// </returns>
     /// <exception cref="InvalidOperationException">If error occured.</exception>
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
-    public static int RegisterCallback(ThreadExitCallback callback) =>
+    public static nint RegisterCallback(ThreadExitCallback callback) =>
         RegisterNativeCallback(Marshal.GetFunctionPointerForDelegate(callback));
 
     /// <summary>
@@ -135,7 +135,7 @@ internal static class ThreadExitManager
     /// </returns>
     /// <exception cref="InvalidOperationException">If error occured.</exception>
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
-    public static int RegisterNativeCallback(nint callbackPtr) =>
+    public static nint RegisterNativeCallback(nint callbackPtr) =>
         RegisterCallbackDelegate(callbackPtr);
 
     /// <summary>
@@ -145,7 +145,7 @@ internal static class ThreadExitManager
     /// <param name="callbackId">The callback id returned from <see cref="RegisterCallback"/>.</param>
     /// <exception cref="InvalidOperationException">If error occured.</exception>
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
-    public static void UnregisterCallback(int callbackId) =>
+    public static void UnregisterCallback(nint callbackId) =>
         UnregisterCallbackDelegate(callbackId);
 
     /// <summary>
@@ -158,11 +158,11 @@ internal static class ThreadExitManager
     /// </param>
     /// <exception cref="InvalidOperationException">If error occured.</exception>
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
-    public static void EnableCallbackForCurrentThread(int callbackId, nint threadLocalValue) =>
+    public static void EnableCallbackForCurrentThread(nint callbackId, nint threadLocalValue) =>
         EnableCallbackForCurrentThreadDelegate(callbackId, threadLocalValue);
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static int RegisterCallbackWindows(nint callbackPtr)
+    private static nint RegisterCallbackWindows(nint callbackPtr)
     {
         var callbackId = WindowsThreadImport.FlsAlloc(callbackPtr);
 
@@ -175,15 +175,16 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static unsafe int RegisterCallbackMacOs(nint callbackPtr)
+    private static unsafe nint RegisterCallbackMacOs(nint callbackPtr)
     {
-        int callbackId;
+        // pthread_key_t is unsigned long on macOS: 8 bytes, not the 4 of an int.
+        nuint callbackId;
         CheckCall(MacOsThreadImport.pthread_key_create(new IntPtr(&callbackId), callbackPtr));
-        return callbackId;
+        return (nint)callbackId;
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static unsafe int RegisterCallbackLinuxLibcoreclr(nint callbackPtr)
+    private static unsafe nint RegisterCallbackLinuxLibcoreclr(nint callbackPtr)
     {
         int callbackId;
         CheckCall(LinuxLibcoreclrImport.pthread_key_create(new IntPtr(&callbackId), callbackPtr));
@@ -191,7 +192,7 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static unsafe int RegisterCallbackLinuxLibpthread(nint callbackPtr)
+    private static unsafe nint RegisterCallbackLinuxLibpthread(nint callbackPtr)
     {
         int callbackId;
         CheckCall(LinuxLibpthreadImport.pthread_key_create(new IntPtr(&callbackId), callbackPtr));
@@ -199,7 +200,7 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static unsafe int RegisterCallbackLinuxLibpthread0(nint callbackPtr)
+    private static unsafe nint RegisterCallbackLinuxLibpthread0(nint callbackPtr)
     {
         int callbackId;
         CheckCall(LinuxLibpthread0Import.pthread_key_create(new IntPtr(&callbackId), callbackPtr));
@@ -207,7 +208,7 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static unsafe int RegisterCallbackMono(nint callbackPtr)
+    private static unsafe nint RegisterCallbackMono(nint callbackPtr)
     {
         int callbackId;
         CheckCall(MonoThreadImport.pthread_key_create(new IntPtr(&callbackId), callbackPtr));
@@ -215,16 +216,16 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="RegisterCallback"/>
-    private static int RegisterCallbackNotSupported(nint callbackPtr)
+    private static nint RegisterCallbackNotSupported(nint callbackPtr)
     {
         ThrowNotSupportedException();
         return -1;
     }
 
     /// <inheritdoc cref="UnregisterCallbackDelegate"/>
-    private static void UnregisterCallbackWindows(int callbackId)
+    private static void UnregisterCallbackWindows(nint callbackId)
     {
-        var result = WindowsThreadImport.FlsFree(callbackId);
+        var result = WindowsThreadImport.FlsFree((int)callbackId);
 
         if (!result)
         {
@@ -233,33 +234,33 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackMacOs(int callbackId) =>
-        CheckCall(MacOsThreadImport.pthread_key_delete(callbackId));
+    private static void UnregisterCallbackMacOs(nint callbackId) =>
+        CheckCall(MacOsThreadImport.pthread_key_delete((nuint)callbackId));
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackLinuxLibcoreclr(int callbackId) =>
-        CheckCall(LinuxLibcoreclrImport.pthread_key_delete(callbackId));
+    private static void UnregisterCallbackLinuxLibcoreclr(nint callbackId) =>
+        CheckCall(LinuxLibcoreclrImport.pthread_key_delete((int)callbackId));
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackLinuxLibpthread(int callbackId) =>
-        CheckCall(LinuxLibpthreadImport.pthread_key_delete(callbackId));
+    private static void UnregisterCallbackLinuxLibpthread(nint callbackId) =>
+        CheckCall(LinuxLibpthreadImport.pthread_key_delete((int)callbackId));
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackLinuxLibpthread0(int callbackId) =>
-        CheckCall(LinuxLibpthread0Import.pthread_key_delete(callbackId));
+    private static void UnregisterCallbackLinuxLibpthread0(nint callbackId) =>
+        CheckCall(LinuxLibpthread0Import.pthread_key_delete((int)callbackId));
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackMono(int callbackId) =>
-        CheckCall(MonoThreadImport.pthread_key_delete(callbackId));
+    private static void UnregisterCallbackMono(nint callbackId) =>
+        CheckCall(MonoThreadImport.pthread_key_delete((int)callbackId));
 
     /// <inheritdoc cref="UnregisterCallback"/>
-    private static void UnregisterCallbackNotSupported(int callbackId) =>
+    private static void UnregisterCallbackNotSupported(nint callbackId) =>
         ThrowNotSupportedException();
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadWindows(int callbackId, nint threadLocalValue)
+    private static void EnableCallbackForCurrentThreadWindows(nint callbackId, nint threadLocalValue)
     {
-        var result = WindowsThreadImport.FlsSetValue(callbackId, threadLocalValue);
+        var result = WindowsThreadImport.FlsSetValue((int)callbackId, threadLocalValue);
 
         if (!result)
         {
@@ -268,27 +269,27 @@ internal static class ThreadExitManager
     }
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadMacOs(int callbackId, nint threadLocalValue) =>
-        CheckCall(MacOsThreadImport.pthread_setspecific(callbackId, threadLocalValue));
+    private static void EnableCallbackForCurrentThreadMacOs(nint callbackId, nint threadLocalValue) =>
+        CheckCall(MacOsThreadImport.pthread_setspecific((nuint)callbackId, threadLocalValue));
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadLinuxLibcoreclr(int callbackId, nint threadLocalValue) =>
-        CheckCall(LinuxLibcoreclrImport.pthread_setspecific(callbackId, threadLocalValue));
+    private static void EnableCallbackForCurrentThreadLinuxLibcoreclr(nint callbackId, nint threadLocalValue) =>
+        CheckCall(LinuxLibcoreclrImport.pthread_setspecific((int)callbackId, threadLocalValue));
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadLinuxLibpthread(int callbackId, nint threadLocalValue) =>
-        CheckCall(LinuxLibpthreadImport.pthread_setspecific(callbackId, threadLocalValue));
+    private static void EnableCallbackForCurrentThreadLinuxLibpthread(nint callbackId, nint threadLocalValue) =>
+        CheckCall(LinuxLibpthreadImport.pthread_setspecific((int)callbackId, threadLocalValue));
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadLinuxLibpthread0(int callbackId, nint threadLocalValue) =>
-        CheckCall(LinuxLibpthread0Import.pthread_setspecific(callbackId, threadLocalValue));
+    private static void EnableCallbackForCurrentThreadLinuxLibpthread0(nint callbackId, nint threadLocalValue) =>
+        CheckCall(LinuxLibpthread0Import.pthread_setspecific((int)callbackId, threadLocalValue));
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadMono(int callbackId, nint threadLocalValue) =>
-        CheckCall(MonoThreadImport.pthread_setspecific(callbackId, threadLocalValue));
+    private static void EnableCallbackForCurrentThreadMono(nint callbackId, nint threadLocalValue) =>
+        CheckCall(MonoThreadImport.pthread_setspecific((int)callbackId, threadLocalValue));
 
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
-    private static void EnableCallbackForCurrentThreadNotSupported(int callbackId, nint threadLocalValue) =>
+    private static void EnableCallbackForCurrentThreadNotSupported(nint callbackId, nint threadLocalValue) =>
         ThrowNotSupportedException();
 
     /// <summary>
@@ -356,10 +357,10 @@ internal static class ThreadExitManager
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
         [DllImport(DllName)]
-        public static extern int pthread_key_delete(int key);
+        public static extern int pthread_key_delete(nuint key);
 
         [DllImport(DllName)]
-        public static extern int pthread_setspecific(int key, nint threadLocalValue);
+        public static extern int pthread_setspecific(nuint key, nint threadLocalValue);
     }
 
     /// <summary>
