@@ -52,7 +52,8 @@ The library, the Tools and the tests have a `packages.lock.json` (`RestorePackag
 `Directory.Build.props`); CI restores with `--locked-mode`. A change of a package reference therefore comes with the
 changed lock files: run `dotnet restore` and commit them. The tests have the same target frameworks on every platform,
 so their lock file is the same everywhere. The samples and the isolate host of the tests have none (see their project
-files).
+files). A restore for one runtime (`dotnet publish -r`, as `publish.csx` does) writes its lock file under
+`artifacts/lock/` instead, so the committed ones stay as they are.
 
 ## Samples
 
