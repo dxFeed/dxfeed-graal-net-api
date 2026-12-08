@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Native.Auth;
 
 namespace DxFeed.Graal.Net.Models;
 
@@ -98,6 +99,11 @@ public abstract class AbstractTxModel<TE> : IDisposable
     /// Processes a list of events, updating the relevant processors and handling batch processing.
     /// Intended for unit tests and in-process simulation; normal use is subscription-driven through the feed.
     /// </summary>
+    /// <remarks>
+    /// An exception thrown by the listener is written to <see cref="Console.Error"/> by its type and stack frames.
+    /// It affects only the transaction or snapshot being delivered: the other events of the batch and the other
+    /// sources are still processed, and the next transaction of the source holds only its own events.
+    /// </remarks>
     /// <param name="events">The list of events to process.</param>
     public void ProcessEvents(IEnumerable<IEventType> events)
     {
@@ -113,21 +119,37 @@ public abstract class AbstractTxModel<TE> : IDisposable
                     currentProcessor = GetOrCreateProcessor(source);
                 }
 
-                if (currentProcessor!.ProcessEvent(e))
+                try
                 {
-                    _readyProcessors.Add(currentProcessor);
+                    if (currentProcessor!.ProcessEvent(e))
+                    {
+                        _readyProcessors.Add(currentProcessor);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // The listener threw on a completed transaction or snapshot; the processor is consistent and may
+                    // hold transactions of this batch that are still to be delivered.
+                    _readyProcessors.Add(currentProcessor!);
+                    ReportListenerException(ex);
                 }
             }
 
             foreach (var processor in _readyProcessors)
             {
-                processor.ReceiveAllEventsInBatch();
+                try
+                {
+                    processor.ReceiveAllEventsInBatch();
+                }
+                catch (Exception ex)
+                {
+                    ReportListenerException(ex);
+                }
             }
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in {GetType().Name} event listener: {e}");
+            ReportListenerException(e);
         }
         finally
         {
@@ -158,13 +180,17 @@ public abstract class AbstractTxModel<TE> : IDisposable
         }
     }
 
+    private void ReportListenerException(Exception e) =>
+        LoginErrors.Write($"Exception in the listener of {GetType().Name}", e);
+
     private TxEventProcessor<TE> GetOrCreateProcessor(IndexedEventSource source) =>
         _processorsBySource.GetOrAdd(source, src => new(
             IsBatchProcessing,
             IsSnapshotProcessing,
             (transaction, isSnapshot) =>
             {
-                _listener?.Invoke(src, new List<TE>(transaction), isSnapshot);
+                // The processor passes a new list for each call, which the listener may keep.
+                _listener?.Invoke(src, transaction, isSnapshot);
             }));
 
     /// <summary>

@@ -5,12 +5,14 @@
 // </copyright>
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.ExceptionServices;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Native.Auth;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Native.Interop;
@@ -51,6 +53,12 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// The maximum events' batch limit for single notification in <see cref="DXFeedEventListener"/>.
     /// </summary>
     public const int MaxBatchLimit = int.MaxValue;
+
+    /// <summary>
+    /// The event codes and exception types of the skipped events that cannot be mapped which have been reported
+    /// already.
+    /// </summary>
+    private static readonly ConcurrentDictionary<(EventCodeNative, Type), bool> ReportedUnmappedEvents = new();
 
     /// <summary>
     /// Subscription native wrapper.
@@ -308,6 +316,12 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// The subscription must be either empty (no symbols have been added).
     /// This method does nothing if this subscription is closed.
     /// </summary>
+    /// <remarks>
+    /// An exception thrown by a listener is written to <see cref="Console.Error"/> by its type and stack frames and
+    /// does not stop the delivery of the batch to the other listeners. An event that this library cannot map, such
+    /// as an event type of a newer native SDK, is skipped, the other events of its batch are delivered, and the first
+    /// such event of each event code and exception type is written to <see cref="Console.Error"/>.
+    /// </remarks>
     /// <param name="listener">The event listener.</param>
     // ToDo Add method overload to pass IDXFeedEventListener.
     public void AddEventListener(DXFeedEventListener listener)
@@ -737,6 +751,54 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     }
 
     /// <summary>
+    /// Wrapper function over native event listener calls. The events are mapped one by one: an event that cannot be
+    /// mapped is skipped and the others are delivered. Each listener is called in its own <c>try/catch</c>, so a
+    /// listener that throws does not stop the delivery of the batch to the others.
+    /// </summary>
+    /// <param name="thread">The current isolate thread. <b>Ignored</b>.</param>
+    /// <param name="events">The pointer-to-pointer events (array of pointers to events).</param>
+    /// <param name="userData">The pointer to user data.</param>
+    internal unsafe void EventListenerFuncWrapper(nint thread, ListNative<EventTypeNative>* events, nint userData)
+    {
+        // A batch that arrives after Close() is dropped.
+        if (!_changeListeners.TryEnterCallback(null))
+        {
+            return;
+        }
+
+        try
+        {
+            var eventList = EventMapper.FromNativeSkippingUnmapped(events, ReportUnmappedEvent);
+            if (eventList.Count == 0 && events->Size > 0)
+            {
+                // Every event of the batch has been skipped.
+                return;
+            }
+
+            var listeners = _listeners;
+            foreach (var listener in listeners)
+            {
+                try
+                {
+                    listener(eventList);
+                }
+                catch (Exception e)
+                {
+                    LoginErrors.Write("Exception in a DXFeedSubscription event listener", e);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            LoginErrors.Write("Exception in the event delivery of a DXFeedSubscription", e);
+        }
+        finally
+        {
+            _changeListeners.ExitCallback();
+        }
+    }
+
+    /// <summary>
     /// Creates the native subscription of a detached subscription.
     /// </summary>
     /// <param name="eventTypes">The event types.</param>
@@ -749,6 +811,22 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
         return eventCodes.Count == 1
             ? SubscriptionNative.CreateSubscription(eventCodes[0])
             : SubscriptionNative.CreateSubscription(eventCodes);
+    }
+
+    /// <summary>
+    /// Reports an event that cannot be mapped, once per event code and exception type in the process: an SDK that
+    /// sends an event type unknown to this library would otherwise write a line for each such event.
+    /// </summary>
+    /// <param name="eventCode">The event code of the event.</param>
+    /// <param name="e">The exception of the mapping.</param>
+    private static void ReportUnmappedEvent(EventCodeNative eventCode, Exception e)
+    {
+        if (ReportedUnmappedEvents.TryAdd((eventCode, e.GetType()), true))
+        {
+            LoginErrors.Write(
+                $"A DXFeedSubscription skips the events that cannot be mapped (event code {(int)eventCode})",
+                e);
+        }
     }
 
     /// <summary>
@@ -887,40 +965,6 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
         if (release)
         {
             _subscriptionNative.Dispose();
-        }
-    }
-
-    /// <summary>
-    /// Wrapper function over native event listener calls.
-    /// </summary>
-    /// <param name="thread">The current isolate thread. <b>Ignored</b>.</param>
-    /// <param name="events">The pointer-to-pointer events (array of pointers to events).</param>
-    /// <param name="userData">The pointer to user data.</param>
-    private unsafe void EventListenerFuncWrapper(nint thread, ListNative<EventTypeNative>* events, nint userData)
-    {
-        // A batch that arrives after Close() is dropped.
-        if (!_changeListeners.TryEnterCallback(null))
-        {
-            return;
-        }
-
-        try
-        {
-            var eventList = EventMapper.FromNative(events);
-            var listeners = _listeners;
-            foreach (var listener in listeners)
-            {
-                listener(eventList);
-            }
-        }
-        catch (Exception e)
-        {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in {nameof(GetType)} event listener: {e}");
-        }
-        finally
-        {
-            _changeListeners.ExitCallback();
         }
     }
 }
