@@ -92,6 +92,7 @@ public sealed class InPlaceExecutor : SafeHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(
             nint thread,

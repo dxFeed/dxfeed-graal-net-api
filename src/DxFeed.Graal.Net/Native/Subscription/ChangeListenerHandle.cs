@@ -183,6 +183,7 @@ internal sealed class ChangeListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_ObservableSubscriptionChangeListener_newWithConfigurationChanged")]
         public static extern int New(
             nint thread,
@@ -197,6 +198,7 @@ internal sealed class ChangeListenerHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_JavaObjectHandler_release")]
         public static extern int Release(nint thread, nint handle);
     }

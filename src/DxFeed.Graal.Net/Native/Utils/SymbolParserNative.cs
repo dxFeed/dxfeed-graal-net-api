@@ -27,6 +27,7 @@ internal static class SymbolParserNative
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
             BestFitMapping = false,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Tools_parseSymbols")]
         public static extern int ParseSymbols(
             nint thread,

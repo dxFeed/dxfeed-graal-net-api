@@ -70,6 +70,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_getDay")]
         public static extern int GetDay(nint thread, SessionHandle session, out DayHandle day);
 
@@ -77,6 +78,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_getType")]
         public static extern int GetType(nint thread, SessionHandle session, out SessionType type);
 
@@ -84,6 +86,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_isTrading")]
         public static extern int IsTrading(nint thread, SessionHandle session, out int trading);
 
@@ -91,6 +94,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_isEmpty")]
         public static extern int IsEmpty(nint thread, SessionHandle session, out int empty);
 
@@ -98,6 +102,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_getStartTime")]
         public static extern int GetStartTime(nint thread, SessionHandle session, out long startTime);
 
@@ -105,6 +110,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_getEndTime")]
         public static extern int GetEndTime(nint thread, SessionHandle session, out long endTime);
 
@@ -112,6 +118,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_containsTime")]
         public static extern int ContainsTime(nint thread, SessionHandle session, long time, out int contains);
 
@@ -119,6 +126,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_findPrevSession")]
         public static extern int FindPrevSession(
             nint thread,
@@ -130,6 +138,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_findNextSession")]
         public static extern int FindNextSession(
             nint thread,
@@ -141,6 +150,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_hashCode")]
         public static extern int HashCode(nint thread, SessionHandle session, out int hashCode);
 
@@ -148,6 +158,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_equals")]
         public static extern int NativeEquals(nint thread, SessionHandle obj, SessionHandle other, out int equal);
 
@@ -169,6 +180,7 @@ internal sealed class SessionHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Session_release")]
         public static extern int ReleaseSession(
             nint thread,

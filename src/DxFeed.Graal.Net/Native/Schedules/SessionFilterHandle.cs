@@ -23,6 +23,7 @@ internal sealed class SessionFilterHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_SessionFilter_getInstance")]
         public static extern int GetInstance(nint thread, int id, out SessionFilterHandle sessionFilter);
     }

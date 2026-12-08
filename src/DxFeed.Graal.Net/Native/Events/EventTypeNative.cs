@@ -62,6 +62,7 @@ internal record struct EventTypeNative(
     {
         [DllImport(
             ImportInfo.DllName,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_event_type_list_release")]
         public static extern unsafe int ReleaseListV4(
             nint thread,
@@ -69,6 +70,7 @@ internal record struct EventTypeNative(
 
         [DllImport(
             ImportInfo.DllName,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_EventType_release")]
         public static extern unsafe int ReleaseV4(
             nint thread,

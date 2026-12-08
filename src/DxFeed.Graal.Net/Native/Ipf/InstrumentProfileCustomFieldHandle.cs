@@ -261,6 +261,7 @@ internal class InstrumentProfileCustomFieldHandle : JavaHandle
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Ansi,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_string_list_release")]
         public static extern int ReleaseList(nint thread, nint handle);
     }

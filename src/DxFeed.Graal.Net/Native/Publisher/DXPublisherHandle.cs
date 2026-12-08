@@ -62,6 +62,7 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
     {
         [DllImport(
             ImportInfo.DllName,
+            ExactSpelling = true,
             EntryPoint = "dxfg_DXPublisher_publishEvents")]
         public static extern int PublishEventsLegacy(
             nint thread,
@@ -70,6 +71,7 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
 
         [DllImport(
             ImportInfo.DllName,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXPublisher_publishEvents")]
         public static extern int PublishEvents(
             nint thread,
@@ -78,6 +80,7 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
 
         [DllImport(
             ImportInfo.DllName,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_DXPublisher_getSubscription")]
         public static extern int GetSubscription(
             nint thread,

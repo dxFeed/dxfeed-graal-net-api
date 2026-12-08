@@ -105,12 +105,14 @@ internal static class JavaExceptionHandle
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_Exception_release")]
         public static extern int ReleaseV4(nint thread, nint exception);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_get_and_clear_thread_exception")]
         public static extern int GetAndClearThreadExceptionV4(nint thread, out nint exception);
     }

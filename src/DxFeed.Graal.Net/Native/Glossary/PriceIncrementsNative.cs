@@ -175,48 +175,56 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_EMPTY")]
         public static extern int Empty(nint thread, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_valueOf")]
         public static extern int ValueOf(nint thread, nint text, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_valueOfIncrement")]
         public static extern int ValueOfIncrement(nint thread, double increment, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_valueOfIncrements")]
         public static extern int ValueOfIncrements(nint thread, DoubleListNative* increments, out nint handle);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getText")]
         public static extern int GetText(nint thread, GlossaryHandle handle, out nint text);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPriceIncrements")]
         public static extern int GetPriceIncrements(nint thread, GlossaryHandle handle, out DoubleListNative* list);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPriceIncrement")]
         public static extern int GetPriceIncrement(nint thread, GlossaryHandle handle, out double result);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPriceIncrementForPrice")]
         public static extern int GetPriceIncrementForPrice(
             nint thread,
@@ -227,6 +235,7 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPriceIncrementForPriceAndDirection")]
         public static extern int GetPriceIncrementForPriceAndDirection(
             nint thread,
@@ -238,12 +247,14 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPricePrecision")]
         public static extern int GetPricePrecision(nint thread, GlossaryHandle handle, out int result);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_getPricePrecisionForPrice")]
         public static extern int GetPricePrecisionForPrice(
             nint thread,
@@ -254,12 +265,14 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_roundPrice")]
         public static extern int RoundPrice(nint thread, GlossaryHandle handle, double price, out double result);
 
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_roundPriceWithDirection")]
         public static extern int RoundPriceWithDirection(
             nint thread,
@@ -271,6 +284,7 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_roundPriceWithRoundingMode")]
         public static extern int RoundPriceWithRoundingMode(
             nint thread,
@@ -282,6 +296,7 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_incrementPrice")]
         public static extern int IncrementPrice(
             nint thread,
@@ -293,6 +308,7 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_PriceIncrements_incrementPriceWithStep")]
         public static extern int IncrementPriceWithStep(
             nint thread,
@@ -305,6 +321,7 @@ internal static class PriceIncrementsNative
         [DllImport(
             ImportInfo.DllName,
             CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
             EntryPoint = "dxfg_v4_double_list_release")]
         public static extern int ReleaseDoubleList(nint thread, DoubleListNative* list);
     }

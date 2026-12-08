@@ -44,6 +44,7 @@ internal sealed class PriceLevelCheckerNative
     [DllImport(
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
+        ExactSpelling = true,
         EntryPoint = "dxfg_v4_PriceLevelChecker_validate")]
     private static extern unsafe int NativeValidate(
         nint thread,
