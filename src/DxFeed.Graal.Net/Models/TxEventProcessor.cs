@@ -45,6 +45,16 @@ internal class TxEventProcessor<TE>
         void ProcessSnapshot(List<TE> events);
     }
 
+    /// <summary>
+    /// Processes an event of the source of this processor. The state of the processor is updated before the listener
+    /// is called, so an exception of the listener, which this method throws, leaves it consistent: the events of the
+    /// completed transaction or snapshot are not delivered again.
+    /// </summary>
+    /// <param name="e">The event.</param>
+    /// <returns>
+    /// <c>true</c> if the event completes a transaction or a snapshot; then call <see cref="ReceiveAllEventsInBatch"/>
+    /// at the end of the batch.
+    /// </returns>
     public bool ProcessEvent(TE e)
     {
         if (EventFlags.IsSnapshotBegin(e))
@@ -70,20 +80,22 @@ internal class TxEventProcessor<TE>
             return false;
         }
 
-        // We have completed transaction or snapshot.
+        // We have completed transaction or snapshot. Take the pending events and reset the state before the
+        // listener is called, so that the state stays consistent if the listener throws.
+        var events = new List<TE>(_pendingEvents);
+        _pendingEvents.Clear();
         if (_isCompleteSnapshot)
         {
             // Completed snapshot.
-            _snapshotProcessor.ProcessSnapshot(_pendingEvents);
             _isCompleteSnapshot = false;
+            _snapshotProcessor.ProcessSnapshot(events);
         }
         else
         {
             // Completed transaction.
-            _transactionProcessor.ProcessTransaction(_pendingEvents);
+            _transactionProcessor.ProcessTransaction(events);
         }
 
-        _pendingEvents.Clear();
         return true;
     }
 
@@ -108,8 +120,10 @@ internal class TxEventProcessor<TE>
                 return;
             }
 
-            _listener.Invoke(_transactions, false);
+            // Take the transactions before the listener is called, so that none comes back if it throws.
+            var transactions = new List<TE>(_transactions);
             _transactions.Clear();
+            _listener.Invoke(transactions, false);
         }
     }
 
@@ -163,8 +177,10 @@ internal class TxEventProcessor<TE>
                 }
             }
 
-            _listener.Invoke(_snapshot.Values.OfType<TE>(), true);
+            // Take the snapshot before the listener is called, so that none of it comes back if it throws.
+            var snapshot = _snapshot.Values.OfType<TE>().ToList();
             _snapshot.Clear();
+            _listener.Invoke(snapshot, true);
         }
 
         private static bool IsRemove(TE e)

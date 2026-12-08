@@ -87,6 +87,102 @@ public class IndexedTxModelTest : AbstractTxModelTest<Order, IndexedTxModel<Orde
         AssertReceivedEventCount(3);
     }
 
+    [Test, TestCaseSource(nameof(Params))]
+    public void ListenerThatThrowsOnceDoesNotBreakTheModel(bool isBatchProcessing, bool isSnapshotProcessing)
+    {
+        var received = new List<(OrderSource Source, List<Order> Events, bool IsSnapshot)>();
+        var throwsLeft = 1;
+        Model = IndexedTxModel<Order>.NewBuilder()
+            .WithFeed(Feed)
+            .WithSymbol(TestSymbol)
+            .WithBatchProcessing(isBatchProcessing)
+            .WithSnapshotProcessing(isSnapshotProcessing)
+            .WithListener((source, events, isSnapshot) =>
+            {
+                if (source.Equals(OrderSource.DEX) && throwsLeft > 0)
+                {
+                    --throwsLeft;
+                    throw new InvalidOperationException("listener");
+                }
+
+                received.Add(((OrderSource)source, events.ToList(), isSnapshot));
+            })
+            .Build();
+
+        // One batch: the snapshot of DEX, whose delivery throws, then the snapshot of NTV.
+        Model.ProcessEvents(new IEventType[]
+        {
+            NewOrder(OrderSource.DEX, 1, 10, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+            NewOrder(OrderSource.NTV, 1, 20, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+        });
+
+        // The next batch: a transaction of DEX.
+        Model.ProcessEvents(new IEventType[] { NewOrder(OrderSource.DEX, 2, 11, 0) });
+
+        Assert.That(received, Has.Count.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(received[0].Source, Is.EqualTo(OrderSource.NTV));
+            Assert.That(received[0].IsSnapshot, Is.True);
+            Assert.That(received[0].Events.Select(e => e.Size), Is.EqualTo(new[] { 20.0 }));
+            Assert.That(received[1].Source, Is.EqualTo(OrderSource.DEX));
+            Assert.That(received[1].IsSnapshot, Is.False);
+            Assert.That(received[1].Events.Select(e => e.Size), Is.EqualTo(new[] { 11.0 }));
+        });
+    }
+
+    [Test, TestCaseSource(nameof(Params))]
+    public void ListenerThatThrowsOnATransactionDoesNotSkipTheOtherSources(
+        bool isBatchProcessing,
+        bool isSnapshotProcessing)
+    {
+        var received = new List<(OrderSource Source, List<Order> Events, bool IsSnapshot)>();
+        var throwOnDex = false;
+        Model = IndexedTxModel<Order>.NewBuilder()
+            .WithFeed(Feed)
+            .WithSymbol(TestSymbol)
+            .WithBatchProcessing(isBatchProcessing)
+            .WithSnapshotProcessing(isSnapshotProcessing)
+            .WithListener((source, events, isSnapshot) =>
+            {
+                if (source.Equals(OrderSource.DEX) && throwOnDex)
+                {
+                    throwOnDex = false;
+                    throw new InvalidOperationException("listener");
+                }
+
+                received.Add(((OrderSource)source, events.ToList(), isSnapshot));
+            })
+            .Build();
+        Model.ProcessEvents(new IEventType[]
+        {
+            NewOrder(OrderSource.DEX, 1, 10, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+            NewOrder(OrderSource.NTV, 1, 20, EventFlags.SnapshotBegin | EventFlags.SnapshotEnd),
+        });
+        received.Clear();
+
+        // One batch of transactions: the delivery of DEX throws.
+        throwOnDex = true;
+        Model.ProcessEvents(new IEventType[]
+        {
+            NewOrder(OrderSource.DEX, 2, 11, 0),
+            NewOrder(OrderSource.NTV, 2, 21, 0),
+        });
+
+        // The next batch: another transaction of DEX.
+        Model.ProcessEvents(new IEventType[] { NewOrder(OrderSource.DEX, 3, 12, 0) });
+
+        Assert.That(received, Has.Count.EqualTo(2));
+        Assert.Multiple(() =>
+        {
+            Assert.That(received[0].Source, Is.EqualTo(OrderSource.NTV));
+            Assert.That(received[0].Events.Select(e => e.Size), Is.EqualTo(new[] { 21.0 }));
+            Assert.That(received[1].Source, Is.EqualTo(OrderSource.DEX));
+            Assert.That(received[1].IsSnapshot, Is.False);
+            Assert.That(received[1].Events.Select(e => e.Size), Is.EqualTo(new[] { 12.0 }));
+        });
+    }
+
     /// <summary>
     /// Asserts the properties of an event.
     /// </summary>
@@ -157,6 +253,16 @@ public class IndexedTxModelTest : AbstractTxModelTest<Order, IndexedTxModel<Orde
             EventSource = source,
             Size = size,
             EventFlags = EventFlags.SnapshotBegin | EventFlags.SnapshotEnd,
+            OrderSide = Side.Buy
+        };
+
+    private static Order NewOrder(OrderSource source, long index, double size, int eventFlags) =>
+        new(TestSymbol)
+        {
+            Index = index,
+            EventSource = source,
+            Size = size,
+            EventFlags = eventFlags,
             OrderSide = Side.Buy
         };
 
