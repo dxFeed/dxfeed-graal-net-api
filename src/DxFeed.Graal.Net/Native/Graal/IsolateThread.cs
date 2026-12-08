@@ -50,7 +50,7 @@ internal sealed class IsolateThread
     /// <summary>
     /// Registered thread exit id callback.
     /// </summary>
-    private static readonly int ThreadExitCallbackId = NativeDetachThread != 0
+    private static readonly nint ThreadExitCallbackId = NativeDetachThread != 0
         ? ThreadExitManager.RegisterNativeCallback(NativeDetachThread)
         : ThreadExitManager.RegisterCallback(OnThreadExit);
 
