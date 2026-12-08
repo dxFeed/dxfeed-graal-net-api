@@ -50,15 +50,22 @@ public class InstrumentProfileCollector
     /// <summary>
     /// Adds listener that is notified about any updates in the set of instrument profiles.
     /// If a set of instrument profiles is not empty, then this listener will be immediately notified.
+    /// The registrations of a listener are kept apart per collector. A listener added twice to one collector is
+    /// notified twice, until it is removed twice. An exception thrown by the listener is caught and printed to
+    /// the standard error; later updates still notify the listener.
     /// </summary>
     /// <param name="listener">The profile update listener.</param>
+    /// <exception cref="System.ArgumentNullException">If the listener is <c>null</c>.</exception>
     public void AddUpdateListener(InstrumentProfileUpdateListener listener) =>
         handle.AddUpdateListener(listener);
 
     /// <summary>
     /// Removes listener that is notified about any updates in the set of instrument profiles.
+    /// A listener added several times loses one registration per call. A listener not added to this collector
+    /// is ignored.
     /// </summary>
     /// <param name="listener">The profile update listener.</param>
+    /// <exception cref="System.ArgumentNullException">If the listener is <c>null</c>.</exception>
     public void RemoveUpdateListener(InstrumentProfileUpdateListener listener) =>
         handle.RemoveUpdateListener(listener);
 

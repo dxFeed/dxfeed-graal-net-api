@@ -4,7 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
-using System.Collections.Concurrent;
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Ipf;
@@ -16,8 +16,10 @@ namespace DxFeed.Graal.Net.Native.Ipf;
 
 internal sealed class InstrumentProfileCollectorHandle : JavaHandle
 {
-    private static readonly
-        ConcurrentDictionary<InstrumentProfileUpdateListener, InstrumentProfileUpdateListenerHandle> Listeners = new();
+    private readonly object listenersLock = new();
+
+    private readonly Dictionary<InstrumentProfileUpdateListener, List<InstrumentProfileUpdateListenerHandle>>
+        listeners = new();
 
     public static InstrumentProfileCollectorHandle Create() =>
         ErrorCheck.SafeCall(NativeCreate(CurrentThread, out var result), result);
@@ -34,23 +36,72 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         return it.ToList();
     }
 
+    /// <summary>
+    /// Adds a registration of the listener to this collector. As in Java, every call adds one more registration:
+    /// a listener added twice is notified twice until it is removed twice.
+    /// </summary>
+    /// <param name="listener">The listener.</param>
     public void AddUpdateListener(InstrumentProfileUpdateListener listener)
     {
-        if (Listeners.ContainsKey(listener))
+        if (listener == null)
         {
-            return;
+            throw new ArgumentNullException(nameof(listener));
         }
 
-        var l = InstrumentProfileUpdateListenerHandle.Create(listener);
-        Listeners.TryAdd(listener, l);
-        ErrorCheck.SafeCall(NativeAddUpdateListener(CurrentThread, this, l));
+        // The native calls run under the lock, so the registry always matches the native listeners. They do not wait
+        // for notifications: the collector notifies its listeners on its own executor.
+        lock (listenersLock)
+        {
+            var handle = InstrumentProfileUpdateListenerHandle.Create(listener);
+            try
+            {
+                ErrorCheck.SafeCall(NativeAddUpdateListener(CurrentThread, this, handle));
+            }
+            catch (Exception)
+            {
+                handle.Dispose();
+                throw;
+            }
+
+            if (!listeners.TryGetValue(listener, out var handles))
+            {
+                handles = new List<InstrumentProfileUpdateListenerHandle>();
+                listeners.Add(listener, handles);
+            }
+
+            handles.Add(handle);
+        }
     }
 
+    /// <summary>
+    /// Removes the earliest registration of the listener from this collector, if there is one.
+    /// </summary>
+    /// <param name="listener">The listener.</param>
     public void RemoveUpdateListener(InstrumentProfileUpdateListener listener)
     {
-        if (Listeners.TryRemove(listener, out var l))
+        if (listener == null)
         {
-            ErrorCheck.SafeCall(NativeRemoveUpdateListener(CurrentThread, this, l));
+            throw new ArgumentNullException(nameof(listener));
+        }
+
+        lock (listenersLock)
+        {
+            if (!listeners.TryGetValue(listener, out var handles))
+            {
+                return;
+            }
+
+            var handle = handles[0];
+            ErrorCheck.SafeCall(NativeRemoveUpdateListener(CurrentThread, this, handle));
+            handles.RemoveAt(0);
+            if (handles.Count == 0)
+            {
+                listeners.Remove(listener);
+            }
+
+            // A notification already queued still runs: the native listener keeps its own reference to the
+            // .NET listener until the Java object is finalized.
+            handle.Dispose();
         }
     }
 
