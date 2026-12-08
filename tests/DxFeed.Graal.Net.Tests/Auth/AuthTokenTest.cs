@@ -4,6 +4,8 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Diagnostics;
+using System.Reflection;
 using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -28,7 +30,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.EqualTo("user"));
             Assert.That(authToken.Password, Is.EqualTo("password"));
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token, "password");
         });
     }
 
@@ -58,7 +60,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.EqualTo("user"));
             Assert.That(authToken.Password, Is.EqualTo("password"));
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token, "password");
         });
     }
 
@@ -80,7 +82,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.EqualTo("user"));
             Assert.That(authToken.Password, Is.EqualTo("password"));
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token, password);
         });
     }
 
@@ -112,7 +114,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.EqualTo("user"));
             Assert.That(authToken.Password, Is.EqualTo("password"));
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token, password);
         });
     }
 
@@ -132,7 +134,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.Null);
             Assert.That(authToken.Password, Is.Null);
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token);
         });
     }
 
@@ -162,7 +164,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.Null);
             Assert.That(authToken.Password, Is.Null);
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token);
         });
     }
 
@@ -182,7 +184,7 @@ public class AuthTokenTest
             Assert.That(authToken.User, Is.Null);
             Assert.That(authToken.Password, Is.Null);
             Assert.That(authToken.HttpAuthorization, Is.EqualTo(str));
-            Assert.That(authToken.ToString(), Is.EqualTo(str));
+            AssertMasked(authToken, scheme, token);
         });
     }
 
@@ -213,11 +215,54 @@ public class AuthTokenTest
     }
 
     [Test]
-    public void ToString_ShouldReturnStringRepresentation()
+    public void ToString_ShouldReturnTheSchemeAndAMask()
     {
         var authToken = AuthToken.CreateBasicToken("user", "password");
-        const string str = "Basic dXNlcjpwYXNzd29yZA==";
 
-        Assert.That(authToken.ToString(), Is.EqualTo(str));
+        AssertMasked(authToken, "Basic", "dXNlcjpwYXNzd29yZA==", "password");
+    }
+
+    [Test]
+    public void TheDebuggerShowsTheSchemeAndAMaskOnly()
+    {
+        var display = typeof(AuthToken).GetCustomAttribute<DebuggerDisplayAttribute>();
+        Assert.Multiple(() =>
+        {
+            Assert.That(display?.Value, Is.EqualTo("{Scheme} ****"));
+            foreach (var name in new[] { nameof(AuthToken.Value), nameof(AuthToken.Password), nameof(AuthToken.HttpAuthorization) })
+            {
+                Assert.That(
+                    typeof(AuthToken).GetProperty(name)!.GetCustomAttribute<DebuggerBrowsableAttribute>()?.State,
+                    Is.EqualTo(DebuggerBrowsableState.Never),
+                    name);
+            }
+
+            // The handle shows the Java text of the token, which has the credential.
+            var nonPublic = typeof(AuthToken).GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .Cast<MemberInfo>()
+                .Concat(typeof(AuthToken).GetProperties(BindingFlags.Instance | BindingFlags.NonPublic));
+            foreach (var member in nonPublic)
+            {
+                Assert.That(
+                    member.GetCustomAttribute<DebuggerBrowsableAttribute>()?.State,
+                    Is.EqualTo(DebuggerBrowsableState.Never),
+                    member.Name);
+            }
+        });
+    }
+
+    // The text of the token is its scheme and a mask: no value, password or Base64 form, also when interpolated.
+    private static void AssertMasked(AuthToken authToken, string scheme, params string[] secrets)
+    {
+        var expected = $"{scheme} ****";
+        Assert.Multiple(() =>
+        {
+            Assert.That(authToken.ToString(), Is.EqualTo(expected));
+            Assert.That($"{authToken}", Is.EqualTo(expected));
+            foreach (var secret in secrets)
+            {
+                Assert.That(authToken.ToString(), Does.Not.Contain(secret));
+            }
+        });
     }
 }
