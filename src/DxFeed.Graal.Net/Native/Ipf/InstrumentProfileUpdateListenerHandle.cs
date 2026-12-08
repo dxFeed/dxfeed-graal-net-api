@@ -42,10 +42,22 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
         }
         catch (Exception e)
         {
+            ReportException(e);
+        }
+    }
+
+    private static void ReportException(Exception e)
+    {
+        try
+        {
             // ToDo Add log entry. The message of the exception is not printed: it may carry data of the application.
             Console.Error.WriteLine(
                 $"Exception in user {nameof(InstrumentProfileUpdateListener)}: {e.GetType().FullName}" +
                 $"{Environment.NewLine}{e.StackTrace}");
+        }
+        catch (Exception)
+        {
+            // Nothing may leave the native callback, not even a failure to write to the standard error.
         }
     }
 

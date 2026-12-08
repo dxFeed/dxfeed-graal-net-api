@@ -62,7 +62,8 @@ public class InstrumentProfileCollector
     /// <summary>
     /// Removes listener that is notified about any updates in the set of instrument profiles.
     /// A listener added several times loses one registration per call. A listener not added to this collector
-    /// is ignored.
+    /// is ignored. A notification that the collector has already started or queued may still reach the listener
+    /// after this method returns.
     /// </summary>
     /// <param name="listener">The profile update listener.</param>
     /// <exception cref="System.ArgumentNullException">If the listener is <c>null</c>.</exception>
