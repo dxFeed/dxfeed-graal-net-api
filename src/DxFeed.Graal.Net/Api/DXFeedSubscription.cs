@@ -274,11 +274,13 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// the next call to the retrieve method may take up to 5 seconds, after which the new aggregation period will
     /// take effect.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public TimeSpan AggregationPeriod { get => GetAggregationPeriod(); set => SetAggregationPeriod(value); }
 
     /// <summary>
     /// Gets or sets the maximum number of events in the single notification of <see cref="DXFeedEventListener"/>.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public int EventsBatchLimit { get => GetEventsBatchLimit(); set => SetEventsBatchLimit(value); }
 
     /// <inheritdoc/>
@@ -385,8 +387,9 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// newly added symbols.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void AddSymbols(params object[] symbols) =>
-        _subscriptionNative.AddSymbols(symbols);
+        UseNative(native => native.AddSymbols(symbols));
 
     /// <summary>
     /// Adds the specified collection of symbols to the set of subscribed symbols.
@@ -394,6 +397,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// newly added symbols.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void AddSymbols(IEnumerable<object> symbols) =>
         AddSymbols(symbols.ToArray());
 
@@ -401,13 +405,15 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// Removes the specified collection of symbols from the set of subscribed symbols.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void RemoveSymbols(params object[] symbols) =>
-        _subscriptionNative.RemoveSymbol(symbols);
+        UseNative(native => native.RemoveSymbol(symbols));
 
     /// <summary>
     /// Removes the specified collection of symbols from the set of subscribed symbols.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void RemoveSymbols(IEnumerable<object> symbols) =>
         RemoveSymbols(symbols.ToArray());
 
@@ -416,8 +422,9 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// the subscribed symbols at the time of invocation or a weakly consistent view of the set.
     /// </summary>
     /// <returns>The collection of symbols.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public ISet<object> GetSymbols() =>
-        _subscriptionNative.GetSymbols();
+        UseNative(native => native.GetSymbols());
 
     /// <summary>
     /// Changes the set of subscribed symbols so that it contains just the symbols from the specified collection.
@@ -425,23 +432,26 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <see cref="SetSymbols(IEnumerable{object})"/>.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void SetSymbols(IEnumerable<object> symbols) =>
-        _subscriptionNative.SetSymbols(symbols);
+        UseNative(native => native.SetSymbols(symbols));
 
     /// <summary>
     /// Changes the set of subscribed symbols so that it contains just the symbols from the specified array.
     /// This is a convenience method to set subscription to one or few symbols at a time.
     /// </summary>
     /// <param name="symbols">The collection of symbols.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void SetSymbols(params object[] symbols) =>
-        _subscriptionNative.SetSymbols(symbols);
+        UseNative(native => native.SetSymbols(symbols));
 
     /// <summary>
     /// Returns the aggregation period for data for this subscription instance.
     /// </summary>
     /// <returns>The aggregation period for data.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public TimeSpan GetAggregationPeriod() =>
-        _subscriptionNative.GetAggregationPeriod();
+        UseNative(native => native.GetAggregationPeriod());
 
     /// <summary>
     /// Sets the aggregation period for data.
@@ -451,14 +461,16 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// the new aggregation period will take effect.
     /// </summary>
     /// <param name="aggregationPeriod">The new aggregation period for data.</param>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void SetAggregationPeriod(TimeSpan aggregationPeriod) =>
-        _subscriptionNative.SetAggregationPeriod(aggregationPeriod);
+        UseNative(native => native.SetAggregationPeriod(aggregationPeriod));
 
     /// <summary>
     /// Clears the set of subscribed symbols.
     /// </summary>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void Clear() =>
-        _subscriptionNative.Clear();
+        UseNative(native => native.Clear());
 
     /// <summary>
     /// Closes this subscription and makes it <i>permanently</i> detached: this is the end of its life.
@@ -540,8 +552,9 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// Special cases are supported for constants <see cref="OptimalBatchLimit"/> and <see cref="MaxBatchLimit"/>.
     /// </summary>
     /// <returns>The maximum number of events in the single notification.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public int GetEventsBatchLimit() =>
-        _subscriptionNative.GetEventsBatchLimit();
+        UseNative(native => native.GetEventsBatchLimit());
 
     /// <summary>
     /// Sets maximum number of events in the single notification of <see cref="DXFeedEventListener"/>.
@@ -549,8 +562,9 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// </summary>
     /// <param name="eventsBatchLimit">The notification events limit.</param>
     /// <exception cref="JavaException">if eventsBatchLimit &lt; 0 (see <see cref="OptimalBatchLimit"/> or <see cref="MaxBatchLimit"/>).</exception>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void SetEventsBatchLimit(int eventsBatchLimit) =>
-        _subscriptionNative.SetEventsBatchLimit(eventsBatchLimit);
+        UseNative(native => native.SetEventsBatchLimit(eventsBatchLimit));
 
     /// <summary>
     /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not
