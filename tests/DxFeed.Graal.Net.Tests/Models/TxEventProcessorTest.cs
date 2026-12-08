@@ -97,15 +97,25 @@ public class TxEventProcessorTest
     [TestCaseSource(nameof(Params))]
     public void ListenerGetsEventsThatTheProcessorDoesNotChangeLater(bool isBatchProcessing, bool isSnapshotProcessing)
     {
-        var processor = NewProcessor(isBatchProcessing, isSnapshotProcessing);
+        // Keep what the listener gets as it is, without a copy.
+        var kept = new List<(IEnumerable<Order> Events, bool IsSnapshot)>();
+        var processor = new TxEventProcessor<Order>(
+            isBatchProcessing,
+            isSnapshotProcessing,
+            (events, isSnapshot) => kept.Add((events, isSnapshot)));
         Deliver(processor, NewOrder(1, 10, SnapshotBegin | SnapshotEnd));
         Deliver(processor, NewOrder(2, 11, 0));
+        Deliver(processor, NewOrder(3, 12, 0), NewOrder(4, 13, 0));
 
         Assert.Multiple(() =>
         {
-            Assert.That(_received.Select(r => r.IsSnapshot), Is.EqualTo(new[] { true, false }));
-            Assert.That(_received[0].Events.Select(e => e.Size), Is.EqualTo(new[] { 10.0 }));
-            Assert.That(_received[1].Events.Select(e => e.Size), Is.EqualTo(new[] { 11.0 }));
+            // Without batch processing the last two transactions come in two calls.
+            Assert.That(kept, Has.Count.EqualTo(isBatchProcessing ? 3 : 4));
+            Assert.That(kept[0].IsSnapshot, Is.True);
+            Assert.That(kept.Skip(1).Select(r => r.IsSnapshot), Has.All.False);
+            Assert.That(kept[0].Events.Select(e => e.Size), Is.EqualTo(new[] { 10.0 }));
+            Assert.That(kept[1].Events.Select(e => e.Size), Is.EqualTo(new[] { 11.0 }));
+            Assert.That(kept.Skip(2).SelectMany(r => r.Events).Select(e => e.Size), Is.EqualTo(new[] { 12.0, 13.0 }));
         });
     }
 

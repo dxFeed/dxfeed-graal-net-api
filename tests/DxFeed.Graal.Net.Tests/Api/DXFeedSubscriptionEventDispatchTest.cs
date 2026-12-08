@@ -23,7 +23,8 @@ public class DXFeedSubscriptionEventDispatchTest
 {
     private const string Secret = "secret-in-the-message";
 
-    // No mapper has this event code; no other test uses it, since the first report of each code is written once.
+    // No mapper has this event code; no other test uses it, since the first report of each code is written once
+    // per process.
     private const EventCodeNative UnknownEventCode = (EventCodeNative)250;
 
     private TextWriter _originalError = null!;

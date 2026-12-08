@@ -31,6 +31,12 @@ internal class TxEventProcessor<TE>
             : new NotifySnapshotProcessor(listener);
     }
 
+    /// <summary>
+    /// Receives a completed transaction or snapshot: a new list for each call, which the processor never changes.
+    /// </summary>
+    /// <typeparam name="TE">The type of the events.</typeparam>
+    /// <param name="events">The events.</param>
+    /// <param name="isSnapshot">Whether the events are a snapshot.</param>
     public delegate void Listener<in TE>(IEnumerable<TE> events, bool isSnapshot);
 
     private interface ITransactionProcessor<TE>

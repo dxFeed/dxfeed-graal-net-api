@@ -189,7 +189,8 @@ public abstract class AbstractTxModel<TE> : IDisposable
             IsSnapshotProcessing,
             (transaction, isSnapshot) =>
             {
-                _listener?.Invoke(src, new List<TE>(transaction), isSnapshot);
+                // The processor passes a new list for each call, which the listener may keep.
+                _listener?.Invoke(src, transaction, isSnapshot);
             }));
 
     /// <summary>

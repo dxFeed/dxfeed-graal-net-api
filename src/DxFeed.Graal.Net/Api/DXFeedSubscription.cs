@@ -55,9 +55,10 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     public const int MaxBatchLimit = int.MaxValue;
 
     /// <summary>
-    /// The event codes of the skipped events that cannot be mapped which have been reported already.
+    /// The event codes and exception types of the skipped events that cannot be mapped which have been reported
+    /// already.
     /// </summary>
-    private static readonly ConcurrentDictionary<EventCodeNative, bool> ReportedUnmappedEventCodes = new();
+    private static readonly ConcurrentDictionary<(EventCodeNative, Type), bool> ReportedUnmappedEvents = new();
 
     /// <summary>
     /// Subscription native wrapper.
@@ -319,7 +320,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// An exception thrown by a listener is written to <see cref="Console.Error"/> by its type and stack frames and
     /// does not stop the delivery of the batch to the other listeners. An event that this library cannot map, such
     /// as an event type of a newer native SDK, is skipped, the other events of its batch are delivered, and the first
-    /// such event of each event code is written to <see cref="Console.Error"/>.
+    /// such event of each event code and exception type is written to <see cref="Console.Error"/>.
     /// </remarks>
     /// <param name="listener">The event listener.</param>
     // ToDo Add method overload to pass IDXFeedEventListener.
@@ -768,8 +769,9 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
         try
         {
             var eventList = EventMapper.FromNativeSkippingUnmapped(events, ReportUnmappedEvent);
-            if (eventList.Count == 0)
+            if (eventList.Count == 0 && events->Size > 0)
             {
+                // Every event of the batch has been skipped.
                 return;
             }
 
@@ -812,14 +814,14 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     }
 
     /// <summary>
-    /// Reports an event that cannot be mapped, once per event code in the process: an SDK that sends an event type
-    /// unknown to this library would otherwise write a line for each such event.
+    /// Reports an event that cannot be mapped, once per event code and exception type in the process: an SDK that
+    /// sends an event type unknown to this library would otherwise write a line for each such event.
     /// </summary>
     /// <param name="eventCode">The event code of the event.</param>
     /// <param name="e">The exception of the mapping.</param>
     private static void ReportUnmappedEvent(EventCodeNative eventCode, Exception e)
     {
-        if (ReportedUnmappedEventCodes.TryAdd(eventCode, true))
+        if (ReportedUnmappedEvents.TryAdd((eventCode, e.GetType()), true))
         {
             LoginErrors.Write(
                 $"A DXFeedSubscription skips the events that cannot be mapped (event code {(int)eventCode})",
