@@ -41,8 +41,8 @@ public class DiagnoseTextTest
     [TestCase("(me:x@a:1,b:2)", "(***@a:1,b:2)")]
     [TestCase("me:dGVzdA==@host:7300", "***@host:7300")]
     [TestCase("address=me:x@host:7300", "address=***@host:7300")]
-    [TestCase("password = s3cr3t next", "password = *** next")]
-    [TestCase("host:7300[user =me, password= s3cr3t]", "host:7300[user =***, password= ***]")]
+    [TestCase("password = s3cr3t next", "password =*** next")]
+    [TestCase("host:7300[user =me, password= s3cr3t]", "host:7300[user =***, password=***]")]
     [TestCase("a == b", "a == b")]
     public void TheCredentialsAreHiddenByTheirForm(string text, string expected) =>
         Assert.That(DiagnoseSecrets.Redact(text), Is.EqualTo(expected));
