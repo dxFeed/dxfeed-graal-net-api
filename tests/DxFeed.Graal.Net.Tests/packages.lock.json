@@ -1039,8 +1039,8 @@
       },
       "System.CommandLine": {
         "type": "Transitive",
-        "resolved": "3.0.0",
-        "contentHash": "swNpSTl0iYJeBuvYYfaY+VxzZ5YC8wklwkqDCNOq2aTQqJzjauJfh/O3Zw93nwxspWrxvZTjT45f8VPR0ParEA=="
+        "resolved": "3.0.1",
+        "contentHash": "lkqtQZGPFAeKvizrKh+j8VXebU3eKAPLx/Va1mgWuljZ5960DzoaqSoX6rSLxANFAboA0J2Le0Y0We1gXh1Lyw=="
       },
       "dxfeed.graal.net": {
         "type": "Project",
@@ -1057,7 +1057,7 @@
         "dependencies": {
           "CommandLineParser": "[2.9.1, )",
           "DxFeed.Graal.Net": "[3.3.0, )",
-          "System.CommandLine": "[3.0.0, )"
+          "System.CommandLine": "[3.0.1, )"
         }
       }
     },
@@ -1243,8 +1243,8 @@
       },
       "System.CommandLine": {
         "type": "Transitive",
-        "resolved": "3.0.0",
-        "contentHash": "swNpSTl0iYJeBuvYYfaY+VxzZ5YC8wklwkqDCNOq2aTQqJzjauJfh/O3Zw93nwxspWrxvZTjT45f8VPR0ParEA=="
+        "resolved": "3.0.1",
+        "contentHash": "lkqtQZGPFAeKvizrKh+j8VXebU3eKAPLx/Va1mgWuljZ5960DzoaqSoX6rSLxANFAboA0J2Le0Y0We1gXh1Lyw=="
       },
       "dxfeed.graal.net": {
         "type": "Project",
@@ -1261,7 +1261,7 @@
         "dependencies": {
           "CommandLineParser": "[2.9.1, )",
           "DxFeed.Graal.Net": "[3.3.0, )",
-          "System.CommandLine": "[3.0.0, )"
+          "System.CommandLine": "[3.0.1, )"
         }
       }
     },
