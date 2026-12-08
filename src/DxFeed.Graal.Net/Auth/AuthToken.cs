@@ -4,6 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System.Diagnostics;
 using DxFeed.Graal.Net.Native.Auth;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -21,10 +22,11 @@ namespace DxFeed.Graal.Net.Auth;
 ///     or Base64-encoded "user:password" per RFC2617).
 ///   </li>
 ///   <li>
-///     String representation - A string that combines the scheme and value in the format: [scheme + " " + value].
+///     String representation - The scheme and a mask in the format: [scheme + " ****"]; it never shows the value.
 ///   </li>
 /// </ul>
 /// </summary>
+[DebuggerDisplay("{Scheme} ****")]
 public class AuthToken
 {
     /// <summary>
@@ -37,6 +39,7 @@ public class AuthToken
     /// </summary>
     public const string BearerScheme = "Bearer";
 
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     private readonly AuthTokenHandle handle;
 
     private AuthToken(AuthTokenHandle handle) =>
@@ -45,6 +48,7 @@ public class AuthToken
     /// <summary>
     /// Gets the HTTP authorization header value.
     /// </summary>
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public string HttpAuthorization =>
         handle.GetHttpAuthorization();
 
@@ -57,6 +61,7 @@ public class AuthToken
     /// <summary>
     /// Gets the password or <c>null</c> if it is not known or applicable.
     /// </summary>
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public string? Password =>
         handle.GetPassword();
 
@@ -69,9 +74,12 @@ public class AuthToken
     /// <summary>
     /// Gets the access token for RFC6750 or the Base64-encoded "username:password" for RFC2617.
     /// </summary>
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     public string Value =>
         handle.GetValue();
 
+    // The debugger shows a handle by its Java text, which has the credential.
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     internal AuthTokenHandle Handle =>
         handle;
 
@@ -167,9 +175,14 @@ public class AuthToken
         handle.GetHashCode();
 
     /// <summary>
-    /// Returns string representation of this token.
+    /// Returns the scheme of this token and a mask, such as <c>Basic ****</c>, so that a token written to a log, a
+    /// message or an exception text does not show its credential.
     /// </summary>
-    /// <returns>The string representation.</returns>
+    /// <remarks>
+    /// Unlike <c>AuthToken.toString()</c> of the Java API, the text has no value. Use <see cref="HttpAuthorization"/>
+    /// for the value of the HTTP <c>Authorization</c> header, or <see cref="Scheme"/> and <see cref="Value"/>.
+    /// </remarks>
+    /// <returns>The scheme and a mask.</returns>
     public override string ToString() =>
-        handle.ToString();
+        $"{Scheme} ****";
 }
