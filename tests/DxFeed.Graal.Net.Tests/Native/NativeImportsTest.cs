@@ -4,10 +4,6 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
-using System.Reflection;
-using System.Runtime.InteropServices;
-using DxFeed.Graal.Net.Api;
-
 namespace DxFeed.Graal.Net.Tests.Native;
 
 /// <summary>
@@ -59,11 +55,5 @@ public class NativeImportsTest
             .Where(entryPoint => !entryPoint.StartsWith("dxfg_v4_", StringComparison.Ordinal))
             .Distinct(StringComparer.Ordinal);
 
-    private static IEnumerable<string> EntryPoints() =>
-        typeof(DXEndpoint).Assembly.GetTypes()
-            .SelectMany(type => type.GetMethods(
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
-            .Select(method => method.GetCustomAttribute<DllImportAttribute>())
-            .Where(attribute => attribute != null)
-            .Select(attribute => attribute!.EntryPoint ?? string.Empty);
+    private static IEnumerable<string> EntryPoints() => NativeImports.All.Select(NativeImports.EntryPoint);
 }

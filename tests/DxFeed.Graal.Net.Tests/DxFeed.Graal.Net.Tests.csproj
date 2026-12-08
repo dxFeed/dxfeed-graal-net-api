@@ -70,9 +70,15 @@
     <None Update="Ipf\Data\*.ipf">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- The API description of the Graal Native SDK, written by scripts/sdk_api_baseline.py (SdkContractTest). -->
+    <None Update="Native\Data\dxfg-api.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
 
   <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
+    <!-- SdkContractTest reads JSON; .NET has System.Text.Json in the box. -->
+    <PackageReference Include="System.Text.Json" Version="8.0.5"/>
     <Reference Include="System.IO.Compression"/>
     <Reference Include="System.IO.Compression.FileSystem"/>
   </ItemGroup>
