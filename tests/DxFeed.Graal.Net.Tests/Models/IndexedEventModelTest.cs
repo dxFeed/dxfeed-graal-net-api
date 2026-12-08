@@ -650,6 +650,25 @@ public class IndexedEventModelTest
     }
 
     [Test]
+    public void TestExceptionOfAHandlerDoesNotStrandTheChangesOfOtherThreads()
+    {
+        Publish(1, 1.0, 0);
+        Publish(2, 2.0, 0);
+        var counts = new List<int>();
+        _model.EventsChanged += (_, args) =>
+        {
+            counts.Add(args.Events.Count);
+            if (counts.Count == 1)
+            {
+                Assert.That(Task.Run(() => _model.SizeLimit = 0).Wait(TimeSpan.FromSeconds(5)), Is.True);
+                throw new InvalidOperationException();
+            }
+        };
+        Assert.Throws<InvalidOperationException>(() => _model.SizeLimit = 1);
+        Assert.That(counts, Is.EqualTo(new[] { 1, 0 }), "the change made during the failed call is reported");
+    }
+
+    [Test]
     public void TestDisposeWaitsForAHandlerOnAnotherThread()
     {
         using var started = new ManualResetEventSlim();
@@ -663,8 +682,12 @@ public class IndexedEventModelTest
         var delivery = Task.Run(() => Publish(1, 1.0, 0));
         Assert.That(started.Wait(TimeSpan.FromSeconds(10)), Is.True, "the handler started");
         _model.Dispose();
-        Assert.That(Volatile.Read(ref finished), Is.True, "the handler ended before Dispose returned");
-        Assert.That(delivery.Wait(TimeSpan.FromSeconds(10)), Is.True, "the delivery ended");
+        var finishedBeforeDispose = Volatile.Read(ref finished);
+        Assert.Multiple(() =>
+        {
+            Assert.That(finishedBeforeDispose, Is.True, "the handler ended before Dispose returned");
+            Assert.That(delivery.Wait(TimeSpan.FromSeconds(10)), Is.True, "the delivery ended");
+        });
     }
 
     private static Order CreateOrder(long index, double price, int eventFlags, OrderSource source, string symbol) =>

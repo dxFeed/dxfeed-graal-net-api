@@ -433,7 +433,7 @@ public class MarketDepthModelTest
             {
                 Assert.That(written, Is.EqualTo(new[] { true }), "the writer did not wait for the listener");
                 Assert.That(counts, Has.Count.GreaterThan(1), "the change of the writer is reported");
-                Assert.That(counts[^1], Is.EqualTo(1), "the last call has the new depth limit");
+                Assert.That(counts[counts.Count - 1], Is.EqualTo(1), "the last call has the new depth limit");
             });
         }
     }

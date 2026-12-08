@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using DxFeed.Graal.Net.Api;
@@ -63,7 +64,8 @@ namespace DxFeed.Graal.Net.Models;
 /// when the listener returns. Each call carries the orders as they are at that moment, so the calls follow the
 /// changes in order, and changes made while the listener runs are reported together by the next call. The listener
 /// may call the methods of this model, <see cref="Dispose()"/> included, and may wait for other threads that read or
-/// change it; a listener that changes the model gets its next call after it returns, not inside the change.</p>
+/// change it, but not for a thread that disposes it: <see cref="Dispose()"/> waits for the listener. A listener that
+/// changes the model gets its next call after it returns, not inside the change.</p>
 /// </summary>
 /// <typeparam name="TE">The type of order derived from <see cref="OrderBase"/>.</typeparam>
 public sealed class MarketDepthModel<TE> : IDisposable
@@ -344,7 +346,8 @@ public sealed class MarketDepthModel<TE> : IDisposable
     }
 
     // Calls the listener for the changes made so far, unless another thread is calling it: that thread reports these
-    // changes when the listener returns. Called after a change, with the lock released.
+    // changes when the listener returns. Called after a change, with the lock released. If the listener throws, the
+    // changes made meanwhile on other threads are still reported, and then the first exception is rethrown.
     private void DeliverChanges()
     {
         lock (_syncRoot)
@@ -357,9 +360,11 @@ public sealed class MarketDepthModel<TE> : IDisposable
             _deliveringThread = Thread.CurrentThread;
         }
 
+        ExceptionDispatchInfo? failure = null;
+        var delivering = true;
         try
         {
-            while (true)
+            while (delivering)
             {
                 List<TE> buyOrders;
                 List<TE> sellOrders;
@@ -367,8 +372,13 @@ public sealed class MarketDepthModel<TE> : IDisposable
                 {
                     if (!_changed || _disposed || _listener == null)
                     {
+                        // Leave the delivery under the lock of the last check: a later change sees no delivering
+                        // thread and is delivered by the thread that made it.
                         _changed = false;
-                        return;
+                        _deliveringThread = null;
+                        delivering = false;
+                        Monitor.PulseAll(_syncRoot);
+                        break;
                     }
 
                     _changed = false;
@@ -376,17 +386,29 @@ public sealed class MarketDepthModel<TE> : IDisposable
                     sellOrders = GetSellOrders();
                 }
 
-                _listener(buyOrders, sellOrders);
+                try
+                {
+                    _listener(buyOrders, sellOrders);
+                }
+                catch (Exception e)
+                {
+                    failure ??= ExceptionDispatchInfo.Capture(e);
+                }
             }
         }
         finally
         {
-            lock (_syncRoot)
+            if (delivering)
             {
-                _deliveringThread = null;
-                Monitor.PulseAll(_syncRoot);
+                lock (_syncRoot)
+                {
+                    _deliveringThread = null;
+                    Monitor.PulseAll(_syncRoot);
+                }
             }
         }
+
+        failure?.Throw();
     }
 
     private void ScheduleTaskIfNeeded(long delay)

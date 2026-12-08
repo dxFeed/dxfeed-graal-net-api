@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
@@ -44,8 +45,10 @@ namespace DxFeed.Graal.Net.Models;
 /// wait for it; the thread of the handler reports them when the handler returns. Each call carries the list as it is
 /// at that moment, so the calls follow the changes in order, and changes made while a handler runs are reported
 /// together by the next call. A handler may call the methods of this model, <see cref="Dispose()"/> included, and may
-/// wait for other threads that read or change it; a handler that changes the model gets its next call after it
-/// returns, not inside the change. A slow handler delays only the calls of this model, not its readers.</para>
+/// wait for other threads that read or change it, but not for a thread that disposes it: <see cref="Dispose()"/>
+/// waits for the handler. A handler that changes the model gets its next call after it returns, not inside the
+/// change. A handler removed while a call is in progress may still get that call. A slow handler delays only the
+/// calls of this model, not its readers; the thread that calls the handlers does it until no change is left.</para>
 /// </summary>
 /// <typeparam name="TE">The type of the events.</typeparam>
 public abstract class AbstractIndexedEventModel<TE> : IDisposable
@@ -319,6 +322,75 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
         }
     }
 
+    /// <summary>
+    /// Calls the <see cref="EventsChanged"/> handlers for the changes made so far, unless another thread is calling
+    /// them: that thread reports these changes when its handlers return. Must be called after a change, with the
+    /// <see cref="SyncRoot"/> lock released, as the handlers are called outside it. If a handler throws, the changes
+    /// made meanwhile on other threads are still reported, and then the first exception is rethrown.
+    /// </summary>
+    private protected void DeliverChanges()
+    {
+        lock (_syncRoot)
+        {
+            if (!_changed || _deliveringThread != null)
+            {
+                return;
+            }
+
+            _deliveringThread = Thread.CurrentThread;
+        }
+
+        ExceptionDispatchInfo? failure = null;
+        var delivering = true;
+        try
+        {
+            while (delivering)
+            {
+                EventHandler<EventModelChangedEventArgs<TE>>? handlers;
+                List<TE> events;
+                lock (_syncRoot)
+                {
+                    handlers = _eventsChanged;
+                    if (!_changed || handlers == null)
+                    {
+                        // Leave the delivery under the lock of the last check: a later change sees no delivering
+                        // thread and is delivered by the thread that made it.
+                        _changed = false;
+                        _deliveringThread = null;
+                        delivering = false;
+                        Monitor.PulseAll(_syncRoot);
+                        break;
+                    }
+
+                    _changed = false;
+                    events = GetEventsImpl();
+                }
+
+                try
+                {
+                    handlers(this, new EventModelChangedEventArgs<TE>(events));
+                }
+                catch (Exception e)
+                {
+                    failure ??= ExceptionDispatchInfo.Capture(e);
+                }
+            }
+        }
+        finally
+        {
+            if (delivering)
+            {
+                lock (_syncRoot)
+                {
+                    _deliveringThread = null;
+                    Monitor.PulseAll(_syncRoot);
+                }
+            }
+        }
+
+        failure?.Throw();
+    }
+
     private static bool IsSameSubscription(object? oldSymbol, object? newSymbol)
     {
         if (!Equals(oldSymbol, newSymbol))
@@ -434,55 +506,6 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Calls the <see cref="EventsChanged"/> handlers for the changes made so far, unless another thread is calling
-    /// them: that thread reports these changes when its handlers return. Must be called after a change, with the
-    /// <see cref="SyncRoot"/> lock released, as the handlers are called outside it.
-    /// </summary>
-    private protected void DeliverChanges()
-    {
-        lock (_syncRoot)
-        {
-            if (!_changed || _deliveringThread != null)
-            {
-                return;
-            }
-
-            _deliveringThread = Thread.CurrentThread;
-        }
-
-        try
-        {
-            while (true)
-            {
-                EventHandler<EventModelChangedEventArgs<TE>>? handlers;
-                List<TE> events;
-                lock (_syncRoot)
-                {
-                    handlers = _eventsChanged;
-                    if (!_changed || handlers == null)
-                    {
-                        _changed = false;
-                        return;
-                    }
-
-                    _changed = false;
-                    events = GetEventsImpl();
-                }
-
-                handlers(this, new EventModelChangedEventArgs<TE>(events));
-            }
-        }
-        finally
-        {
-            lock (_syncRoot)
-            {
-                _deliveringThread = null;
-                Monitor.PulseAll(_syncRoot);
-            }
-        }
     }
 
     // Marks the list as changed under the lock; DeliverChanges calls the handlers after the lock is released.
