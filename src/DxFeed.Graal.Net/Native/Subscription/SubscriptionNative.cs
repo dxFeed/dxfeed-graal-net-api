@@ -23,6 +23,13 @@ namespace DxFeed.Graal.Net.Native.Subscription;
 internal sealed unsafe class SubscriptionNative : IDisposable
 {
     private readonly object _eventListenerHandleLock = new();
+
+    // Serializes GetSymbols with the calls that change the symbol set: the SDK maps the live Java view of the set
+    // (DXFeedSubscription.getSymbols) to a native list, and a concurrent change corrupts the native heap.
+    // The calls that raise change handlers under the Java lock of the subscription (adding and removing a change
+    // listener, closing, setting the aggregation period or the events batch limit) take it too, so this lock is always taken before the Java one: a handler that reads or
+    // changes the symbols while another thread changes them does not deadlock.
+    private readonly object _symbolsLock = new();
     private EventListenerHandle* _eventListenerHandle;
     private SubscriptionHandle* _subHandle;
     private bool _disposed;
@@ -92,52 +99,89 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     /// Adding to a closed subscription does nothing.
     /// </summary>
     /// <param name="listener">The change listener.</param>
-    public void AddChangeListener(ChangeListenerHandle listener) =>
-        SubscriptionImport.AddChangeListener(GetCurrentThread(), _subHandle, listener);
+    public void AddChangeListener(ChangeListenerHandle listener)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.AddChangeListener(GetCurrentThread(), _subHandle, listener);
+        }
+    }
 
     /// <summary>
     /// Removes the change listener. If it was added, it is notified of the removal (its <c>subscriptionClosed</c>
     /// callback) on the calling thread before this method returns.
     /// </summary>
     /// <param name="listener">The change listener.</param>
-    public void RemoveChangeListener(ChangeListenerHandle listener) =>
-        SubscriptionImport.RemoveChangeListener(GetCurrentThread(), _subHandle, listener);
+    public void RemoveChangeListener(ChangeListenerHandle listener)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.RemoveChangeListener(GetCurrentThread(), _subHandle, listener);
+        }
+    }
 
     public void AddSymbols(params object[] symbols)
     {
-        if (symbols.Length == 1)
+        lock (_symbolsLock)
         {
-            SubscriptionImport.AddSymbol(GetCurrentThread(), _subHandle, symbols[0]);
-        }
-        else
-        {
-            SubscriptionImport.AddSymbols(GetCurrentThread(), _subHandle, symbols);
+            if (symbols.Length == 1)
+            {
+                SubscriptionImport.AddSymbol(GetCurrentThread(), _subHandle, symbols[0]);
+            }
+            else
+            {
+                SubscriptionImport.AddSymbols(GetCurrentThread(), _subHandle, symbols);
+            }
         }
     }
 
     public void RemoveSymbol(params object[] symbols)
     {
-        if (symbols.Length == 1)
+        lock (_symbolsLock)
         {
-            SubscriptionImport.RemoveSymbol(GetCurrentThread(), _subHandle, symbols[0]);
-        }
-        else
-        {
-            SubscriptionImport.RemoveSymbols(GetCurrentThread(), _subHandle, symbols);
+            if (symbols.Length == 1)
+            {
+                SubscriptionImport.RemoveSymbol(GetCurrentThread(), _subHandle, symbols[0]);
+            }
+            else
+            {
+                SubscriptionImport.RemoveSymbols(GetCurrentThread(), _subHandle, symbols);
+            }
         }
     }
 
-    public ISet<object> GetSymbols() =>
-        new HashSet<object>(SubscriptionImport.GetSymbols(GetCurrentThread(), _subHandle));
+    /// <summary>
+    /// Returns a copy of the symbols. It does not run concurrently with a change of the symbols of this subscription
+    /// (<see cref="AddSymbols"/>, <see cref="RemoveSymbol"/>, <see cref="SetSymbols"/>, <see cref="SetFromTime"/>,
+    /// <see cref="Clear"/>).
+    /// </summary>
+    /// <returns>The new set of the symbols.</returns>
+    public ISet<object> GetSymbols()
+    {
+        lock (_symbolsLock)
+        {
+            return new HashSet<object>(SubscriptionImport.GetSymbols(GetCurrentThread(), _subHandle));
+        }
+    }
 
-    public void SetSymbols(IEnumerable<object> symbols) =>
-        SubscriptionImport.SetSymbols(GetCurrentThread(), _subHandle, symbols);
+    public void SetSymbols(IEnumerable<object> symbols)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.SetSymbols(GetCurrentThread(), _subHandle, symbols);
+        }
+    }
 
     public TimeSpan GetAggregationPeriod() =>
         SubscriptionImport.GetAggregationPeriod(GetCurrentThread(), _subHandle);
 
-    public void SetAggregationPeriod(TimeSpan aggregationPeriod) =>
-        SubscriptionImport.SetAggregationPeriod(GetCurrentThread(), _subHandle, aggregationPeriod);
+    public void SetAggregationPeriod(TimeSpan aggregationPeriod)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.SetAggregationPeriod(GetCurrentThread(), _subHandle, aggregationPeriod);
+        }
+    }
 
     /// <summary>
     /// Returns the from-time of a time series subscription
@@ -151,11 +195,21 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     /// Sets the from-time of a time series subscription (<c>dxfg_v4_DXFeedTimeSeriesSubscription_setFromTime</c>).
     /// </summary>
     /// <param name="fromTime">The time in milliseconds since the Unix epoch.</param>
-    public void SetFromTime(long fromTime) =>
-        SubscriptionImport.SetFromTime(GetCurrentThread(), _subHandle, fromTime);
+    public void SetFromTime(long fromTime)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.SetFromTime(GetCurrentThread(), _subHandle, fromTime);
+        }
+    }
 
-    public void Clear() =>
-        SubscriptionImport.Clear(GetCurrentThread(), _subHandle);
+    public void Clear()
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.Clear(GetCurrentThread(), _subHandle);
+        }
+    }
 
     public void Attach(FeedNative feedNative) =>
         SubscriptionImport.Attach(GetCurrentThread(), _subHandle, feedNative.GetHandle());
@@ -166,14 +220,24 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     public bool IsClosed() =>
         SubscriptionImport.IsClosed(GetCurrentThread(), _subHandle);
 
-    public void Close() =>
-        SubscriptionImport.Close(GetCurrentThread(), _subHandle);
+    public void Close()
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.Close(GetCurrentThread(), _subHandle);
+        }
+    }
 
     public int GetEventsBatchLimit() =>
         SubscriptionImport.GetEventsBatchLimit(GetCurrentThread(), _subHandle);
 
-    public void SetEventsBatchLimit(int eventsBatchLimit) =>
-        SubscriptionImport.SetEventsBatchLimit(GetCurrentThread(), _subHandle, eventsBatchLimit);
+    public void SetEventsBatchLimit(int eventsBatchLimit)
+    {
+        lock (_symbolsLock)
+        {
+            SubscriptionImport.SetEventsBatchLimit(GetCurrentThread(), _subHandle, eventsBatchLimit);
+        }
+    }
 
     public void Dispose()
     {
