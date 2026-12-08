@@ -25,11 +25,11 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Ini" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
-    <PackageReference Include="System.Collections.Immutable" Version="10.0.15"/>
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Ini" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
+    <PackageReference Include="System.Collections.Immutable" Version="10.0.16"/>
     <PackageReference Include="DxFeed.Graal.Native" Version="3.20.0" />
   </ItemGroup>
 
