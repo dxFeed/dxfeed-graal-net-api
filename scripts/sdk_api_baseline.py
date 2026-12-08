@@ -106,7 +106,8 @@ def main():
         "types": sorted((reduce_type(t) for t in source["types"]), key=lambda t: t["name"]),
     }
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(dump(description), encoding="utf-8", newline="\n")
+    with open(OUTPUT, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(dump(description))
     print(f"{OUTPUT.relative_to(ROOT)}: SDK {description['sdk_version']} at {commit[:12]}, "
           f"{len(description['functions'])} functions, {len(description['types'])} types")
 

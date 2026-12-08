@@ -282,11 +282,28 @@ public class SdkContractTest
                 continue;
             }
 
+            var layout = mirror.StructLayoutAttribute;
+            if (layout == null || layout.Value != LayoutKind.Sequential || layout.Size != 0
+                || (layout.Pack != 0 && layout.Pack < IntPtr.Size))
+            {
+                mismatches.Add($"{mirror.Name}: the layout is not sequential with the natural alignment");
+                continue;
+            }
+
             var cLayout = new List<Leaf>();
             var cSize = LayOutC(cStruct, 0, cLayout).Size;
             var managedLayout = new List<Leaf>();
             var managedSize = LayOutManaged(mirror, 0, managedLayout).Size;
-            if (!cLayout.SequenceEqual(managedLayout) || cSize != managedSize)
+            var runtimeSize = (int)typeof(SdkContractTest)
+                .GetMethod(nameof(RuntimeSizeOf), BindingFlags.NonPublic | BindingFlags.Static)!
+                .MakeGenericMethod(mirror)
+                .Invoke(null, null)!;
+            if (runtimeSize != managedSize)
+            {
+                mismatches.Add($"{mirror.Name}: the model of its layout says {managedSize} bytes, the runtime "
+                               + $"{runtimeSize}; fix LayOutManaged");
+            }
+            else if (!cLayout.SequenceEqual(managedLayout) || cSize != managedSize)
             {
                 mismatches.Add($"{mirror.Name} ({managedSize} bytes: {string.Join(", ", managedLayout)}) differs from "
                                + $"{cStruct} ({cSize} bytes: {string.Join(", ", cLayout)})");
@@ -337,6 +354,10 @@ public class SdkContractTest
             {
                 yield return $"parameter {parameter.Name} is out, but the SDK only reads {sdk.Type}";
             }
+            else if (ComparePointee(parameter, sdk.Type, charSet) is { } problem)
+            {
+                yield return problem;
+            }
         }
 
         var returns = Classify(import.ReturnType, import.ReturnParameter, charSet).Class;
@@ -349,6 +370,58 @@ public class SdkContractTest
         {
             yield return "a dxfg_v4_ function returns the int32_t status";
         }
+    }
+
+    /// <summary>
+    /// Compares what a ref, out or typed pointer parameter points to with the pointee of the SDK pointer when that
+    /// pointee is a scalar or a pointer: <c>out long</c> for <c>int32_t *</c> writes past the value. Untyped
+    /// pointers (<c>nint</c>, <c>void *</c>) and pointers to structs are not compared.
+    /// </summary>
+    private static string? ComparePointee(ParameterInfo parameter, string sdkType, CharSet charSet)
+    {
+        var type = parameter.ParameterType;
+        var element = type.IsByRef || type.IsPointer ? type.GetElementType() : null;
+        if (element == null || element == typeof(void) || parameter.GetCustomAttribute<MarshalAsAttribute>() != null)
+        {
+            return null;
+        }
+
+        var pointee = sdkType.Trim();
+        pointee = pointee.Substring(0, pointee.Length - 1).Trim();
+        if (pointee.StartsWith("const ", StringComparison.Ordinal))
+        {
+            pointee = pointee.Substring("const ".Length).Trim();
+        }
+
+        if (pointee == "void" || pointee == "char"
+            || (pointee.Length > 0 && pointee[pointee.Length - 1] != '*' && IsOpaqueOrStruct(pointee)))
+        {
+            // void * is untyped; char * is a string, whatever the managed side reads it as.
+            return null;
+        }
+
+        var expected = Sdk.Classify(pointee);
+        var managed = ClassifyValue(element, charSet);
+        return managed.Equals(expected)
+            ? null
+            : $"parameter {parameter.Name} points to {managed} ({element.Name}) instead of {expected} ({pointee})";
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether a C type name is a struct or a type the description does not define (an
+    /// opaque handle such as <c>graal_isolate_t</c>).
+    /// </summary>
+    private static bool IsOpaqueOrStruct(string name)
+    {
+        switch (name)
+        {
+            case "int8_t" or "uint8_t" or "int16_t" or "uint16_t" or "int32_t" or "uint32_t" or "int" or "unsigned int"
+                or "int64_t" or "uint64_t" or "float" or "double" or "size_t" or "intptr_t" or "uintptr_t":
+                return false;
+        }
+
+        var resolved = Sdk.Resolve(name);
+        return resolved == null || resolved.Value.GetProperty("kind").GetString() == "struct";
     }
 
     /// <summary>
@@ -598,6 +671,9 @@ public class SdkContractTest
 
         return (Align(end, alignment), alignment);
     }
+
+    private static unsafe int RuntimeSizeOf<T>()
+        where T : unmanaged => sizeof(T);
 
     private static int Align(int value, int alignment) => (value + alignment - 1) / alignment * alignment;
 
