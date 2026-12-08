@@ -22,7 +22,15 @@
     <LangVersion>10</LangVersion>
     <Nullable>enable</Nullable>
     <CodeAnalysisRuleSet>../../StyleCop.xml</CodeAnalysisRuleSet>
-    <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    <!-- No PathMap of our own: the SDK maps the repository root to /_/ in a deterministic build (the library sets
+         DeterministicSourcePaths, CI sets ContinuousIntegrationBuild), and the Source Link of the PDB maps /_/ to the
+         sources of the commit on GitHub; a PathMap to the project name made the PDB paths miss that map. -->
+    <!-- The library and the Tools (src/): warnings are errors, and a build on GitHub Actions is a CI build (normalised
+         source paths in the PDB). The tests are not included: new versions of the test packages bring new analyzer
+         suggestions, which are not defects of the product. The samples set the same in samples/Directory.Build.props. -->
+    <DxFeedProductProject>$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))</DxFeedProductProject>
+    <TreatWarningsAsErrors Condition=" '$(DxFeedProductProject)' == 'true' ">true</TreatWarningsAsErrors>
+    <ContinuousIntegrationBuild Condition=" '$(DxFeedProductProject)' == 'true' And '$(GITHUB_ACTIONS)' == 'true' ">true</ContinuousIntegrationBuild>
 
     <!-- Versioning -->
     <!-- Assembly version (System.Reflection.Assembly.GetExecutingAssembly()) -->

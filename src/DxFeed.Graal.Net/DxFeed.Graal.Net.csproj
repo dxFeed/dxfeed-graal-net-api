@@ -8,15 +8,19 @@
     <NoWarn>SYSLIB1054</NoWarn>
     <Deterministic>true</Deterministic>
     <DeterministicSourcePaths>true</DeterministicSourcePaths>
+    <!-- The symbol package (.snupkg) next to the package: nuget.org serves it to debuggers, which then fetch the sources
+         by Source Link (the commit and the repository are embedded by the SDK). -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
+  <!-- The XML documentation (GenerateDocumentationFile) goes next to the assembly of each target framework, so a
+       Release build writes it to the Release folder and every framework of the package gets its own. -->
   <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
-    <DocumentationFile>../../artifacts/Debug/Documentation/DxFeed.Graal.Net.xml</DocumentationFile>
     <OutputPath>../../artifacts/Debug/DxFeed.Graal.Net/</OutputPath>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
-    <DocumentationFile>../../artifacts/Debug/Documentation/DxFeed.Graal.Net.xml</DocumentationFile>
     <OutputPath>../../artifacts/Release/DxFeed.Graal.Net/</OutputPath>
   </PropertyGroup>
 
