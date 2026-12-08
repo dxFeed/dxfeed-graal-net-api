@@ -170,6 +170,18 @@ internal sealed class Isolate
 
         ErrorCheck.SafeCall(result);
 
+        // graal_create_isolate attached the current thread; it detaches on exit like a thread attached later.
+        // If that cannot be set up, the thread stays attached, but the isolate is still created.
+        try
+        {
+            IsolateThread.DetachOnThreadExit(thread);
+        }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(
+                $"Exception in Isolate when setting the creating thread to detach on exit: {e.GetType().FullName}");
+        }
+
         var propsFile = Environment.GetEnvironmentVariable($"{ENV_PREFIX}{DXFEED_SYSTEM_PROPERTIES}")
                         ?? $"{DXFEED_SYSTEM_PROPERTIES}";
         var props = new ConfigurationBuilder()

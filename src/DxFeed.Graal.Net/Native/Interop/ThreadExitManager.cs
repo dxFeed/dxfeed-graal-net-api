@@ -28,6 +28,9 @@ internal static class ThreadExitManager
     /// <inheritdoc cref="EnableCallbackForCurrentThread"/>
     private static readonly Action<nint, nint> EnableCallbackForCurrentThreadDelegate;
 
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static readonly Func<nint, nint> GetValueForCurrentThreadDelegate;
+
     /// <summary>
     /// Initializes static members of the <see cref="ThreadExitManager"/> class.
     /// If the current operating system is not supported, all methods will throw <see cref="NotSupportedException"/>.
@@ -39,18 +42,21 @@ internal static class ThreadExitManager
             RegisterCallbackDelegate = RegisterCallbackWindows;
             UnregisterCallbackDelegate = UnregisterCallbackWindows;
             EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadWindows;
+            GetValueForCurrentThreadDelegate = GetValueForCurrentThreadWindows;
         }
         else if (PlatformUtils.IsMacOs)
         {
             RegisterCallbackDelegate = RegisterCallbackMacOs;
             UnregisterCallbackDelegate = UnregisterCallbackMacOs;
             EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadMacOs;
+            GetValueForCurrentThreadDelegate = GetValueForCurrentThreadMacOs;
         }
         else if (PlatformUtils.IsLinux && PlatformUtils.IsMono)
         {
             RegisterCallbackDelegate = RegisterCallbackMono;
             UnregisterCallbackDelegate = UnregisterCallbackMono;
             EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadMono;
+            GetValueForCurrentThreadDelegate = GetValueForCurrentThreadMono;
         }
         else if (PlatformUtils.IsLinux)
         {
@@ -59,6 +65,7 @@ internal static class ThreadExitManager
             RegisterCallbackDelegate = RegisterCallbackLinuxLibcoreclr;
             UnregisterCallbackDelegate = UnregisterCallbackLinuxLibcoreclr;
             EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadLinuxLibcoreclr;
+            GetValueForCurrentThreadDelegate = GetValueForCurrentThreadLinuxLibcoreclr;
             var result = CheckImportLib();
 
             // Some linux distro have "libpthread.so".
@@ -68,6 +75,7 @@ internal static class ThreadExitManager
                 RegisterCallbackDelegate = RegisterCallbackLinuxLibpthread;
                 UnregisterCallbackDelegate = UnregisterCallbackLinuxLibpthread;
                 EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadLinuxLibpthread;
+                GetValueForCurrentThreadDelegate = GetValueForCurrentThreadLinuxLibpthread;
                 result = CheckImportLib();
             }
 
@@ -79,6 +87,7 @@ internal static class ThreadExitManager
                 RegisterCallbackDelegate = RegisterCallbackLinuxLibpthread0;
                 UnregisterCallbackDelegate = UnregisterCallbackLinuxLibpthread0;
                 EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadLinuxLibpthread0;
+                GetValueForCurrentThreadDelegate = GetValueForCurrentThreadLinuxLibpthread0;
                 result = CheckImportLib();
             }
 
@@ -95,6 +104,7 @@ internal static class ThreadExitManager
             RegisterCallbackDelegate = RegisterCallbackNotSupported;
             UnregisterCallbackDelegate = UnregisterCallbackNotSupported;
             EnableCallbackForCurrentThreadDelegate = EnableCallbackForCurrentThreadNotSupported;
+            GetValueForCurrentThreadDelegate = GetValueForCurrentThreadNotSupported;
         }
     }
 
@@ -160,6 +170,16 @@ internal static class ThreadExitManager
     /// <exception cref="NotSupportedException">If current OS not supported.</exception>
     public static void EnableCallbackForCurrentThread(nint callbackId, nint threadLocalValue) =>
         EnableCallbackForCurrentThreadDelegate(callbackId, threadLocalValue);
+
+    /// <summary>
+    /// Gets the thread-local value of the callback for the current thread: the value given to
+    /// <see cref="EnableCallbackForCurrentThread"/>, or <c>0</c> if the callback is not enabled for the thread.
+    /// </summary>
+    /// <param name="callbackId">The callback id returned from <see cref="RegisterCallback"/>.</param>
+    /// <returns>The thread-local value, or <c>0</c>.</returns>
+    /// <exception cref="NotSupportedException">If current OS not supported.</exception>
+    public static nint GetValueForCurrentThread(nint callbackId) =>
+        GetValueForCurrentThreadDelegate(callbackId);
 
     /// <inheritdoc cref="RegisterCallback"/>
     private static nint RegisterCallbackWindows(nint callbackPtr)
@@ -292,6 +312,37 @@ internal static class ThreadExitManager
     private static void EnableCallbackForCurrentThreadNotSupported(nint callbackId, nint threadLocalValue) =>
         ThrowNotSupportedException();
 
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadWindows(nint callbackId) =>
+        WindowsThreadImport.FlsGetValue((int)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadMacOs(nint callbackId) =>
+        MacOsThreadImport.pthread_getspecific((nuint)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadLinuxLibcoreclr(nint callbackId) =>
+        LinuxLibcoreclrImport.pthread_getspecific((int)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadLinuxLibpthread(nint callbackId) =>
+        LinuxLibpthreadImport.pthread_getspecific((int)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadLinuxLibpthread0(nint callbackId) =>
+        LinuxLibpthread0Import.pthread_getspecific((int)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadMono(nint callbackId) =>
+        MonoThreadImport.pthread_getspecific((int)callbackId);
+
+    /// <inheritdoc cref="GetValueForCurrentThread"/>
+    private static nint GetValueForCurrentThreadNotSupported(nint callbackId)
+    {
+        ThrowNotSupportedException();
+        return 0;
+    }
+
     /// <summary>
     /// Checks import native lib.
     /// </summary>
@@ -344,6 +395,9 @@ internal static class ThreadExitManager
         [DllImport(DllName, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool FlsSetValue(int key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint FlsGetValue(int key);
     }
 
     /// <summary>
@@ -361,6 +415,9 @@ internal static class ThreadExitManager
 
         [DllImport(DllName)]
         public static extern int pthread_setspecific(nuint key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint pthread_getspecific(nuint key);
     }
 
     /// <summary>
@@ -378,6 +435,9 @@ internal static class ThreadExitManager
 
         [DllImport(DllName)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint pthread_getspecific(int key);
     }
 
     /// <summary>
@@ -395,6 +455,9 @@ internal static class ThreadExitManager
 
         [DllImport(DllName)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint pthread_getspecific(int key);
     }
 
     /// <summary>
@@ -412,6 +475,9 @@ internal static class ThreadExitManager
 
         [DllImport(DllName)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint pthread_getspecific(int key);
     }
 
     /// <summary>
@@ -429,5 +495,8 @@ internal static class ThreadExitManager
 
         [DllImport(DllName)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
+
+        [DllImport(DllName)]
+        public static extern nint pthread_getspecific(int key);
     }
 }

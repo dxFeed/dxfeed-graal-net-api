@@ -131,7 +131,7 @@ public class SdkContractTest
     };
 
     /// <summary>
-    /// The system libraries that <c>ThreadExitManager</c> imports from, which the contract leaves out.
+    /// The system libraries imported by <c>ThreadExitManager</c> and <c>IsolateThread</c>, which the contract leaves out.
     /// </summary>
     private static readonly string[] SystemLibraries =
     {
