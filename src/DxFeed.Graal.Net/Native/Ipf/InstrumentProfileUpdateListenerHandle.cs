@@ -33,9 +33,32 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
             return;
         }
 
-        using var it = new IterableInstrumentProfileHandle(iterator, false);
-        var listener = netHandle.Target as InstrumentProfileUpdateListener;
-        listener?.Invoke(it.ToList());
+        // An exception must not leave this callback: it would cross the native frame and end the process.
+        try
+        {
+            using var it = new IterableInstrumentProfileHandle(iterator, false);
+            var listener = netHandle.Target as InstrumentProfileUpdateListener;
+            listener?.Invoke(it.ToList());
+        }
+        catch (Exception e)
+        {
+            ReportException(e);
+        }
+    }
+
+    private static void ReportException(Exception e)
+    {
+        try
+        {
+            // ToDo Add log entry. The message of the exception is not printed: it may carry data of the application.
+            Console.Error.WriteLine(
+                $"Exception in user {nameof(InstrumentProfileUpdateListener)}: {e.GetType().FullName}" +
+                $"{Environment.NewLine}{e.StackTrace}");
+        }
+        catch (Exception)
+        {
+            // Nothing may leave the native callback, not even a failure to write to the standard error.
+        }
     }
 
     private static class Import
