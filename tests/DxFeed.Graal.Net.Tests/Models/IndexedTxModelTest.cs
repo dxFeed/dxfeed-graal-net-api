@@ -71,6 +71,15 @@ public class IndexedTxModelTest : AbstractTxModelTest<Order, IndexedTxModel<Orde
     }
 
     [Test]
+    public void SetSourcesOnADisposedModelThrowsObjectDisposedException()
+    {
+        Model = Builder().Build();
+        Model.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => Model.SetSources(OrderSource.DEX));
+    }
+
+    [Test]
     public void TestEmptySource()
     {
         var dexOrder = IndexedTxModelTest.CreateOrder(OrderSource.DEX, 1);
