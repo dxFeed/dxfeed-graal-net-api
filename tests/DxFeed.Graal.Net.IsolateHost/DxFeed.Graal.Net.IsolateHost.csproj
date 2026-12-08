@@ -23,6 +23,12 @@
     <TargetFrameworks>net6.0;net8.0;net9.0;net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
 
+  <!-- The Microsoft.Extensions 10 packages of the library warn that they do not support net6.0; the net6.0 build tests
+       the netstandard2.0 library as an application on .NET 6 or 7 gets it. -->
+  <PropertyGroup Condition=" '$(TargetFramework)' == 'net6.0' ">
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj"/>
   </ItemGroup>

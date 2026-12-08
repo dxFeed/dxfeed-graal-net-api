@@ -23,6 +23,14 @@ updates:
     ignore:
       # A Graal Native SDK update comes with API and release-note work and is done by hand.
       - dependency-name: DxFeed.Graal.Native
+      # The library stays on the line of these packages that has assets for each of its target frameworks (10.0 has
+      # net8.0, 11.0 does not); the next major comes with a change of the target frameworks (DEPENDENCIES.md).
+      - dependency-name: Microsoft.Extensions.*
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: System.Collections.Immutable
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: System.Text.Json
+        update-types: [ "version-update:semver-major" ]
     groups:
       nuget:
         patterns:
