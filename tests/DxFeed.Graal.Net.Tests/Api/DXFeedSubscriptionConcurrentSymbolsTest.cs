@@ -5,13 +5,15 @@
 // </copyright>
 
 using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events.Market;
 
 namespace DxFeed.Graal.Net.Tests.Api;
 
 /// <summary>
 /// <see cref="DXFeedSubscription.GetSymbols"/> on one thread while another thread changes the symbols of the same
-/// subscription. Before the fix, these tests crash the test host.
+/// subscription, and change handlers that read the symbols meanwhile. Before the fix, the first two tests crash the
+/// test host.
 /// </summary>
 [TestFixture]
 public class DXFeedSubscriptionConcurrentSymbolsTest
@@ -53,6 +55,44 @@ public class DXFeedSubscriptionConcurrentSymbolsTest
         });
 
         Assert.That(results.Where(r => !r.IsSubsetOf(abc)), Is.Empty);
+    }
+
+    [Test]
+    public void HandlersThatReadTheSymbolsDoNotDeadlockWithAConcurrentChange()
+    {
+        // Not disposed when a thread is blocked: Dispose would block on the same lock.
+        var endpoint = DXEndpoint.Create(DXEndpoint.Role.LocalHub);
+        var sub = endpoint.GetFeed().CreateSubscription(typeof(Quote));
+        sub.AddSymbols("A");
+        EventHandler<SymbolsChangedEventArgs> onAdded = (_, _) => sub.GetSymbols();
+        sub.ConfigurationChanged += (_, _) => sub.GetSymbols();
+        var errors = new List<Exception>();
+        var start = new Barrier(3);
+
+        // SymbolsAdded replays the existing symbols to a new handler, and ConfigurationChanged is raised by the
+        // configuration setters, both under the lock of the native subscription.
+        var handlers = new Thread(() => Run(start, errors, i =>
+        {
+            sub.SymbolsAdded += onAdded;
+            sub.SymbolsAdded -= onAdded;
+            sub.SetAggregationPeriod(TimeSpan.FromMilliseconds(i + 1));
+            sub.SetEventsBatchLimit(i + 1);
+        })) { IsBackground = true };
+        var changer = new Thread(() => Run(start, errors, _ =>
+        {
+            sub.AddSymbols("B", "C");
+            sub.RemoveSymbols("B", "C");
+        })) { IsBackground = true };
+        handlers.Start();
+        changer.Start();
+        start.SignalAndWait();
+
+        var finished = handlers.Join(TimeSpan.FromSeconds(30)) & changer.Join(TimeSpan.FromSeconds(30));
+        Assert.That(finished, Is.True, "A thread is blocked");
+        sub.Dispose();
+        endpoint.Dispose();
+        start.Dispose();
+        Assert.That(errors, Is.Empty);
     }
 
     private static List<ISet<object>> Race(Action<DXFeedSubscription, int> change)
