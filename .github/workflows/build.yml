@@ -47,8 +47,10 @@ jobs:
             10.0.x
             11.0.x
 
+      # Locked mode: a project whose packages.lock.json does not match its references fails here, so a change of the
+      # dependency graph comes only with its lock files (Dependabot updates them in its pull requests).
       - name: Restore Dependencies
-        run: dotnet restore
+        run: dotnet restore --locked-mode
 
       - name: Build Project
         run: dotnet build -c Release --no-restore

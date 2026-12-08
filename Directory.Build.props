@@ -23,6 +23,9 @@
     <Nullable>enable</Nullable>
     <CodeAnalysisRuleSet>../../StyleCop.xml</CodeAnalysisRuleSet>
     <PathMap>$(MSBuildProjectDirectory)=$(MSBuildProjectName)</PathMap>
+    <!-- packages.lock.json of each project pins the whole dependency graph; CI restores with locked mode, so a change of
+         the graph is a visible diff. The samples have Directory.Build.props of their own and no lock files. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
 
     <!-- Versioning -->
     <!-- Assembly version (System.Reflection.Assembly.GetExecutingAssembly()) -->

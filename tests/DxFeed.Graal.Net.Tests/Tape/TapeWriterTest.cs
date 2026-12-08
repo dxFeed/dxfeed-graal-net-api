@@ -471,7 +471,7 @@ public class TapeWriterTest
     private static int Offset<T>(string field) =>
         Marshal.OffsetOf<T>(field).ToInt32();
 
-    private static TapeErrorCode Code(TestDelegate call) =>
+    private static TapeErrorCode Code(Action call) =>
         Assert.Throws<TapeException>(call)!.Code;
 
     private static string Value(string[] record, string[] header, string field) =>

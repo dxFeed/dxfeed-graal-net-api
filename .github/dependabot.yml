@@ -31,6 +31,15 @@ updates:
         update-types: [ "version-update:semver-major" ]
       - dependency-name: System.Text.Json
         update-types: [ "version-update:semver-major" ]
+      # The tests keep a net6.0 build (the netstandard2.0 library on CoreCLR, as applications on .NET 6 and 7 get it).
+      # These versions have no net6.0 (netcoreapp3.1) build any more: NUnit 5, NUnit3TestAdapter 6, and
+      # Microsoft.NET.Test.Sdk from 17.14 on, a minor version.
+      - dependency-name: NUnit
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: NUnit3TestAdapter
+        update-types: [ "version-update:semver-major" ]
+      - dependency-name: Microsoft.NET.Test.Sdk
+        versions: [ ">= 17.14.0" ]
     groups:
       nuget:
         patterns:
