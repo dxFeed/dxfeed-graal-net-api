@@ -30,6 +30,10 @@
          suggestions, which are not defects of the product. The samples set the same in samples/Directory.Build.props. -->
     <DxFeedProductProject>$(MSBuildProjectDirectory.StartsWith('$(MSBuildThisFileDirectory)src'))</DxFeedProductProject>
     <TreatWarningsAsErrors Condition=" '$(DxFeedProductProject)' == 'true' ">true</TreatWarningsAsErrors>
+    <!-- Warnings about the world, not the code, stay warnings: a vulnerability advisory published for a package
+         (NU1901-NU1904) and the end of support of a target framework (NETSDK1138) would otherwise stop every build and
+         the release on the day they appear. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904;NETSDK1138</WarningsNotAsErrors>
     <ContinuousIntegrationBuild Condition=" '$(DxFeedProductProject)' == 'true' And '$(GITHUB_ACTIONS)' == 'true' ">true</ContinuousIntegrationBuild>
 
     <!-- Versioning -->
