@@ -237,6 +237,7 @@ internal sealed class Isolate
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "graal_create_isolate")]
     private static extern GraalErrorCode GraalCreateIsolate(
         nint param,
