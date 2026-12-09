@@ -147,6 +147,7 @@ jobs:
             artifacts/Publish/DxFeed.Graal.Net.Tools/*.zip
             artifacts/Publish/Samples/*.zip
             artifacts/Packages/*.nupkg
+            artifacts/Packages/*.snupkg
           if-no-files-found: error
 
   # The tools for osx-x64 are packed on Apple Silicon above and never run there: run them from the release ZIP on an
@@ -214,12 +215,13 @@ jobs:
           name: release-files
           path: release-files
 
-      # The assets of a release have no directories: all files go to files/, with their SHA-256 in SHA256SUMS.
+      # The assets of a release have no directories: all files go to files/, with their SHA-256 in SHA256SUMS. The symbol
+      # package (.snupkg) is one of them too: nuget.org gets it with the package, and it is attested like the package.
       - name: Make SHA256SUMS
         run: |
           set -euo pipefail
           mkdir files
-          find release-files -type f \( -name '*.zip' -o -name '*.nupkg' \) -exec mv -n {} files/ \;
+          find release-files -type f \( -name '*.zip' -o -name '*.nupkg' -o -name '*.snupkg' \) -exec mv -n {} files/ \;
           cd files
           sha256sum -- * | sort -k 2 > ../SHA256SUMS
           mv ../SHA256SUMS SHA256SUMS
@@ -280,6 +282,8 @@ jobs:
 
       # The packages are the files github_release uploaded: each must be listed in the SHA256SUMS it attested and
       # uploaded with them, with the same SHA-256, so a package changed or added between the jobs is not pushed.
+      # The symbol packages are pushed too (by a push of their own below), so they are checked as well, and a package
+      # without its symbol package fails here instead of reaching nuget.org without symbols.
       - name: Check the packages against SHA256SUMS
         run: |
           set -euo pipefail
@@ -290,6 +294,12 @@ jobs:
             exit 1
           fi
           for package in "${packages[@]}"; do
+            if [ ! -f "${package%.nupkg}.snupkg" ]; then
+              echo "::error::$(basename "$package") has no symbol package"
+              exit 1
+            fi
+          done
+          for package in "${packages[@]}" release-files/Packages/*.snupkg; do
             name=$(basename "$package")
             expected=$(awk -v name="$name" '$2 == name { print $1 }' release-checksums/SHA256SUMS)
             if [ -z "$expected" ]; then
@@ -306,7 +316,11 @@ jobs:
         with:
           user: ${{ secrets.NUGET_USER }}
 
-      # The package of the tag's version (the notes job has checked version.txt). --skip-duplicate makes a rerun safe.
+      # The package of the tag's version (the notes job has checked version.txt), then its symbol package, which goes to
+      # the symbol server of nuget.org with the same key. --skip-duplicate makes a rerun safe. Two pushes, not one: the
+      # push of a package pushes its symbol package only when the package itself was pushed, so after a failed symbol
+      # push a rerun would skip the published package and never retry the symbols. The second push must not have
+      # --no-symbols: with it, the client looks up no symbol server and pushes a .snupkg nowhere, without an error.
       - name: Push the package
         if: ${{ needs.notes.outputs.draft != 'true' }}
         env:
@@ -315,6 +329,11 @@ jobs:
         run: |
           set -eu
           dotnet nuget push "release-files/Packages/DxFeed.Graal.Net.$VERSION.nupkg" \
+            --source https://api.nuget.org/v3/index.json \
+            --api-key "$NUGET_API_KEY" \
+            --no-symbols \
+            --skip-duplicate
+          dotnet nuget push "release-files/Packages/DxFeed.Graal.Net.$VERSION.snupkg" \
             --source https://api.nuget.org/v3/index.json \
             --api-key "$NUGET_API_KEY" \
             --skip-duplicate

@@ -385,18 +385,18 @@ internal static class ThreadExitManager
         public const string DllName = "kernel32.dll";
         public const int FlsOutOfIndexes = -1;
 
-        [DllImport(DllName, SetLastError = true)]
+        [DllImport(DllName, ExactSpelling = true, SetLastError = true)]
         public static extern int FlsAlloc(nint destructorCallback);
 
-        [DllImport(DllName, SetLastError = true)]
+        [DllImport(DllName, ExactSpelling = true, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool FlsFree(int key);
 
-        [DllImport(DllName, SetLastError = true)]
+        [DllImport(DllName, ExactSpelling = true, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool FlsSetValue(int key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint FlsGetValue(int key);
     }
 
@@ -407,16 +407,16 @@ internal static class ThreadExitManager
     {
         public const string DllName = "libSystem.dylib";
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_delete(nuint key);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_setspecific(nuint key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint pthread_getspecific(nuint key);
     }
 
@@ -427,16 +427,16 @@ internal static class ThreadExitManager
     {
         public const string DllName = "libcoreclr.so";
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_delete(int key);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint pthread_getspecific(int key);
     }
 
@@ -447,16 +447,16 @@ internal static class ThreadExitManager
     {
         public const string DllName = "libpthread.so";
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_delete(int key);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint pthread_getspecific(int key);
     }
 
@@ -467,16 +467,16 @@ internal static class ThreadExitManager
     {
         public const string DllName = "libpthread.so.0";
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_delete(int key);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint pthread_getspecific(int key);
     }
 
@@ -487,16 +487,16 @@ internal static class ThreadExitManager
     {
         public const string DllName = "__Internal";
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_create(nint key, nint destructorCallback);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_key_delete(int key);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern int pthread_setspecific(int key, nint threadLocalValue);
 
-        [DllImport(DllName)]
+        [DllImport(DllName, ExactSpelling = true)]
         public static extern nint pthread_getspecific(int key);
     }
 }
