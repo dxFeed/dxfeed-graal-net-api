@@ -47,6 +47,8 @@ public class Utf8StringMarshalerTest
         new TestCaseData("\uD800").SetArgDisplayNames("a lone high surrogate"),
         new TestCaseData("A\uDC00B").SetArgDisplayNames("a lone low surrogate"),
         new TestCaseData("\uD83Dx").SetArgDisplayNames("a high surrogate before a letter"),
+        new TestCaseData(new string('\uD800', 1000)).SetArgDisplayNames("1000 lone surrogates"),
+        new TestCaseData("A\0B").SetArgDisplayNames("a NUL inside"),
         new TestCaseData(new string('é', 40_000)).SetArgDisplayNames("80000 bytes"),
     };
 
@@ -86,8 +88,11 @@ public class Utf8StringMarshalerTest
             var actual = new byte[expected.Length + 1];
             Marshal.Copy(ptr, actual, 0, actual.Length);
 
-            Assert.That(actual.Take(expected.Length), Is.EqualTo(expected), "The UTF-8 bytes");
-            Assert.That(actual[expected.Length], Is.Zero, "The terminator");
+            Assert.Multiple(() =>
+            {
+                Assert.That(actual.Take(expected.Length), Is.EqualTo(expected), "The UTF-8 bytes");
+                Assert.That(actual[expected.Length], Is.Zero, "The terminator");
+            });
         }
         finally
         {
@@ -101,11 +106,8 @@ public class Utf8StringMarshalerTest
         var ptr = Utf8StringMarshaler.StringToCoTaskMemUTF8(text);
         try
         {
-            // A lone surrogate becomes U+FFFD on the way, as it did before.
+            // A lone surrogate becomes U+FFFD on the way and a NUL ends the string, as before.
             Assert.That(Utf8StringMarshaler.PtrToStringUTF8(ptr), Is.EqualTo(ReferenceDecode(ptr)));
-            Assert.That(
-                Utf8StringMarshaler.PtrToStringUTF8(ptr),
-                Is.EqualTo(Encoding.UTF8.GetString(Encoding.UTF8.GetBytes(text))));
         }
         finally
         {
