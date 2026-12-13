@@ -20,7 +20,16 @@ namespace DxFeed.Graal.Net.Tests.Api;
 public class OnDemandServicePropertyChangedTest
 {
     private static readonly TimeSpan Timeout = OnDemandTesting.Timeout;
+    /// <summary>
+    /// The time to wait for a notification that must not come after the endpoint is closed: a closed endpoint makes no
+    /// more calls, so no later call can serve as a sentinel.
+    /// </summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// How long a handler holds its call after the test started to remove it, so that the removal waits for the call.
+    /// </summary>
+    private static readonly TimeSpan HeldCall = TimeSpan.FromMilliseconds(100);
     private static readonly DateTimeOffset ReplayTime = OnDemandTesting.ReplayTime;
 
     private DXEndpoint _endpoint = null!;
@@ -182,7 +191,7 @@ public class OnDemandServicePropertyChangedTest
 
             entered.Set();
             removing.Wait(Timeout);
-            Thread.Sleep(100);
+            Thread.Sleep(HeldCall);
             _service.PropertyChanged += other;
             _service.PropertyChanged -= other;
             handlerDone = true;

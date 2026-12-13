@@ -23,7 +23,8 @@ public class DXPublisherSubscriptionTest
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    /// The time to wait for a notification that must not come.
+    /// The time to wait for a notification that must not come after the endpoint is closed: a closed endpoint makes no
+    /// more calls, so no later call can serve as a sentinel.
     /// </summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(300);
 
@@ -303,8 +304,15 @@ public class DXPublisherSubscriptionTest
 
         feedSub.AddSymbols("B");
         Assert.That(probe.WaitFor("B"), Is.True);
-        Thread.Sleep(Quiet);
-        Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+
+        // The calls are made one after another: when the probe gets a symbol added after "B", the call with "B" is over
+        // for every handler.
+        feedSub.AddSymbols("C");
+        Assert.Multiple(() =>
+        {
+            Assert.That(probe.WaitFor("C"), Is.True);
+            Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
+        });
     }
 
     [Test]
