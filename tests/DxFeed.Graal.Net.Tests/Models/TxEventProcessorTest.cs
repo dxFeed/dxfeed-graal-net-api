@@ -119,6 +119,59 @@ public class TxEventProcessorTest
         });
     }
 
+    [Test]
+    public void ProcessedSnapshotKeepsTheOrderOfTheFirstArrival()
+    {
+        var processor = NewProcessor(false, true);
+        Deliver(
+            processor,
+            NewOrder(1, 10, SnapshotBegin),
+            NewOrder(2, 20, 0),
+            NewOrder(3, 30, 0),
+            NewOrder(2, 21, 0), // replaced in place
+            NewOrder(1, 0, 0), // no size: removed
+            NewOrder(4, 40, RemoveEvent),
+            NewOrder(1, 11, SnapshotEnd)); // added again: at the end
+        Assert.That(_received.Single().Events.Select(e => (e.Index, e.Size)), Is.EqualTo(new[] { (2L, 21.0), (3L, 30.0), (1L, 11.0) }));
+    }
+
+    [Test]
+    public void ProcessedSnapshotMatchesAnOrderedDictionary([Values(0, 1, 2)] int seed)
+    {
+        // The order of the processed snapshot is the order of the OrderedDictionary the processor used before.
+        var random = new Random(seed);
+        var processor = NewProcessor(true, true);
+        for (var step = 0; step < 200; step++)
+        {
+            var size = random.Next(1, 300);
+            var range = random.Next(2) == 0 ? 20 : 2000;
+            var snapshot = new List<Order>();
+            var reference = new System.Collections.Specialized.OrderedDictionary();
+            for (var i = 0; i < size; i++)
+            {
+                var index = (long)random.Next(range);
+                var remove = random.Next(4) == 0;
+                var flags = (i == 0 ? SnapshotBegin : 0) | (i == size - 1 ? SnapshotEnd : 0) |
+                            (remove && random.Next(2) == 0 ? RemoveEvent : 0);
+                var order = NewOrder(index, remove && (flags & RemoveEvent) == 0 ? 0 : i + 1, flags);
+                snapshot.Add(order);
+                if (remove)
+                {
+                    reference.Remove(index);
+                }
+                else
+                {
+                    reference[index] = order.Size;
+                }
+            }
+
+            _received.Clear();
+            Deliver(processor, snapshot.ToArray());
+            var expected = reference.Keys.Cast<long>().Zip(reference.Values.Cast<double>(), (index, value) => (index, value));
+            Assert.That(_received.Single().Events.Select(e => (e.Index, e.Size)), Is.EqualTo(expected), $"step {step}");
+        }
+    }
+
     private static Order NewOrder(long index, double size, int eventFlags) =>
         new("TEST")
         {
