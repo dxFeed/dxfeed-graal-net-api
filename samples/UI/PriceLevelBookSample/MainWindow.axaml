@@ -7,7 +7,7 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="PriceLevelBookSample.MainWindow"
         Title="PriceLevelBookSample"
-        x:DataType="priceLevelBookSample:PriceLevel"
+        x:DataType="priceLevelBookSample:PriceLevelRow"
         x:CompileBindings="True"
         x:Name="Main">
 
@@ -64,13 +64,22 @@
             </Grid.RowDefinitions>
 
             <TextBlock Text="Buy" FontSize="12" FontWeight="Bold" Margin="5" Grid.Row="0" />
-            <TreeDataGrid x:Name="BuyTable" Margin="1"
-                          FontSize="12"
-                          BorderThickness="1" BorderBrush="Gray"
-                          CanUserSortColumns="False"
-                          ClipToBounds="True"
-                          VerticalAlignment="Stretch"
-                          Grid.Row="1" />
+            <DataGrid x:Name="BuyTable" Margin="1"
+                      FontSize="12"
+                      BorderThickness="1" BorderBrush="Gray"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" RowHeight="24"
+                      ClipToBounds="True"
+                      VerticalAlignment="Stretch"
+                      Grid.Row="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="№" Binding="{Binding Number}" />
+                    <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" />
+                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" />
+                    <DataGridTextColumn Header="Price" Binding="{Binding Price}" />
+                    <DataGridTextColumn Header="Size" Binding="{Binding Size}" />
+                </DataGrid.Columns>
+            </DataGrid>
         </Grid>
 
         <Grid Grid.Row="1" Grid.Column="1">
@@ -81,13 +90,22 @@
             </Grid.RowDefinitions>
 
             <TextBlock Text="Sell" FontSize="12" FontWeight="Bold" Margin="5" Grid.Row="0" />
-            <TreeDataGrid x:Name="SellTable" Margin="1"
-                          FontSize="12"
-                          BorderThickness="1" BorderBrush="Gray"
-                          CanUserSortColumns="False"
-                          ClipToBounds="True"
-                          VerticalAlignment="Stretch"
-                          Grid.Row="1" />
+            <DataGrid x:Name="SellTable" Margin="1"
+                      FontSize="12"
+                      BorderThickness="1" BorderBrush="Gray"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" RowHeight="24"
+                      ClipToBounds="True"
+                      VerticalAlignment="Stretch"
+                      Grid.Row="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="№" Binding="{Binding Number}" />
+                    <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" />
+                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" />
+                    <DataGridTextColumn Header="Price" Binding="{Binding Price}" />
+                    <DataGridTextColumn Header="Size" Binding="{Binding Size}" />
+                </DataGrid.Columns>
+            </DataGrid>
 
         </Grid>
 

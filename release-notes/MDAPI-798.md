@@ -6,3 +6,6 @@
     * An application that references a Microsoft.Extensions package or `System.Collections.Immutable` of an older
       version directly gets the package downgrade error NU1605 on restore; it raises that reference to 10.0.x.
     * The Tools use System.CommandLine 3.0 (was a 2022 beta); their options and output are the same.
+    * The UI samples use Avalonia 12 and ScottPlot 5.1. `MarketDepthModelSample` and `PriceLevelBookSample` show
+      their tables with the DataGrid of Avalonia instead of TreeDataGrid, whose versions for Avalonia 12 need a
+      commercial license.

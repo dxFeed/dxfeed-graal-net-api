@@ -58,3 +58,7 @@ files). A restore for one runtime (`dotnet publish -r`, as `publish.csx` does) w
 ## Samples
 
 The samples reference Avalonia, ScottPlot and CsvHelper (see their project files); they are not part of the package.
+The UI samples use only the free packages of Avalonia 12: `Avalonia.Controls.TreeDataGrid` needs a commercial license
+from version 11.2 on (its build fails with AVLIC0001 without one), and its free version 11.0.10, built for Avalonia 11,
+fails on Avalonia 12 at start with MissingMethodException, so the tables of the samples are `DataGrid`s.
+`Avalonia.Diagnostics` has no version for Avalonia 12.
