@@ -23,15 +23,22 @@ namespace DxFeed.Graal.Net.Tests.Native;
 public class EventMapperRoundTripTest
 {
     /// <summary>
-    /// The events whose mappers have a test class of their own (<c>QuoteMapperTest</c>, <c>NuamMapperTest</c> and
-    /// the others of this folder). <see cref="OrderBase"/> is abstract and has no mapper.
+    /// The events whose mappers have a test class of their own, by event code. <see cref="OrderBase"/> is abstract
+    /// and has no mapper, hence no test class.
     /// </summary>
-    private static readonly EventCodeNative[] TestedElsewhere =
+    private static readonly Dictionary<EventCodeNative, Type?> TestedElsewhere = new()
     {
-        EventCodeNative.Quote, EventCodeNative.MarketMaker, EventCodeNative.OrderImbalance,
-        EventCodeNative.Configuration, EventCodeNative.Message, EventCodeNative.TextConfiguration,
-        EventCodeNative.TextMessage, EventCodeNative.NuamOrder, EventCodeNative.NuamTimeAndSale,
-        EventCodeNative.NuamTrade, EventCodeNative.OrderBase,
+        [EventCodeNative.Quote] = typeof(QuoteMapperTest),
+        [EventCodeNative.MarketMaker] = typeof(MarketMakerMapperTest),
+        [EventCodeNative.OrderImbalance] = typeof(OrderImbalanceMapperTest),
+        [EventCodeNative.Configuration] = typeof(ConfigurationMapperTest),
+        [EventCodeNative.Message] = typeof(MessageMapperTest),
+        [EventCodeNative.TextConfiguration] = typeof(TextConfigurationMapperTest),
+        [EventCodeNative.TextMessage] = typeof(TextMessageMapperTest),
+        [EventCodeNative.NuamOrder] = typeof(NuamMapperTest),
+        [EventCodeNative.NuamTimeAndSale] = typeof(NuamMapperTest),
+        [EventCodeNative.NuamTrade] = typeof(NuamMapperTest),
+        [EventCodeNative.OrderBase] = null,
     };
 
     /// <summary>
@@ -80,7 +87,7 @@ public class EventMapperRoundTripTest
     [Test]
     public void EveryEventCodeWithAMapperIsTested()
     {
-        var untested = AllEventCodes().Except(NewEvents.Keys).Except(TestedElsewhere);
+        var untested = AllEventCodes().Except(NewEvents.Keys).Except(TestedElsewhere.Keys);
 
         Assert.That(untested, Is.Empty, "Event codes that this test and no test of their own cover");
     }
