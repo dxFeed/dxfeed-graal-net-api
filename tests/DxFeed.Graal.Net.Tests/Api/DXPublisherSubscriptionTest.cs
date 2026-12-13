@@ -302,15 +302,14 @@ public class DXPublisherSubscriptionTest
         subscription.SymbolsAdded += selfRemoving;
         Assert.That(Volatile.Read(ref calls), Is.EqualTo(1), "Expected the replay");
 
+        // The handlers of a call are called in the order they were added: a handler added last is called after the
+        // self-removing one, if that one is still there.
+        var last = new SymbolCollector();
+        subscription.SymbolsAdded += last.OnChanged;
         feedSub.AddSymbols("B");
-        Assert.That(probe.WaitFor("B"), Is.True);
-
-        // The calls are made one after another: when the probe gets a symbol added after "B", the call with "B" is over
-        // for every handler.
-        feedSub.AddSymbols("C");
         Assert.Multiple(() =>
         {
-            Assert.That(probe.WaitFor("C"), Is.True);
+            Assert.That(last.WaitFor("B"), Is.True);
             Assert.That(Volatile.Read(ref calls), Is.EqualTo(1));
         });
     }

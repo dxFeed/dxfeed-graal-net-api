@@ -100,9 +100,10 @@ public abstract class LoopbackTestBase
         var consumers = at >= 0 ? int.Parse(consumerExtra[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 1;
         var type = eventType switch
         {
+            "Trade" => typeof(Trade),
             "Quote" => typeof(Quote),
             "TimeAndSale" => typeof(TimeAndSale),
-            _ => typeof(Trade),
+            _ => throw new ArgumentOutOfRangeException(nameof(eventType), eventType, "not an event type of NetTest"),
         };
         var symbols = Symbols.ToString(System.Globalization.CultureInfo.InvariantCulture);
         Outcome produced;

@@ -65,13 +65,12 @@ public class LoopbackTest : LoopbackTestBase
         using var stop = new NetTestStop();
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var samples = 0;
-        var hooks = new NetTestRunHooks { OnSample = _ => Interlocked.Increment(ref samples) };
+        using var publishing = new ManualResetEventSlim();
+        var hooks = new NetTestRunHooks { BeforeGenerators = _ => publishing.Set() };
         var task = Task.Run(() => NetTestRun.Execute(settings, stop, stdout, stderr, NetTestClock.Instance, hooks));
 
-        // The statistics thread takes its first sample at the start and the next one a period later: the run is
-        // under way.
-        TestWait.Until(() => Volatile.Read(ref samples) >= 2, "the second statistics sample");
+        // The producer has bound its sockets and starts to publish: the run is under way.
+        Assert.That(publishing.Wait(TestWait.Deadline), Is.True, "the producer started to publish");
         stop.RequestBySignal();
         Assert.That(task.Wait(TimeSpan.FromSeconds(30)), Is.True);
         using var summary = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(WorkDirectory, "stopped.json")));

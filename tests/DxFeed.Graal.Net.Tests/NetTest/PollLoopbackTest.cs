@@ -69,9 +69,9 @@ public class PollLoopbackTest : LoopbackTestBase
         var hooks = new NetTestRunHooks { OnSample = _ => Interlocked.Increment(ref samples) };
         var task = Task.Run(() => NetTestRun.Execute(settings, stop, stdout, stderr, NetTestClock.Instance, hooks));
 
-        // The pollers are idle after a few polls of 100 ms: the second statistics sample comes a period of 1 s after
-        // the first one, taken at the start.
-        TestWait.Until(() => Volatile.Read(ref samples) >= 2, "the second statistics sample");
+        // The pollers are idle after a few polls of 100 ms. The statistics thread takes its first sample at the start
+        // and the next ones at the whole seconds of the clock: the third sample comes at least 1 s after the start.
+        TestWait.Until(() => Volatile.Read(ref samples) >= 3, "the third statistics sample");
         var watch = Stopwatch.StartNew();
         stop.RequestBySignal();
         Assert.That(task.Wait(TimeSpan.FromSeconds(30)), Is.True, "the run did not end");

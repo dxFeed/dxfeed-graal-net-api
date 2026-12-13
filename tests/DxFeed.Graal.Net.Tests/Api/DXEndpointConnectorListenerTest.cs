@@ -86,12 +86,29 @@ public class DXEndpointConnectorListenerTest
         feed.AddMessageConnectorListener(listener);
 
         // The listeners of a call are called in the order they were added, so the sentinel added last is called after
-        // every registration of the listener, also after one of them is removed.
-        feed.AddMessageConnectorListener(sentinel.Add);
+        // every registration of the listener, also after one of them is removed. It notes how many calls of the
+        // listener came before it: a later call may already be under way when the test reads them.
+        var before = new List<(MessageConnectorInfo Call, int Count)>();
+        feed.AddMessageConnectorListener(connector =>
+        {
+            lock (all)
+            {
+                before.Add((connector, all.Count));
+            }
+
+            sentinel.Add(connector);
+        });
+        int Before(MessageConnectorInfo call)
+        {
+            lock (all)
+            {
+                return before.First(b => ReferenceEquals(b.Call, call)).Count;
+            }
+        }
 
         feed.Connect(Address);
-        WaitFor(sentinel, c => c.State == MessageConnectorState.Connected);
-        var twice = Copy(all);
+        var connected = WaitFor(sentinel, c => c.State == MessageConnectorState.Connected);
+        var twice = Copy(all).Take(Before(connected)).ToList();
         Assert.That(twice, Has.Count.GreaterThanOrEqualTo(2));
         Assert.That(twice.Count % 2, Is.Zero, "Each call gives the listener the same snapshot twice");
         for (var i = 0; i < twice.Count; i += 2)
@@ -104,11 +121,10 @@ public class DXEndpointConnectorListenerTest
 
         // The calls are made one after another: when the sentinel sees the disconnection, the calls made before the
         // removal are over.
-        WaitFor(sentinel, c => c.State != MessageConnectorState.Connected);
-        var removed = Copy(all).Count;
+        var removed = Before(WaitFor(sentinel, c => c.State != MessageConnectorState.Connected));
         feed.Connect(Address);
-        WaitFor(sentinel, c => c.State == MessageConnectorState.Connected);
-        var once = Copy(all).Skip(removed).ToList();
+        var reconnected = Before(WaitFor(sentinel, c => c.State == MessageConnectorState.Connected));
+        var once = Copy(all).Take(reconnected).Skip(removed).ToList();
         Assert.That(once, Is.Not.Empty);
         for (var i = 1; i < once.Count; ++i)
         {
