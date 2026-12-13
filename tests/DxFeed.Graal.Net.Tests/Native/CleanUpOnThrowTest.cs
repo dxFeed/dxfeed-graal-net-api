@@ -33,7 +33,7 @@ public class CleanUpOnThrowTest
         Assert.Multiple(() =>
         {
             Assert.That(ThrowingOnSecondMarshaler.Converted, Has.Count.EqualTo(1));
-            Assert.That(ThrowingOnSecondMarshaler.Released, Is.EquivalentTo(ThrowingOnSecondMarshaler.Converted));
+            Assert.That(ThrowingOnSecondMarshaler.Released, Is.EqualTo(ThrowingOnSecondMarshaler.Converted));
         });
     }
 
