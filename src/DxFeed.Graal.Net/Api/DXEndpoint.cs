@@ -132,6 +132,32 @@ public sealed class DXEndpoint : IDisposable
     public const string DXFeedAggregationPeriodProperty = "dxfeed.aggregationPeriod";
 
     /// <summary>
+    /// Defines the aggregation period that an endpoint with role <see cref="Role.Feed"/> requests from the server.
+    /// The value is negotiated with the server, which applies its own rules and limits and aggregates the data
+    /// on its side: this reduces the traffic, unlike <see cref="DXFeedAggregationPeriodProperty"/>,
+    /// which only limits the rate of the notifications on the client side.
+    /// <br/>
+    /// The value is a time period, for example "1s" or "0.5s"; "0" requests real-time data.
+    /// By default, the endpoint requests nothing and the server uses its own default.
+    /// </summary>
+    /// <seealso cref="Builder.WithProperty(string,string)"/>
+    /// <seealso cref="SetRequestedAggregationPeriod"/>
+    public const string DXFeedRequestedAggregationPeriodProperty = "dxfeed.requestedAggregationPeriod";
+
+    /// <summary>
+    /// Defines a symbol striping strategy for an endpoint with role <see cref="Role.Feed"/>.
+    /// </summary>
+    /// <seealso cref="Builder.WithProperty(string,string)"/>
+    public const string DXFeedStripeProperty = "dxfeed.stripe";
+
+    /// <summary>
+    /// Defines a sticky subscription period for an endpoint with role <see cref="Role.Feed"/>,
+    /// as a time period, for example "10s".
+    /// </summary>
+    /// <seealso cref="Builder.WithProperty(string,string)"/>
+    public const string DXFeedStickySubscriptionProperty = "dxfeed.stickySubscriptionPeriod";
+
+    /// <summary>
     /// Set this property to <c>true</c> to turns on wildcard support.
     /// By default, the endpoint does not support wildcards. This property is needed for
     /// <see cref="WildcardSymbol"/> support and for the use of "tape:..." address in <see cref="DXPublisher"/>.
@@ -228,6 +254,7 @@ public sealed class DXEndpoint : IDisposable
 
     private const string MessageConnectorsSinceVersion = "3.14.0";
     private const string ConnectionErrorsSinceVersion = "3.14.0";
+    private static readonly TimeSpan MaxRequestedAggregationPeriod = TimeSpan.FromDays(1);
 
     /// <summary>
     /// List of <see cref="DXEndpoint"/> roots links for avoid GC, as long as the object cannot be safely collected.
@@ -701,6 +728,58 @@ public sealed class DXEndpoint : IDisposable
     /// <exception cref="JavaException">If the call failed in the native library.</exception>
     public ConnectionError? GetLastConnectionError() =>
         GetLastConnectionError(FeatureNative.Default);
+
+    /// <summary>
+    /// Gets the aggregation period that this endpoint requests from the server.
+    /// </summary>
+    /// <returns>
+    /// The requested period; <see cref="TimeSpan.Zero"/> requests real-time data;
+    /// <c>null</c> when nothing is requested and the server uses its own default.
+    /// </returns>
+    /// <exception cref="JavaException">If the call failed in the native library.</exception>
+    /// <seealso cref="DXFeedRequestedAggregationPeriodProperty"/>
+    public TimeSpan? GetRequestedAggregationPeriod()
+    {
+        var millis = _endpointNative.GetRequestedAggregationPeriodMillis();
+        return millis < 0 ? null : TimeSpan.FromMilliseconds(millis);
+    }
+
+    /// <summary>
+    /// Sets the aggregation period that this endpoint requests from the server.
+    /// The server applies its own rules and limits: <see cref="GetAggregationPeriodInfo"/>
+    /// tells the periods it actually uses.
+    /// Whole milliseconds are sent: a fraction of a millisecond is rounded up,
+    /// so that only <see cref="TimeSpan.Zero"/> requests real-time data.
+    /// </summary>
+    /// <param name="period">
+    /// The period to request, at most one day; <see cref="TimeSpan.Zero"/> requests real-time data;
+    /// <c>null</c> clears the request, so that the server uses its own default.
+    /// </param>
+    /// <exception cref="ArgumentOutOfRangeException">If the period is negative or longer than one day.</exception>
+    /// <exception cref="JavaException">If the call failed in the native library.</exception>
+    /// <seealso cref="DXFeedRequestedAggregationPeriodProperty"/>
+    public void SetRequestedAggregationPeriod(TimeSpan? period)
+    {
+        if (period is { } value && (value < TimeSpan.Zero || value > MaxRequestedAggregationPeriod))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(period),
+                "The requested aggregation period must be from zero to one day.");
+        }
+
+        _endpointNative.SetRequestedAggregationPeriodMillis(
+            period is { } p ? (p.Ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond : -1);
+    }
+
+    /// <summary>
+    /// Gets the shortest and the longest aggregation periods that the server applies to the data of this endpoint.
+    /// The periods are unknown until the endpoint connects and the server reports them,
+    /// and they stay unknown for an endpoint that is not connected to a server, such as a local one.
+    /// </summary>
+    /// <returns>The aggregation periods, or <see cref="TimePeriodInfo.Unknown"/>.</returns>
+    /// <exception cref="JavaException">If the call failed in the native library.</exception>
+    public TimePeriodInfo GetAggregationPeriodInfo() =>
+        _endpointNative.GetAggregationPeriodInfo();
 
     /// <summary>
     /// Adds a listener that is called after a message connector of this endpoint changes its state:

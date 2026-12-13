@@ -37,6 +37,10 @@ public class DXFeedSubscriptionUseAfterDisposeTest
         new TestCaseData(new Action<DXFeedSubscription>(s => s.GetEventsBatchLimit())).SetName("GetEventsBatchLimit"),
         new TestCaseData(new Action<DXFeedSubscription>(s => s.SetEventsBatchLimit(10))).SetName("SetEventsBatchLimit"),
         new TestCaseData(new Action<DXFeedSubscription>(s => _ = s.EventsBatchLimit)).SetName("EventsBatchLimit"),
+        new TestCaseData(new Action<DXFeedSubscription>(s => s.GetTotalDroppedEvents())).SetName("GetTotalDroppedEvents"),
+        new TestCaseData(new Action<DXFeedSubscription>(s => _ = s.TotalDroppedEvents)).SetName("TotalDroppedEvents"),
+        new TestCaseData(new Action<DXFeedSubscription>(s => s.GetAggregationPeriodInfo()))
+            .SetName("GetAggregationPeriodInfo"),
     };
 
     [TestCaseSource(nameof(Members))]

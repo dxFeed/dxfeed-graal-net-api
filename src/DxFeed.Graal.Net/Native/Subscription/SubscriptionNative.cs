@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Native.Executors;
@@ -272,6 +273,22 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     public int GetEventsBatchLimit() =>
         SubscriptionImport.GetEventsBatchLimit(GetCurrentThread(), _subHandle);
 
+    /// <summary>
+    /// Returns the number of the events dropped since the subscription was created
+    /// (<c>dxfg_v4_DXFeedSubscription_getTotalDroppedEvents</c>).
+    /// </summary>
+    /// <returns>The number of the dropped events.</returns>
+    public long GetTotalDroppedEvents() =>
+        SubscriptionImport.GetTotalDroppedEvents(GetCurrentThread(), _subHandle);
+
+    /// <summary>
+    /// Returns the aggregation period applied to the delivered events
+    /// (<c>dxfg_v4_DXFeedSubscription_getAggregationPeriodInfo</c>).
+    /// </summary>
+    /// <returns>The period info.</returns>
+    public TimePeriodInfo GetAggregationPeriodInfo() =>
+        SubscriptionImport.GetAggregationPeriodInfo(GetCurrentThread(), _subHandle);
+
     public void SetEventsBatchLimit(int eventsBatchLimit)
     {
         lock (_symbolsLock)
@@ -452,6 +469,15 @@ internal sealed unsafe class SubscriptionNative : IDisposable
 
         public static void SetEventsBatchLimit(nint thread, SubscriptionHandle* subHandle, int eventsBatchLimit) =>
             ErrorCheck.SafeCall(NativeSetEventsBatchLimit(thread, subHandle, eventsBatchLimit));
+
+        public static long GetTotalDroppedEvents(nint thread, SubscriptionHandle* subHandle) =>
+            ErrorCheck.SafeCall(NativeGetTotalDroppedEvents(thread, subHandle, out var dropped), dropped);
+
+        public static TimePeriodInfo GetAggregationPeriodInfo(nint thread, SubscriptionHandle* subHandle)
+        {
+            ErrorCheck.SafeCall(NativeGetAggregationPeriodInfo(thread, subHandle, out var min, out var max));
+            return TimePeriodInfo.FromMillis(min, max);
+        }
 
         [DllImport(
             ImportInfo.DllName,
@@ -775,5 +801,26 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             nint thread,
             SubscriptionHandle* subHandle,
             int eventsBatchLimit);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getTotalDroppedEvents")]
+        private static extern int NativeGetTotalDroppedEvents(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            out long droppedEvents);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getAggregationPeriodInfo")]
+        private static extern int NativeGetAggregationPeriodInfo(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            out long min,
+            out long max);
     }
 }

@@ -38,6 +38,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
     * [Authentication](#authentication)
+    * [Slow consumers](#slow-consumers)
 - [Tools](#tools)
     * [Diagnose](#diagnose)
     * [NetTest](#nettest)
@@ -449,6 +450,32 @@ their use as the error `DXFEED0001`. To opt in, suppress the diagnostic in the p
 or in the code with `#pragma warning disable DXFEED0001`.
 See [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample).
 
+### Slow consumers
+
+When the listeners of a subscription are slower than the feed, the native library drops the events that overflow its
+buffer. The lasting events (such as `Quote`) are conflated to the last event of each symbol instead. Compare
+`DXFeedSubscription.TotalDroppedEvents` with its earlier value to detect a loss: the number never decreases.
+After a loss of indexed or time series events (such as `Order` or `Candle`), subscribe to the symbols again to get
+a new snapshot.
+
+```csharp
+long dropped = 0;
+var timer = new Timer(_ =>
+{
+    var total = subscription.TotalDroppedEvents;
+    if (total > dropped)
+    {
+        Console.WriteLine($"Lost {total - dropped} events");
+        dropped = total;
+    }
+}, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+```
+
+To lower the rate of the data, `DXEndpoint.SetRequestedAggregationPeriod` (or the property
+`dxfeed.requestedAggregationPeriod`) asks the server to aggregate the data on its side, which also reduces the traffic;
+`DXFeedSubscription.AggregationPeriod` aggregates on the client only. `GetAggregationPeriodInfo()` of the endpoint and
+of the subscription tells the periods that were applied.
+
 ## Tools
 
 [Tools](https://github.com/dxFeed/dxfeed-graal-net-api/blob/main/src/DxFeed.Graal.Net.Tools/)
@@ -805,7 +832,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [DXFeedSubscription](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXFeedSubscription.html)
   is a subscription for a set of symbols and event types; `SetExecutor` gives one subscription its own
   `InPlaceExecutor`, so that its listeners run on a thread of the application (a UI or game loop) inside
-  `ProcessAllPendingTasks`, while the other subscriptions of the endpoint keep its executor
+  `ProcessAllPendingTasks`, while the other subscriptions of the endpoint keep its executor;
+  `TotalDroppedEvents` counts the events that the subscription lost
+  (see [Slow consumers](#slow-consumers))
 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener

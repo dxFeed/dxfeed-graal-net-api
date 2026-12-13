@@ -284,6 +284,14 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public int EventsBatchLimit { get => GetEventsBatchLimit(); set => SetEventsBatchLimit(value); }
 
+    /// <summary>
+    /// Gets the number of the events of this subscription that were dropped since it was created; see
+    /// <see cref="GetTotalDroppedEvents"/>.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    public long TotalDroppedEvents =>
+        GetTotalDroppedEvents();
+
     /// <inheritdoc/>
     public bool IsClosed
     {
@@ -627,6 +635,41 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
 
         UseNative(native => native.SetExecutor(executor));
     }
+
+    /// <summary>
+    /// Returns the number of the events of this subscription that were dropped since it was created, because a
+    /// buffer of the native library overflowed while the listeners (or the polls of an <see cref="EventQueue"/>) were
+    /// slower than the feed. The number never decreases: compare it with an earlier value to detect a loss.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The lasting events (such as <c>Quote</c>, <c>Trade</c>, <c>Profile</c>) are conflated to the last event of each
+    /// symbol and are not dropped; the other events (such as <c>TimeAndSale</c>, <c>Order</c>, <c>Candle</c>) are. For
+    /// indexed and time series events a loss means that a state built from the earlier events (an order book, a list of
+    /// candles) is incomplete: subscribe to the symbols again to get a new snapshot.
+    /// </para>
+    /// <para>
+    /// The Java method is experimental (<c>@Experimental</c> in the Java API), so this method may change with it.
+    /// </para>
+    /// </remarks>
+    /// <returns>The number of the dropped events.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    public long GetTotalDroppedEvents() =>
+        UseNative(native => native.GetTotalDroppedEvents());
+
+    /// <summary>
+    /// Returns the aggregation period that was applied to the events delivered to this subscription: the maximum of
+    /// the period that the server applies (see <see cref="DXEndpoint.GetAggregationPeriodInfo"/>) and
+    /// <see cref="AggregationPeriod"/>, as it was used when the events were delivered.
+    /// </summary>
+    /// <remarks>
+    /// The value is informational and updates when the events are delivered: both bounds are <c>null</c> (unknown)
+    /// until the first events arrive.
+    /// </remarks>
+    /// <returns>The applied aggregation period, or <see cref="TimePeriodInfo.Unknown"/>.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    public TimePeriodInfo GetAggregationPeriodInfo() =>
+        UseNative(native => native.GetAggregationPeriodInfo());
 
     /// <summary>
     /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not
