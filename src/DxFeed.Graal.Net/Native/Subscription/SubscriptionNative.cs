@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
+using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Native.Graal;
 using DxFeed.Graal.Net.Native.Interop;
@@ -30,6 +31,10 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     // listener, closing, setting the aggregation period or the events batch limit) take it too, so this lock is always taken before the Java one: a handler that reads or
     // changes the symbols while another thread changes them does not deadlock.
     private readonly object _symbolsLock = new();
+
+    // Keeps the executor that was set with its native setting, so that GetExecutor returns the same object.
+    private readonly object _executorLock = new();
+    private InPlaceExecutor? _executor;
     private EventListenerHandle* _eventListenerHandle;
     private SubscriptionHandle* _subHandle;
     private bool _disposed;
@@ -164,11 +169,49 @@ internal sealed unsafe class SubscriptionNative : IDisposable
         }
     }
 
+    /// <summary>
+    /// Returns a copy of the decorated symbols (<c>dxfg_v4_DXFeedSubscription_getDecoratedSymbols</c>), serialized
+    /// with the changes of the symbols as <see cref="GetSymbols"/> is.
+    /// </summary>
+    /// <returns>The new set of the decorated symbols.</returns>
+    public ISet<object> GetDecoratedSymbols()
+    {
+        lock (_symbolsLock)
+        {
+            return new HashSet<object>(SubscriptionImport.GetDecoratedSymbols(GetCurrentThread(), _subHandle));
+        }
+    }
+
     public void SetSymbols(IEnumerable<object> symbols)
     {
         lock (_symbolsLock)
         {
             SubscriptionImport.SetSymbols(GetCurrentThread(), _subHandle, symbols);
+        }
+    }
+
+    /// <summary>
+    /// Returns the executor that was set with <see cref="SetExecutor"/>.
+    /// </summary>
+    /// <returns>The executor, or <c>null</c> if none was set or it was reset.</returns>
+    public InPlaceExecutor? GetExecutor()
+    {
+        lock (_executorLock)
+        {
+            return _executor;
+        }
+    }
+
+    /// <summary>
+    /// Sets the executor of the event notifications (<c>dxfg_v4_DXFeedSubscription_setExecutor</c>) and keeps it.
+    /// </summary>
+    /// <param name="executor">The executor, or <c>null</c> for the default executor of the attached feed.</param>
+    public void SetExecutor(InPlaceExecutor? executor)
+    {
+        lock (_executorLock)
+        {
+            SubscriptionImport.SetExecutor(GetCurrentThread(), _subHandle, executor);
+            _executor = executor;
         }
     }
 
@@ -357,8 +400,18 @@ internal sealed unsafe class SubscriptionNative : IDisposable
         public static IEnumerable<object> GetSymbols(nint thread, SubscriptionHandle* subHandle) =>
             ErrorCheck.SafeCall(NativeGetSymbols(thread, subHandle, out var symbols), symbols);
 
+        public static IEnumerable<object> GetDecoratedSymbols(nint thread, SubscriptionHandle* subHandle) =>
+            ErrorCheck.SafeCall(NativeGetDecoratedSymbols(thread, subHandle, out var symbols), symbols);
+
         public static void SetSymbols(nint thread, SubscriptionHandle* subHandle, IEnumerable<object> symbols) =>
             ErrorCheck.SafeCall(NativeSetSymbols(thread, subHandle, symbols));
+
+        // The marshaling of the handle keeps the executor from being released during the call.
+        public static void SetExecutor(nint thread, SubscriptionHandle* subHandle, InPlaceExecutor? executor) =>
+            ErrorCheck.SafeCall(
+                executor == null
+                    ? NativeSetExecutor(thread, subHandle, IntPtr.Zero)
+                    : NativeSetExecutor(thread, subHandle, executor));
 
         public static TimeSpan GetAggregationPeriod(nint thread, SubscriptionHandle* subHandle)
         {
@@ -614,6 +667,39 @@ internal sealed unsafe class SubscriptionNative : IDisposable
             SubscriptionHandle* subHandle,
             [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
             out IEnumerable<object> symbols);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_getDecoratedSymbols")]
+        private static extern int NativeGetDecoratedSymbols(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(ListMarshaler<SymbolMarshaler>))]
+            out IEnumerable<object> symbols);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_setExecutor")]
+        private static extern int NativeSetExecutor(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            InPlaceExecutor executor);
+
+        // The same function with a null executor, which a SafeHandle parameter cannot pass.
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXFeedSubscription_setExecutor")]
+        private static extern int NativeSetExecutor(
+            nint thread,
+            SubscriptionHandle* subHandle,
+            nint executor);
 
         [DllImport(
             ImportInfo.DllName,
