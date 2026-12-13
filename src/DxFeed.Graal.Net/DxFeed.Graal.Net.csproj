@@ -41,6 +41,8 @@
        or locally); a strong-named friend would need its public key, so a signed build, such as the package, has none. -->
   <ItemGroup Condition=" '$(SignAssembly)' != 'true' ">
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Tests" />
+    <!-- The benchmarks of the models (tests/DxFeed.Graal.Net.Benchmarks) feed them without a feed. -->
+    <InternalsVisibleTo Include="DxFeed.Graal.Net.Benchmarks" />
   </ItemGroup>
 
   <!-- The Tools reach the deprecated publish entry (DXPublisher.PublishEventsLegacy) for the NetTest legacy mode. The unsigned

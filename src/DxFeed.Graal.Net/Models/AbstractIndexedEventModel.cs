@@ -248,6 +248,53 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     }
 
     /// <summary>
+    /// Applies a batch of events of the subscription, as the feed does, and calls the handlers of the change.
+    /// Internal for the tests and the benchmarks, which feed the model without a feed.
+    /// </summary>
+    /// <param name="events">The events of one batch.</param>
+    internal void ProcessEvents(IEnumerable<IEventType> events)
+    {
+        lock (_syncRoot)
+        {
+            if (_disposed || _expectedEventSymbol == null)
+            {
+                return; // closed or not subscribed anymore: ignore buffered left-overs
+            }
+
+            var changed = false;
+            SourceState? source = null;
+            foreach (var eventType in events)
+            {
+                if (eventType is not TE e || !string.Equals(_expectedEventSymbol, e.EventSymbol, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var sourceId = e.EventSource.Id;
+                if (_expectedSourceId != null && _expectedSourceId != sourceId)
+                {
+                    continue; // left over from a previous source
+                }
+
+                if (source == null || source.Id != sourceId)
+                {
+                    source = GetOrAddSource(sourceId);
+                }
+
+                changed |= source.ProcessSnapshotAndTx(e);
+            }
+
+            changed |= EnforceSizeLimit();
+            if (changed)
+            {
+                NotifyChanged();
+            }
+        }
+
+        DeliverChanges();
+    }
+
+    /// <summary>
     /// Disposes this model.
     /// </summary>
     /// <param name="disposing"><c>true</c> when called from <see cref="Dispose()"/>.</param>
@@ -407,48 +454,6 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
 
     private static bool IsSnapshotEnd(TE e) =>
         (e.EventFlags & (EventFlags.SnapshotEnd | EventFlags.SnapshotSnip)) != 0;
-
-    private void ProcessEvents(IEnumerable<IEventType> events)
-    {
-        lock (_syncRoot)
-        {
-            if (_disposed || _expectedEventSymbol == null)
-            {
-                return; // closed or not subscribed anymore: ignore buffered left-overs
-            }
-
-            var changed = false;
-            SourceState? source = null;
-            foreach (var eventType in events)
-            {
-                if (eventType is not TE e || !string.Equals(_expectedEventSymbol, e.EventSymbol, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var sourceId = e.EventSource.Id;
-                if (_expectedSourceId != null && _expectedSourceId != sourceId)
-                {
-                    continue; // left over from a previous source
-                }
-
-                if (source == null || source.Id != sourceId)
-                {
-                    source = GetOrAddSource(sourceId);
-                }
-
-                changed |= source.ProcessSnapshotAndTx(e);
-            }
-
-            changed |= EnforceSizeLimit();
-            if (changed)
-            {
-                NotifyChanged();
-            }
-        }
-
-        DeliverChanges();
-    }
 
     private SourceState GetOrAddSource(int sourceId)
     {
