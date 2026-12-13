@@ -185,20 +185,48 @@ internal sealed class SymbolMarshaler : AbstractMarshaler
                 stringNative->Symbol = StringNative.ValueOf(value);
                 return (SymbolNative*)stringNative;
             case IndexedEventSubscriptionSymbol value:
-                var indexedSymbol =
-                    (IndexedEventSubscriptionSymbolNative*)Marshal.AllocHGlobal(
-                        sizeof(IndexedEventSubscriptionSymbolNative));
-                indexedSymbol->SymbolNative.SymbolCode = SymbolCodeNative.IndexedEventSubscriptionSymbol;
-                indexedSymbol->Symbol = CreateAndFillNative(value.EventSymbol);
-                indexedSymbol->Source = IndexedEventSourceMarshaller.CreateAndFillNative(value.Source);
-                return (SymbolNative*)indexedSymbol;
+            {
+                // The inner symbol first: an unsupported inner symbol throws before anything else is allocated.
+                var inner = CreateAndFillNative(value.EventSymbol);
+                IndexedEventSourceNative* source = null;
+                try
+                {
+                    source = IndexedEventSourceMarshaller.CreateAndFillNative(value.Source);
+                    var indexedSymbol =
+                        (IndexedEventSubscriptionSymbolNative*)Marshal.AllocHGlobal(
+                            sizeof(IndexedEventSubscriptionSymbolNative));
+                    indexedSymbol->SymbolNative.SymbolCode = SymbolCodeNative.IndexedEventSubscriptionSymbol;
+                    indexedSymbol->Symbol = inner;
+                    indexedSymbol->Source = source;
+                    return (SymbolNative*)indexedSymbol;
+                }
+                catch (Exception)
+                {
+                    IndexedEventSourceMarshaller.ReleaseNative(source);
+                    ReleaseNative(inner);
+                    throw;
+                }
+            }
+
             case TimeSeriesSubscriptionSymbol value:
-                var timesSeriesNative = (TimeSeriesSubscriptionSymbolNative*)Marshal.AllocHGlobal(
-                    sizeof(TimeSeriesSubscriptionSymbolNative));
-                timesSeriesNative->SymbolNative.SymbolCode = SymbolCodeNative.TimeSeriesSubscriptionSymbol;
-                timesSeriesNative->Symbol = CreateAndFillNative(value.EventSymbol);
-                timesSeriesNative->FromTime = value.FromTime;
-                return (SymbolNative*)timesSeriesNative;
+            {
+                var inner = CreateAndFillNative(value.EventSymbol);
+                try
+                {
+                    var timesSeriesNative = (TimeSeriesSubscriptionSymbolNative*)Marshal.AllocHGlobal(
+                        sizeof(TimeSeriesSubscriptionSymbolNative));
+                    timesSeriesNative->SymbolNative.SymbolCode = SymbolCodeNative.TimeSeriesSubscriptionSymbol;
+                    timesSeriesNative->Symbol = inner;
+                    timesSeriesNative->FromTime = value.FromTime;
+                    return (SymbolNative*)timesSeriesNative;
+                }
+                catch (Exception)
+                {
+                    ReleaseNative(inner);
+                    throw;
+                }
+            }
+
             case CandleSymbol value:
                 var candleNative = (CandleSymbolNative*)Marshal.AllocHGlobal(sizeof(CandleSymbolNative));
                 candleNative->SymbolNative.SymbolCode = SymbolCodeNative.CandleSymbol;

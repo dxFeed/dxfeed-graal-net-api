@@ -65,14 +65,20 @@ internal sealed class Isolate
     private static readonly string DXFEED_SYSTEM_PROPERTIES = "dxfeed.system.properties";
 
     /// <summary>
-    /// Guards <see cref="_arguments"/> and <see cref="_creationStarted"/>.
+    /// Guards the creation of the isolate: <see cref="_instance"/>, <see cref="_creationFailure"/>,
+    /// <see cref="_arguments"/> and <see cref="_creationStarted"/>.
     /// </summary>
-    private static readonly object ArgumentsLock = new();
+    private static readonly object CreationLock = new();
 
     /// <summary>
-    /// A singleton lazy-initialization instance of <see cref="Isolate"/>.
+    /// The singleton instance, or <c>null</c> until the isolate is created.
     /// </summary>
-    private static readonly Lazy<Isolate> LazyInstance = new(CreateIsolate);
+    private static volatile Isolate? _instance;
+
+    /// <summary>
+    /// The exception of the failed creation, or <c>null</c> if the creation has not failed.
+    /// </summary>
+    private static Exception? _creationFailure;
 
     /// <summary>
     /// The isolate arguments to create the isolate with, or <c>null</c> to create it with the defaults.
@@ -99,11 +105,18 @@ internal sealed class Isolate
         _isolateHandle = isolateHandle;
 
     /// <summary>
-    /// Gets a default application-wide singleton instance of <see cref="Isolate"/>.
+    /// Gets a default application-wide singleton instance of <see cref="Isolate"/>, created by the first call.
     /// </summary>
+    /// <remarks>
+    /// A failed creation is not retried: the SDK does not allow a second <c>graal_create_isolate</c> in every build
+    /// variant (<c>oracle-g1</c> ends the process), and a failure after the isolate is created would leave a second
+    /// isolate behind. The call that creates the isolate throws the exception of the failure; every later call
+    /// throws an <see cref="InvalidOperationException"/> with that exception as the inner exception.
+    /// </remarks>
     /// <value>Returns singleton instance of <see cref="Isolate"/>.</value>
+    /// <exception cref="InvalidOperationException">If the creation of the isolate failed before.</exception>
     public static Isolate Instance =>
-        LazyInstance.Value;
+        _instance ?? GetOrCreateInstance();
 
     /// <summary>
     /// Gets the <see cref="IsolateThread"/> associated with the <see cref="Isolate"/> singleton
@@ -133,13 +146,13 @@ internal sealed class Isolate
     /// <exception cref="InvalidOperationException">If the creation of the isolate has already started.</exception>
     internal static void SetArguments(string[] arguments)
     {
-        lock (ArgumentsLock)
+        lock (CreationLock)
         {
             if (_creationStarted)
             {
                 throw new InvalidOperationException(
                     "The isolate arguments must be set before the isolate is created: " +
-                    "before the first call to the API.");
+                    "before the first call to the API. A failed creation is not retried.");
             }
 
             _arguments = (string[])arguments.Clone();
@@ -147,19 +160,54 @@ internal sealed class Isolate
     }
 
     /// <summary>
+    /// Creates the isolate once, or throws if its creation has failed before or is in progress on this thread.
+    /// </summary>
+    /// <returns>The instance.</returns>
+    private static Isolate GetOrCreateInstance()
+    {
+        lock (CreationLock)
+        {
+            if (_instance != null)
+            {
+                return _instance;
+            }
+
+            if (_creationFailure != null)
+            {
+                throw new InvalidOperationException(
+                    "The isolate could not be created, and its creation is not retried: " +
+                    "see the inner exception for the first failure.",
+                    _creationFailure);
+            }
+
+            if (_creationStarted)
+            {
+                // The lock is reentrant: the creation itself asked for the isolate.
+                throw new InvalidOperationException("The isolate is used while it is being created.");
+            }
+
+            _creationStarted = true;
+            try
+            {
+                _instance = CreateIsolate(_arguments);
+                return _instance;
+            }
+            catch (Exception e)
+            {
+                _creationFailure = e;
+                throw;
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates a new <see cref="Isolate"/> and sets specified system properties.
     /// System properties will be retrieved either from the corresponding file or from environment variables.
     /// </summary>
+    /// <param name="arguments">The isolate arguments, or <c>null</c> for the defaults.</param>
     /// <returns>Returns <see cref="Isolate"/>.</returns>
-    private static Isolate CreateIsolate()
+    private static Isolate CreateIsolate(string[]? arguments)
     {
-        string[]? arguments;
-        lock (ArgumentsLock)
-        {
-            _creationStarted = true;
-            arguments = _arguments;
-        }
-
         var param = arguments == null ? 0 : AllocateParams(arguments);
         var result = GraalCreateIsolate(param, out var isolate, out var thread);
         if (param != 0 && result == GraalErrorCode.UnsupportedIsolateParametersVersion)
