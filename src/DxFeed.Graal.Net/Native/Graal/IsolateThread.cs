@@ -283,6 +283,7 @@ internal sealed class IsolateThread
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "graal_attach_thread")]
     private static extern GraalErrorCode GraalAttachThread(
         nint isolate,
@@ -299,6 +300,7 @@ internal sealed class IsolateThread
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = "graal_get_current_thread")]
     private static extern nint GraalGetCurrentThread(nint isolate);
 
@@ -313,6 +315,7 @@ internal sealed class IsolateThread
         ImportInfo.DllName,
         CallingConvention = CallingConvention.Cdecl,
         CharSet = CharSet.Ansi,
+        ExactSpelling = true,
         EntryPoint = DetachThreadEntryPoint)]
     private static extern GraalErrorCode GraalDetachThread(nint isolateThread);
 
@@ -329,7 +332,7 @@ internal sealed class IsolateThread
 
         private const string DllName = "kernel32.dll";
 
-        [DllImport(DllName, CharSet = CharSet.Unicode, SetLastError = true)]
+        [DllImport(DllName, CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool GetModuleHandleExW(int flags, string moduleName, out nint module);
 
