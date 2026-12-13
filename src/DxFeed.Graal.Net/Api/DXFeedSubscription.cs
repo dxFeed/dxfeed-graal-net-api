@@ -601,8 +601,8 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <remarks>
     /// <para>
     /// The subscription keeps a reference to the executor until another executor is set or the subscription is
-    /// disposed. The handlers of the change events (<see cref="SymbolsAdded"/> and others) are not called by the
-    /// executor.
+    /// disposed. Do not dispose the executor while it is set: its pending notifications are not processed then. The
+    /// handlers of the change events (<see cref="SymbolsAdded"/> and others) are not called by the executor.
     /// </para>
     /// <para>
     /// A subscription that has an <see cref="EventQueue"/> uses the executor of the queue for its whole life: this
@@ -611,12 +611,22 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// </para>
     /// </remarks>
     /// <param name="executor">The executor, or <c>null</c> to use the executor of the endpoint again.</param>
+    /// <exception cref="ArgumentException">
+    /// If the executor has no native executor (it was not created by <see cref="InPlaceExecutor.Create"/>).
+    /// </exception>
     /// <exception cref="ObjectDisposedException">If the subscription or the executor is disposed.</exception>
     /// <exception cref="JavaException">
     /// With <c>java.lang.IllegalStateException</c> if the subscription has an <see cref="EventQueue"/>.
     /// </exception>
-    public void SetExecutor(InPlaceExecutor? executor) =>
+    public void SetExecutor(InPlaceExecutor? executor)
+    {
+        if (executor is { IsInvalid: true, IsClosed: false })
+        {
+            throw new ArgumentException("The executor has no native executor.", nameof(executor));
+        }
+
         UseNative(native => native.SetExecutor(executor));
+    }
 
     /// <summary>
     /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not

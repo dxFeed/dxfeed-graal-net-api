@@ -32,9 +32,8 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     // changes the symbols while another thread changes them does not deadlock.
     private readonly object _symbolsLock = new();
 
-    // Keeps the executor that was set with its native setting, so that GetExecutor returns the same object.
-    private readonly object _executorLock = new();
-    private InPlaceExecutor? _executor;
+    // The executor that was set, so that GetExecutor returns the same object; written under _symbolsLock.
+    private volatile InPlaceExecutor? _executor;
     private EventListenerHandle* _eventListenerHandle;
     private SubscriptionHandle* _subHandle;
     private bool _disposed;
@@ -194,21 +193,20 @@ internal sealed unsafe class SubscriptionNative : IDisposable
     /// Returns the executor that was set with <see cref="SetExecutor"/>.
     /// </summary>
     /// <returns>The executor, or <c>null</c> if none was set or it was reset.</returns>
-    public InPlaceExecutor? GetExecutor()
-    {
-        lock (_executorLock)
-        {
-            return _executor;
-        }
-    }
+    public InPlaceExecutor? GetExecutor() =>
+        _executor;
 
     /// <summary>
     /// Sets the executor of the event notifications (<c>dxfg_v4_DXFeedSubscription_setExecutor</c>) and keeps it.
     /// </summary>
+    /// <remarks>
+    /// It takes the lock of the symbols, as the calls that may take the Java lock of the subscription do, so a change
+    /// handler can call it without a deadlock.
+    /// </remarks>
     /// <param name="executor">The executor, or <c>null</c> for the default executor of the attached feed.</param>
     public void SetExecutor(InPlaceExecutor? executor)
     {
-        lock (_executorLock)
+        lock (_symbolsLock)
         {
             SubscriptionImport.SetExecutor(GetCurrentThread(), _subHandle, executor);
             _executor = executor;

@@ -145,6 +145,49 @@ public class DXFeedSubscriptionExecutorTest
     }
 
     [Test]
+    public void SetExecutorWithAnExecutorWithoutANativeExecutorThrowsArgumentException()
+    {
+        using var sub = new DXFeedSubscription(typeof(Quote));
+        // The public constructor is for the marshaling only: it makes no native executor.
+        using var executor = new InPlaceExecutor();
+
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentException>(() => sub.SetExecutor(executor));
+            Assert.That(sub.GetExecutor(), Is.Null);
+        });
+    }
+
+    [Test]
+    public void AChangeHandlerCanSetTheExecutorWhileAnotherThreadChangesTheSymbols()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = endpoint.GetFeed().CreateSubscription(typeof(Quote));
+        var executor = InPlaceExecutor.Create();
+        sub.SymbolsAdded += (_, _) =>
+        {
+            sub.SetExecutor(executor);
+            _ = sub.GetExecutor();
+        };
+
+        var adders = Enumerable.Range(0, 4)
+            .Select(i => Task.Run(() =>
+            {
+                for (var j = 0; j < 50; ++j)
+                {
+                    sub.AddSymbols($"S{i}-{j}");
+                }
+            }))
+            .ToArray();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Task.WaitAll(adders, Wait), Is.True, "The symbol changes must not deadlock");
+            Assert.That(sub.GetExecutor(), Is.SameAs(executor));
+        });
+    }
+
+    [Test]
     public void TheExecutorMembersOfADisposedSubscriptionThrowObjectDisposedException()
     {
         var sub = new DXFeedSubscription(typeof(Quote));
