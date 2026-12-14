@@ -8,18 +8,42 @@ The tag starts the `Release` workflow (`.github/workflows/release.yml`):
 1. the notes: the section of the version in `ReleaseNotes.md` (the workflow fails at the start if there is none);
 2. the build and the tests of the `CI` workflow on the tagged commit;
 3. the tools and the samples (self-contained zips of win-x64, linux-x64, osx-x64 and osx-arm64) and the NuGet package
-   `DxFeed.Graal.Net`, strong-named with the key of the repository secret `DXFEED_SNK_BASE64` (public key token
-   `776250f069ec9557`; without the secret only a draft builds, unsigned), with its symbol package
+   `DxFeed.Graal.Net`, strong-named with the key of the secret `DXFEED_SNK_BASE64` of the environment `release`
+   (public key token `776250f069ec9557`; without the secret only a draft builds, unsigned), with its symbol package
    `DxFeed.Graal.Net.X.Y.Z.snupkg` (the PDBs, with Source Link to the sources of the tagged commit);
 4. the GitHub release with the notes, these files, `SHA256SUMS` and the build provenance attestation
    (`gh attestation verify <file> --repo dxFeed/dxfeed-graal-net-api`);
-5. the package and its symbol package on nuget.org, checked against `SHA256SUMS` first, by Trusted Publishing (no stored API key: the policy
-   of the nuget.org owner `dxFeed` trusts this repository and `release.yml`; the repository secret `NUGET_USER` is the
-   nuget.org profile name of the user who created the policy);
+5. the package and its symbol package on nuget.org, checked against `SHA256SUMS` first, by Trusted Publishing (no
+   stored API key: the policy of the nuget.org owner `dxFeed` trusts this repository, `release.yml` and the environment
+   `release`; the secret `NUGET_USER` of the environment is the nuget.org profile name of the user who created the
+   policy);
 6. the documentation on GitHub Pages (https://dxfeed.github.io/dxfeed-graal-net-api/), deployed by the workflow.
 
+Steps 3 and 5 wait for an approval (see [Approval](#approval)).
+
 A failed job can be rerun from the run page of the workflow: the GitHub release is updated and nuget.org skips a
-package that is already published.
+package that is already published. A rerun of step 3 or 5 waits for an approval again.
+
+### Approval
+
+The jobs that read the secrets or publish the package run in the GitHub environment `release` (Settings →
+Environments). It holds the secrets `DXFEED_SNK_BASE64` and `NUGET_USER`, admits only the tags `v*.*.*`, and each of
+its jobs waits until a required reviewer of the environment approves it. The reviewers are the maintainers who
+release, listed in the settings of the environment; the one who pushed the tag may approve the run.
+
+1. `Publish Tools, Samples & NuGet Package` (step 3) waits after the notes and the CI: the approval gives the job the
+   signing key.
+2. `Publish to nuget.org` (step 5) waits after the GitHub release: check the release and its files before the
+   approval, since a package on nuget.org cannot be deleted, only unlisted. The GitHub release is published by then:
+   *Reject* stops the push to nuget.org and the documentation, but does not withdraw the GitHub release.
+
+To approve, open the run of the workflow, press *Review deployments*, tick `release` and press *Approve and deploy*;
+*Reject* fails the job. A job that is not approved within 30 days fails. The repository admins may also start a
+waiting job without the approval of a reviewer.
+
+Only the repository admins may push, move or delete a tag `v*`: the tag ruleset `release tags` of the repository
+rejects such pushes of anyone else, so the push of the tag by `scripts/release.py --push` and the deletion of the
+tag by `--cleanup` work for the admins only.
 
 `scripts/release.py` (Python 3: `python3 scripts/release.py ...`, `py -3` on Windows) prepares the release:
 
@@ -71,7 +95,9 @@ replaces its heading in `ReleaseNotes.md`, so the items added since then join th
 
 `vX.Y.Z-draftN` is a trial run of the release jobs: only the tag on the current commit, no commit, no change of the
 files. The GitHub release is a draft whose notes are the unreleased items and `release-notes/*.md`; the NuGet package
-and the documentation are not published. Remove the draft and its tag afterwards:
+and the documentation are not published. The draft waits for one approval, of `Publish Tools, Samples & NuGet
+Package`, and is signed like a release; its `Publish to nuget.org` runs in the environment `release-draft`, which has
+no secrets and no reviewers, and pushes nothing. Remove the draft and its tag afterwards:
 
 ```shell
 python3 scripts/release.py v3.1.0-draft1 --push
