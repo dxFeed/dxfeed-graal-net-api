@@ -7,7 +7,8 @@ name: Release
 # A pre-release (alpha, beta, pre, rc) is published to nuget.org, but its documentation is not deployed.
 # The jobs that read the secrets or publish the package run in the protected environment "release" (Settings >
 # Environments): its required reviewers approve the publish job (the signing key) and then the nuget job (the push to
-# nuget.org), each when it starts. The signing key and the nuget.org user are secrets of that environment only.
+# nuget.org), each when it starts. The signing key and the nuget.org user are secrets of that environment only. The
+# nuget job of a draft, which pushes nothing, runs in "release-draft" without reviewers.
 on:
   push:
     tags: [ 'v*.*.*' ]

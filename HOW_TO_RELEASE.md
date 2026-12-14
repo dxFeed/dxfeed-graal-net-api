@@ -34,13 +34,16 @@ release, listed in the settings of the environment; the one who pushed the tag m
 1. `Publish Tools, Samples & NuGet Package` (step 3) waits after the notes and the CI: the approval gives the job the
    signing key.
 2. `Publish to nuget.org` (step 5) waits after the GitHub release: check the release and its files before the
-   approval, since a package on nuget.org cannot be deleted, only unlisted.
+   approval, since a package on nuget.org cannot be deleted, only unlisted. The GitHub release is published by then:
+   *Reject* stops the push to nuget.org and the documentation, but does not withdraw the GitHub release.
 
 To approve, open the run of the workflow, press *Review deployments*, tick `release` and press *Approve and deploy*;
-*Reject* fails the job. A job that is not approved within 30 days fails.
+*Reject* fails the job. A job that is not approved within 30 days fails. The repository admins may also start a
+waiting job without the approval of a reviewer.
 
 Only the repository admins may push, move or delete a tag `v*`: the tag ruleset `release tags` of the repository
-rejects such pushes of anyone else, so `scripts/release.py --push` and `--cleanup` work for the admins only.
+rejects such pushes of anyone else, so the push of the tag by `scripts/release.py --push` and the deletion of the
+tag by `--cleanup` work for the admins only.
 
 `scripts/release.py` (Python 3: `python3 scripts/release.py ...`, `py -3` on Windows) prepares the release:
 
