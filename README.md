@@ -803,7 +803,9 @@ messages; the log of the native library on stderr is not filtered and may still 
 ### Subscriptions & Models
 
 - [x] [DXFeedSubscription](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.DXFeedSubscription.html)
-  is a subscription for a set of symbols and event types
+  is a subscription for a set of symbols and event types; `SetExecutor` gives one subscription its own
+  `InPlaceExecutor`, so that its listeners run on a thread of the application (a UI or game loop) inside
+  `ProcessAllPendingTasks`, while the other subscriptions of the endpoint keep its executor
 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener

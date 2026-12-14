@@ -15,6 +15,7 @@ using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Auth;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
+using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Native.Subscription;
 
@@ -427,6 +428,18 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
         UseNative(native => native.GetSymbols());
 
     /// <summary>
+    /// Gets a set of the subscribed symbols as the change events (<see cref="SymbolsAdded"/>,
+    /// <see cref="SymbolsRemoved"/>) report them: for a <see cref="DXFeedTimeSeriesSubscription"/> every symbol is
+    /// wrapped in a <see cref="TimeSeriesSubscriptionSymbol"/> with the
+    /// <see cref="DXFeedTimeSeriesSubscription.FromTime"/> of the subscription; for any other subscription the result
+    /// is the same as of <see cref="GetSymbols"/>. The result is a snapshot of the symbols at the time of the call.
+    /// </summary>
+    /// <returns>The collection of the decorated symbols.</returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    public ISet<object> GetDecoratedSymbols() =>
+        UseNative(native => native.GetDecoratedSymbols());
+
+    /// <summary>
     /// Changes the set of subscribed symbols so that it contains just the symbols from the specified collection.
     /// To conveniently set subscription for just one or few symbols you can use
     /// <see cref="SetSymbols(IEnumerable{object})"/>.
@@ -565,6 +578,55 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
     public void SetEventsBatchLimit(int eventsBatchLimit) =>
         UseNative(native => native.SetEventsBatchLimit(eventsBatchLimit));
+
+    /// <summary>
+    /// Returns the executor that was set with <see cref="SetExecutor"/>.
+    /// </summary>
+    /// <returns>
+    /// The executor, or <c>null</c> if none was set or it was reset: the event listeners are then called by the
+    /// executor of the endpoint of the attached feed, or, for a subscription that has an <see cref="EventQueue"/>, by
+    /// the polls of the queue.
+    /// </returns>
+    /// <exception cref="ObjectDisposedException">If the subscription is disposed.</exception>
+    public InPlaceExecutor? GetExecutor() =>
+        UseNative(native => native.GetExecutor());
+
+    /// <summary>
+    /// Sets the executor that calls the <see cref="DXFeedEventListener"/>s of this subscription, instead of the
+    /// executor of the endpoint (see <see cref="DXEndpoint.Builder.WithExecutor"/>). With an
+    /// <see cref="InPlaceExecutor"/> the listeners of this subscription run only when
+    /// <see cref="InPlaceExecutor.ProcessAllPendingTasks"/> is called, on the calling thread; the other subscriptions
+    /// of the endpoint are not affected.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The subscription keeps a reference to the executor until another executor is set or the subscription is
+    /// disposed. Do not dispose the executor while it is set: its pending notifications are not processed then. The
+    /// handlers of the change events (<see cref="SymbolsAdded"/> and others) are not called by the executor.
+    /// </para>
+    /// <para>
+    /// A subscription that has an <see cref="EventQueue"/> uses the executor of the queue for its whole life: this
+    /// method fails for it. In turn, an <see cref="EventQueue"/> cannot be created for a subscription that has an
+    /// executor.
+    /// </para>
+    /// </remarks>
+    /// <param name="executor">The executor, or <c>null</c> to use the executor of the endpoint again.</param>
+    /// <exception cref="ArgumentException">
+    /// If the executor has no native executor (it was not created by <see cref="InPlaceExecutor.Create"/>).
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">If the subscription or the executor is disposed.</exception>
+    /// <exception cref="JavaException">
+    /// With <c>java.lang.IllegalStateException</c> if the subscription has an <see cref="EventQueue"/>.
+    /// </exception>
+    public void SetExecutor(InPlaceExecutor? executor)
+    {
+        if (executor is { IsInvalid: true, IsClosed: false })
+        {
+            throw new ArgumentException("The executor has no native executor.", nameof(executor));
+        }
+
+        UseNative(native => native.SetExecutor(executor));
+    }
 
     /// <summary>
     /// Closes this subscription as <see cref="Close"/> does, raising <see cref="SubscriptionClosed"/> if it was not
