@@ -79,10 +79,11 @@ public static class Logging
     /// <see cref="SetLevel"/> is called.
     /// </para>
     /// <para>
-    /// The listener is called on the thread that logs, a thread of the native library or of the application, one
-    /// entry at a time: while it runs, the other threads that log wait. So it should return quickly and should not
-    /// block. A message logged by the listener itself, directly or through a call of the API, is dropped. An exception
-    /// of the listener is written to <see cref="Console.Error"/> by its type and frames and does not stop the log.
+    /// The listener is called on the thread that logs, a thread of the native library or of the application, and may
+    /// be called on several threads at once, so it must be thread-safe. A thread of the native library waits for it,
+    /// so it should return quickly and should not block. A message logged by the listener itself, directly or through
+    /// a call of the API, is dropped. An exception of the listener is written to <see cref="Console.Error"/> by its
+    /// type and frames and does not stop the log.
     /// </para>
     /// </summary>
     /// <param name="listener">The listener.</param>

@@ -34,8 +34,6 @@ internal static class Log
     /// </summary>
     public const string LoggerName = "DxFeed.Graal.Net";
 
-    private static readonly object DeliverLock = new();
-
     [ThreadStatic]
     private static bool delivering;
 
@@ -117,9 +115,11 @@ internal static class Log
     }
 
     /// <summary>
-    /// Gives an entry to the listener, one entry at a time. An exception of the listener is written to
+    /// Gives an entry to the listener on the calling thread. An exception of the listener is written to
     /// <see cref="Console.Error"/> by its type and frames; an entry that the listener itself logs, directly or through
-    /// the library, is dropped, so that the listener is not entered again on its thread.
+    /// the library, is dropped, so that the listener is not entered again on its thread. No lock is held while the
+    /// listener runs: a native thread calls it while it holds the logging lock of the native library, and a lock here
+    /// could deadlock with a listener that calls the API on another thread.
     /// </summary>
     /// <param name="target">The listener.</param>
     /// <param name="entry">The entry.</param>
@@ -130,21 +130,18 @@ internal static class Log
             return;
         }
 
-        lock (DeliverLock)
+        delivering = true;
+        try
         {
-            delivering = true;
-            try
-            {
-                target(entry);
-            }
-            catch (Exception e)
-            {
-                WriteToConsole("Exception in the logging listener", e);
-            }
-            finally
-            {
-                delivering = false;
-            }
+            target(entry);
+        }
+        catch (Exception e)
+        {
+            WriteToConsole("Exception in the logging listener", e);
+        }
+        finally
+        {
+            delivering = false;
         }
     }
 
@@ -202,15 +199,23 @@ internal static class Log
         {
             if (text.StartsWith(header, StringComparison.Ordinal))
             {
-                // The class name has no spaces; a message follows it after ": ".
-                var end = text.IndexOf(' ', header.Length);
-                var className = end < 0 ? text : text.Substring(0, end).TrimEnd(':');
-                return line.Substring(0, line.Length - text.Length) + className;
+                // Only the class name is kept: it ends at the first character that a class name cannot have,
+                // such as the ": " before the message.
+                var end = header.Length;
+                while (end < text.Length && IsClassNameChar(text[end]))
+                {
+                    end++;
+                }
+
+                return line.Substring(0, line.Length - text.Length) + text.Substring(0, end);
             }
         }
 
         return null;
     }
+
+    private static bool IsClassNameChar(char c) =>
+        char.IsLetterOrDigit(c) || c == '.' || c == '$' || c == '_';
 
     private static void WriteToConsole(string phrase, Exception? e)
     {

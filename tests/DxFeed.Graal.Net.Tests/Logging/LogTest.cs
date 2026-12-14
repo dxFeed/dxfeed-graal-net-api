@@ -147,30 +147,56 @@ public class LogTest
     }
 
     [Test]
-    public void TheListenerIsCalledOneEntryAtATime()
+    public void MessageAtTheLevelIsDelivered()
     {
-        var inside = 0;
-        var overlapped = false;
-        var count = 0;
-        Log.Listener = _ =>
-        {
-            if (Interlocked.Increment(ref inside) > 1)
-            {
-                overlapped = true;
-            }
+        var entries = new List<LogEntry>();
+        Log.Listener = entries.Add;
 
-            Thread.SpinWait(1000);
-            Interlocked.Decrement(ref inside);
-            Interlocked.Increment(ref count);
-        };
+        Log.Level = LoggingLevel.Warn;
+        Log.Warn("A warning at the level");
+        Log.Level = LoggingLevel.Error;
+        Log.Error("An error at the level", Thrown(new InvalidOperationException(Secret)));
+        Log.Warn("A warning below the level");
+
+        Assert.That(entries.Select(e => e.Message), Is.EqualTo(new[] { "A warning at the level", "An error at the level" }));
+    }
+
+    [Test]
+    public void TheListenerGetsEveryEntryOfConcurrentThreads()
+    {
+        var count = 0;
+        Log.Listener = _ => Interlocked.Increment(ref count);
 
         Parallel.For(0, 200, i => Log.Warn("Parallel"));
 
-        Assert.Multiple(() =>
+        Assert.That(count, Is.EqualTo(200));
+    }
+
+    [Test]
+    public void JavaFramesKeepTheClassNamesOfTheCausesAndDropTheirMessages()
+    {
+        var stackTrace = string.Join(
+            "\r\n",
+            $"second line of the message {Secret}",
+            $"at com.example.NoTab.line({Secret})",
+            "\tat com.example.Ipf.download(Ipf.java:10)",
+            $"\tSuppressed: java.lang.IllegalStateException: {Secret}",
+            "\t\tat com.example.Close.close(Close.java:5)",
+            "Caused by: java.io.EOFException",
+            $"Caused by: com.example.Custom$Error:{Secret}",
+            "\t... 3 more");
+
+        var frames = Log.JavaFrames(stackTrace);
+
+        Assert.That(frames.Split(new[] { Environment.NewLine }, StringSplitOptions.None), Is.EqualTo(new[]
         {
-            Assert.That(overlapped, Is.False);
-            Assert.That(count, Is.EqualTo(200));
-        });
+            "\tat com.example.Ipf.download(Ipf.java:10)",
+            "\tSuppressed: java.lang.IllegalStateException",
+            "\t\tat com.example.Close.close(Close.java:5)",
+            "Caused by: java.io.EOFException",
+            "Caused by: com.example.Custom$Error",
+            "\t... 3 more",
+        }));
     }
 
     private static Exception Thrown(Exception e)

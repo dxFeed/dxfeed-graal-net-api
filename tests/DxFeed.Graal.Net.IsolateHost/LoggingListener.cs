@@ -14,7 +14,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// Sets the listener of <see cref="Logging.SetListener"/>, which is set once per process, so the scenario runs in
 /// this child process. The listener throws on its first entry. Then the scenario sets a second listener, connects to
 /// a closed local port with credentials in the address (the native library logs the failed connection) and publishes
-/// an event to a listener of a subscription that throws (the library logs the exception). It prints
+/// an event to a listener of a subscription that throws (the library logs the exception); with the level
+/// <see cref="LoggingLevel.Off"/> a second such event gives no entry. It prints
 /// <c>key=value</c> lines and every entry; the exit code is 0 when the scenario ran to the end.
 /// </summary>
 internal static class LoggingListener
@@ -50,6 +51,7 @@ internal static class LoggingListener
             entries.Enqueue(entry);
         });
         Logging.SetLevel(LoggingLevel.Debug);
+        Logging.SetErrLevel(LoggingLevel.Off);
 
         try
         {
@@ -70,10 +72,23 @@ internal static class LoggingListener
         using (var hub = DXEndpoint.Create(DXEndpoint.Role.LocalHub))
         {
             using var subscription = hub.GetFeed().CreateSubscription(typeof(Quote));
-            subscription.AddEventListener(_ => throw new InvalidOperationException(Secret));
+            var thrown = 0;
+            subscription.AddEventListener(_ =>
+            {
+                Interlocked.Increment(ref thrown);
+                throw new InvalidOperationException(Secret);
+            });
             subscription.AddSymbols("AAPL");
             hub.GetPublisher().PublishEvents(new Quote("AAPL") { BidPrice = 1 });
             Wait(() => entries.Any(e => !IsNative(e)));
+
+            Logging.SetLevel(LoggingLevel.Off);
+            var libraryBefore = entries.Count(e => !IsNative(e));
+            hub.GetPublisher().PublishEvents(new Quote("AAPL") { BidPrice = 2 });
+            Wait(() => Volatile.Read(ref thrown) >= 2);
+            Thread.Sleep(500); // The entry, if any, is written after the listener throws.
+            Console.WriteLine($"thrownAfterOff={Volatile.Read(ref thrown) >= 2}");
+            Console.WriteLine($"libraryEntriesAfterOff={entries.Count(e => !IsNative(e)) - libraryBefore}");
         }
 
         foreach (var entry in entries)

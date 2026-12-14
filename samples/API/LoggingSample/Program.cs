@@ -43,7 +43,8 @@ Example:
         var level = args.Length > 2 ? Enum.Parse<LoggingLevel>(args[2], true) : LoggingLevel.Info;
 
         // Set the listener before the first use of the API, so that the messages of the start reach it too.
-        // It is called on the thread that logs, one entry at a time: it should return quickly.
+        // It is called on the thread that logs, maybe on several threads at once: it should be thread-safe and return
+        // quickly.
         Logging.SetListener(entry => Console.WriteLine($"[log] {entry}"));
         Logging.SetLevel(level);
 

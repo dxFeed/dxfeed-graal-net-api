@@ -474,8 +474,8 @@ Logging.SetLevel(LoggingLevel.Warn);
   a token or a password, and the texts of the native library pass the credential masker of the library: the user
   information of an address and the values of keys such as `login`, `password` or `token` become `****`.
 - The listener cannot be removed or replaced: a second `SetListener` throws `InvalidOperationException`.
-- The listener runs on the thread that logs, one entry at a time, while the other threads that log wait: it should
-  return quickly. A message that the listener itself logs is dropped; its exception is written to `Console.Error` by
+- The listener runs on the thread that logs and may run on several threads at once: it must be thread-safe and
+  should return quickly. A message that the listener itself logs is dropped; its exception is written to `Console.Error` by
   its type and does not stop the log.
 - To pass the entries to `Microsoft.Extensions.Logging`, map the level and write the entry to an `ILogger`:
 
