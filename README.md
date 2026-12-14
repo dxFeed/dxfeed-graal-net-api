@@ -840,7 +840,9 @@ messages; the log of the native library on stderr is not filtered and may still 
   `ProcessAllPendingTasks`, while the other subscriptions of the endpoint keep its executor
 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
-  lets a thread of the application poll the events of a subscription instead of receiving them in a listener
+  lets a thread of the application poll the events of a subscription instead of receiving them in a listener;
+  a shared queue (`EventQueue.CreateShared`, `Attach`, `PollTagged`) serves several subscriptions on one thread and
+  gives each event with the tag of its subscription
 
 - [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
   builds the order book of a symbol from its composite, regional, aggregate and individual orders
