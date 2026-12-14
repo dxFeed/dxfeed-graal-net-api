@@ -21,6 +21,17 @@ public class IndexedEventModelTest
 {
     private const string Symbol = "INDEX-TEST";
 
+    /// <summary>
+    /// The time a delivery thread needs to reach the lock of the model. A thread that waits for the private lock cannot
+    /// be observed; a later delivery makes the test check less, not fail.
+    /// </summary>
+    private static readonly TimeSpan DeliveryReachesTheLock = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// How long a handler holds its call, so that the dispose comes during the call.
+    /// </summary>
+    private static readonly TimeSpan HeldCall = TimeSpan.FromMilliseconds(300);
+
     private InPlaceExecutor _executor = null!;
     private DXEndpoint _endpoint = null!;
     private DXPublisher _publisher = null!;
@@ -511,7 +522,7 @@ public class IndexedEventModelTest
 
             delivery = new Thread(() => Publish(2, 2.0, 0));
             delivery.Start();
-            Thread.Sleep(500); // let the delivery reach the lock of the model
+            Thread.Sleep(DeliveryReachesTheLock);
             _model.Dispose();
         };
         var setter = Task.Run(() => _model.SizeLimit = 0);
@@ -676,7 +687,7 @@ public class IndexedEventModelTest
         _model.EventsChanged += (_, _) =>
         {
             started.Set();
-            Thread.Sleep(300);
+            Thread.Sleep(HeldCall);
             Volatile.Write(ref finished, true);
         };
         var delivery = Task.Run(() => Publish(1, 1.0, 0));
