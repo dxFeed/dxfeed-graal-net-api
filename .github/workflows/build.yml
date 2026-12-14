@@ -55,6 +55,13 @@ jobs:
       - name: Build Project
         run: dotnet build -c Release --no-restore
 
+      # The benchmarks are not in the solution and CI does not run them (shared runners are too noisy to compare
+      # numbers); building them keeps them compiling as the internals they use change.
+      - name: Build Benchmarks
+        run: |
+          dotnet restore tests/DxFeed.Graal.Net.Benchmarks --locked-mode
+          dotnet build tests/DxFeed.Graal.Net.Benchmarks -c Release --no-restore
+
       - name: Test Project
         run: dotnet test --configuration Release --no-build --verbosity normal --logger:"console;verbosity=normal"
 
