@@ -41,8 +41,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        BuyTable.Source = orders.BuyOrders;
-        SellTable.Source = orders.SellOrders;
+        BuyTable.ItemsSource = orders.BuyOrders;
+        SellTable.ItemsSource = orders.SellOrders;
 
         builder = MarketDepthModel<Order>.NewBuilder()
             .WithFeed(DXFeed.GetInstance());

@@ -40,8 +40,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        BuyTable.Source = _priceLevels.BuyPriceLevels;
-        SellTable.Source = _priceLevels.SellPriceLevels;
+        BuyTable.ItemsSource = _priceLevels.BuyPriceLevels;
+        SellTable.ItemsSource = _priceLevels.SellPriceLevels;
 
         _builder = PriceLevelBook<Order>.NewBuilder()
             .WithFeed(DXFeed.GetInstance());

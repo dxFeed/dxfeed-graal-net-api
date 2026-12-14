@@ -2,12 +2,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:market="clr-namespace:DxFeed.Graal.Net.Events.Market;assembly=DxFeed.Graal.Net"
+        xmlns:local="clr-namespace:MarketDepthModelSample"
         WindowStartupLocation="CenterScreen"
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
         x:Class="MarketDepthModelSample.MainWindow"
         Title="MarketDepthModelSample"
-        x:DataType="market:Order"
+        x:DataType="local:OrderRow"
         x:CompileBindings="True"
         x:Name="Main">
 
@@ -64,13 +64,26 @@
             </Grid.RowDefinitions>
 
             <TextBlock Text="Buy" FontSize="12" FontWeight="Bold" Margin="5" Grid.Row="0" />
-            <TreeDataGrid x:Name="BuyTable" Margin="1"
-                          FontSize="12"
-                          BorderThickness="1" BorderBrush="Gray"
-                          CanUserSortColumns="False"
-                          ClipToBounds="True"
-                          VerticalAlignment="Stretch"
-                          Grid.Row="1" />
+            <DataGrid x:Name="BuyTable" Margin="1"
+                      FontSize="12"
+                      BorderThickness="1" BorderBrush="Gray"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" RowHeight="24"
+                      ClipToBounds="True"
+                      VerticalAlignment="Stretch"
+                      Grid.Row="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="№" Binding="{Binding Number}" />
+                    <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" />
+                    <DataGridTextColumn Header="DateTime" Binding="{Binding DateTime}" />
+                    <DataGridTextColumn Header="EX" Binding="{Binding Exchange}" />
+                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" />
+                    <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" />
+                    <DataGridTextColumn Header="MM" Binding="{Binding MarketMaker}" />
+                    <DataGridTextColumn Header="Price" Binding="{Binding Price}" />
+                    <DataGridTextColumn Header="Size" Binding="{Binding Size}" />
+                </DataGrid.Columns>
+            </DataGrid>
         </Grid>
 
         <Grid Grid.Row="1" Grid.Column="1">
@@ -81,13 +94,26 @@
             </Grid.RowDefinitions>
 
             <TextBlock Text="Sell" FontSize="12" FontWeight="Bold" Margin="5" Grid.Row="0" />
-            <TreeDataGrid x:Name="SellTable" Margin="1"
-                          FontSize="12"
-                          BorderThickness="1" BorderBrush="Gray"
-                          CanUserSortColumns="False"
-                          ClipToBounds="True"
-                          VerticalAlignment="Stretch"
-                          Grid.Row="1" />
+            <DataGrid x:Name="SellTable" Margin="1"
+                      FontSize="12"
+                      BorderThickness="1" BorderBrush="Gray"
+                      IsReadOnly="True" CanUserSortColumns="False" CanUserReorderColumns="False"
+                      GridLinesVisibility="Horizontal" RowHeight="24"
+                      ClipToBounds="True"
+                      VerticalAlignment="Stretch"
+                      Grid.Row="1">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="№" Binding="{Binding Number}" />
+                    <DataGridTextColumn Header="Symbol" Binding="{Binding Symbol}" />
+                    <DataGridTextColumn Header="DateTime" Binding="{Binding DateTime}" />
+                    <DataGridTextColumn Header="EX" Binding="{Binding Exchange}" />
+                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" />
+                    <DataGridTextColumn Header="Scope" Binding="{Binding Scope}" />
+                    <DataGridTextColumn Header="MM" Binding="{Binding MarketMaker}" />
+                    <DataGridTextColumn Header="Price" Binding="{Binding Price}" />
+                    <DataGridTextColumn Header="Size" Binding="{Binding Size}" />
+                </DataGrid.Columns>
+            </DataGrid>
 
         </Grid>
 
