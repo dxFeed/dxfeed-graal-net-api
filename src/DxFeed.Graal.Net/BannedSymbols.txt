@@ -1,0 +1,1 @@
+T:System.Console;The library writes through DxFeed.Graal.Net.Utils.Log, which a logging listener can take over

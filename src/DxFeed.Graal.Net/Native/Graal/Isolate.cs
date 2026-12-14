@@ -8,6 +8,7 @@ using System;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Glossary;
+using DxFeed.Graal.Net.Utils;
 using Microsoft.Extensions.Configuration;
 
 namespace DxFeed.Graal.Net.Native.Graal;
@@ -226,8 +227,7 @@ internal sealed class Isolate
         }
         catch (Exception e)
         {
-            Console.Error.WriteLine(
-                $"Exception in Isolate when setting the creating thread to detach on exit: {e.GetType().FullName}");
+            Log.Error("Exception in Isolate when setting the creating thread to detach on exit", e);
         }
 
         var propsFile = Environment.GetEnvironmentVariable($"{ENV_PREFIX}{DXFEED_SYSTEM_PROPERTIES}")

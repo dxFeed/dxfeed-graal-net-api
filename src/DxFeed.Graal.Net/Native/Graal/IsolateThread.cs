@@ -264,8 +264,7 @@ internal sealed class IsolateThread
         }
         catch (Exception e)
         {
-            // ToDo Add a log entry.
-            Console.Error.WriteLine($"Exception in IsolateThread when detaching thread: {e}");
+            Log.Error("Exception in IsolateThread when detaching thread", e);
         }
     }
 

@@ -35,6 +35,7 @@ public class LoggingListenerTest
             Assert.That(stdout, Does.Contain("Starting ClientSocketConnector to 127.0.0.1:1"), output);
             Assert.That(stdout, Does.Contain("libraryException=System.InvalidOperationException"), output);
             Assert.That(stdout, Does.Contain("libraryLevel=Error"), output);
+            Assert.That(stdout, Does.Contain("stateListenerException=System.InvalidOperationException"), output);
             Assert.That(stdout, Does.Contain("thrownAfterOff=True"), output);
             Assert.That(stdout, Does.Contain("libraryEntriesAfterOff=0"), output);
             Assert.That(stdout, Does.Contain("secretSeen=False"), output);

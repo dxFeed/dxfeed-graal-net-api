@@ -29,6 +29,12 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <!-- The library writes through its log (Utils/Log.cs), never to the console directly: BannedSymbols.txt. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <AdditionalFiles Include="BannedSymbols.txt" />
     <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.15" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Ini" Version="10.0.15" />

@@ -52,8 +52,8 @@ namespace DxFeed.Graal.Net.Auth;
 /// </description></item>
 /// </list>
 /// An exception thrown by the callback or the provider fails the request. The failure message sent to the native
-/// library and the line written to <see cref="Console.Error"/> carry the type name of the exception, never its message,
-/// which may hold a token.
+/// library and the entry written to the log (<see cref="Logging"/>) carry the type name of the exception, never its
+/// message, which may hold a token.
 /// <br/>
 /// A failed request, or one that nobody answers, leaves its connection without data until the server closes it (an
 /// unauthorized connection is closed after the authentication timeout of the server, 5 minutes by default) and the

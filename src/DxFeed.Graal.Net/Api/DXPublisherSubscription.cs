@@ -43,7 +43,7 @@ namespace DxFeed.Graal.Net.Api;
 /// a notification of a change. A handler may publish events. Do not block in a handler.
 /// </para>
 /// <para>
-/// An exception thrown by a handler is written to <see cref="Console.Error"/> and does not stop other handlers.
+/// An exception thrown by a handler is written to the log (<see cref="Logging"/>) and does not stop other handlers.
 /// Adding a handler to a closed subscription does nothing. Adding the same handler twice invokes it twice;
 /// <c>-=</c> removes one of them. A removed handler is not invoked by the notifications that start after <c>-=</c>
 /// returns; a notification already in progress on another thread may still reach it.

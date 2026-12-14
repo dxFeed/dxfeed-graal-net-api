@@ -191,7 +191,8 @@ public class DXEndpointConnectorListenerTest
             WaitFor(calls, c => c.State != MessageConnectorState.Connected);
         });
 
-        Assert.That(error, Does.Contain("listener failure"));
+        Assert.That(error, Does.Contain("Exception in a message connector listener: System.InvalidOperationException"));
+        Assert.That(error, Does.Not.Contain("listener failure"), "The message of the exception is not printed");
     }
 
     [Test]
@@ -225,7 +226,8 @@ public class DXEndpointConnectorListenerTest
             WaitFor(calls, c => c.State == MessageConnectorState.Connected);
         });
 
-        Assert.That(error, Does.Contain("snapshot failure"));
+        Assert.That(error, Does.Contain("Exception in a message connector listener: System.InvalidOperationException"));
+        Assert.That(error, Does.Not.Contain("snapshot failure"), "The message of the exception is not printed");
     }
 
     [TestCase(false)]

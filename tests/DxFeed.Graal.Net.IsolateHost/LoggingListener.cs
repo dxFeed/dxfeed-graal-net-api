@@ -13,7 +13,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// <summary>
 /// Sets the listener of <see cref="Logging.SetListener"/>, which is set once per process, so the scenario runs in
 /// this child process. The listener throws on its first entry. Then the scenario sets a second listener, connects to
-/// a closed local port with credentials in the address (the native library logs the failed connection) and publishes
+/// a closed local port with credentials in the address (the native library logs the failed connection, and the library
+/// logs the exception of a state change listener of the endpoint) and publishes
 /// an event to a listener of a subscription that throws (the library logs the exception); with the level
 /// <see cref="LoggingLevel.Off"/> a second such event gives no entry. It prints
 /// <c>key=value</c> lines and every entry; the exit code is 0 when the scenario ran to the end.
@@ -65,8 +66,9 @@ internal static class LoggingListener
 
         using (var endpoint = DXEndpoint.Create(DXEndpoint.Role.Feed))
         {
+            endpoint.AddStateChangeListener((_, _) => throw new InvalidOperationException(Secret));
             endpoint.Connect($"127.0.0.1:1[user=reader,password={Secret}]");
-            Wait(() => entries.Any(IsNative));
+            Wait(() => entries.Any(IsNative) && entries.Any(IsStateListener));
         }
 
         using (var hub = DXEndpoint.Create(DXEndpoint.Role.LocalHub))
@@ -80,7 +82,7 @@ internal static class LoggingListener
             });
             subscription.AddSymbols("AAPL");
             hub.GetPublisher().PublishEvents(new Quote("AAPL") { BidPrice = 1 });
-            Wait(() => entries.Any(e => !IsNative(e)));
+            Wait(() => entries.Any(IsSubscriptionListener));
 
             Logging.SetLevel(LoggingLevel.Off);
             var libraryBefore = entries.Count(e => !IsNative(e));
@@ -96,7 +98,8 @@ internal static class LoggingListener
             Console.WriteLine($"entry: {entry}");
         }
 
-        var library = entries.FirstOrDefault(e => !IsNative(e));
+        var library = entries.FirstOrDefault(IsSubscriptionListener);
+        Console.WriteLine($"stateListenerException={entries.FirstOrDefault(IsStateListener)?.ExceptionClassName}");
         Console.WriteLine($"nativeEntries={entries.Count(IsNative)}");
         Console.WriteLine($"libraryException={library?.ExceptionClassName}");
         Console.WriteLine($"libraryLevel={library?.Level}");
@@ -106,6 +109,12 @@ internal static class LoggingListener
 
     private static bool IsNative(LogEntry entry) =>
         entry.LoggerName != Logging.LibraryLoggerName;
+
+    private static bool IsStateListener(LogEntry entry) =>
+        !IsNative(entry) && entry.Message.Contains("StateChangeListener");
+
+    private static bool IsSubscriptionListener(LogEntry entry) =>
+        !IsNative(entry) && !IsStateListener(entry);
 
     private static void Wait(Func<bool> condition)
     {

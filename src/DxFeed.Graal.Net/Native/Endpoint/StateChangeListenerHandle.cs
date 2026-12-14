@@ -8,6 +8,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Api.DXEndpoint;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -39,8 +40,7 @@ internal sealed class StateChangeListenerHandle : JavaHandle
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in user {nameof(StateChangeListener)}. {e}");
+            Log.Error($"Exception in user {nameof(StateChangeListener)}", e);
         }
     }
 

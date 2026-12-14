@@ -14,6 +14,7 @@ using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Native.Graal;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Native.SymbolMappers;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Subscription;
 
@@ -317,8 +318,7 @@ internal sealed unsafe class SubscriptionNative : IDisposable
         }
         catch (Exception e)
         {
-            // ToDo Add a log entry.
-            Console.Error.WriteLine($"Exception in {nameof(GetType)} when releasing resource: {e}");
+            Log.Error($"Exception in {nameof(GetType)} when releasing resource", e);
         }
     }
 

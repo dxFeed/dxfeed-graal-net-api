@@ -8,6 +8,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using DxFeed.Graal.Net.Api.Osub;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Subscription;
 
@@ -346,8 +347,7 @@ internal sealed class ChangeListenerRegistry
             }
             catch (Exception e)
             {
-                // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when a subscription change listener is released: {e}");
+                Log.Error("Exception when a subscription change listener is released", e);
             }
         }
     }

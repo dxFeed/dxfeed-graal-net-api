@@ -76,8 +76,8 @@ public sealed class OnDemandService : INotifyPropertyChanged
     /// handler must be quick.
     /// </para>
     /// <para>
-    /// An exception thrown by a handler is written to <see cref="Console.Error"/> (its type and stack frames, never a
-    /// message) and does not stop other handlers. A handler may add and remove handlers. No handler is invoked after the endpoint is
+    /// An exception thrown by a handler is written to the log (<see cref="Logging"/>) by its type and stack frames,
+    /// never a message, and does not stop other handlers. A handler may add and remove handlers. No handler is invoked after the endpoint is
     /// closed. While the event has handlers, the endpoint references this service and its handlers.
     /// </para>
     /// </remarks>
