@@ -9,6 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Ipf.Live;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Ipf.Live.InstrumentProfileConnection;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -47,22 +48,7 @@ internal sealed class InstrumentProfileConnectionStateListenerHandle : JavaHandl
         }
         catch (Exception e)
         {
-            ReportException(e);
-        }
-    }
-
-    private static void ReportException(Exception e)
-    {
-        try
-        {
-            // ToDo Add log entry. The message of the exception is not printed: it may carry data of the application.
-            Console.Error.WriteLine(
-                $"Exception in user {nameof(InstrumentProfileConnection)}.{nameof(StateChangeListener)}: " +
-                $"{e.GetType().FullName}{Environment.NewLine}{e.StackTrace}");
-        }
-        catch (Exception)
-        {
-            // Nothing may leave the native callback, not even a failure to write to the standard error.
+            Log.Error($"Exception in user {nameof(InstrumentProfileConnection)}.{nameof(StateChangeListener)}", e);
         }
     }
 
