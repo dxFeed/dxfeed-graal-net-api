@@ -53,8 +53,8 @@ public class InstrumentProfileCollector
     /// Adds listener that is notified about any updates in the set of instrument profiles.
     /// If a set of instrument profiles is not empty, then this listener will be immediately notified.
     /// The registrations of a listener are kept apart per collector. A listener added twice to one collector is
-    /// notified twice, until it is removed twice. An exception thrown by the listener is caught and printed to
-    /// the standard error; later updates still notify the listener.
+    /// notified twice, until it is removed twice. An exception thrown by the listener is caught and logged by its
+    /// type and stack trace (see <see cref="Logging"/>); later updates still notify the listener.
     /// </summary>
     /// <param name="listener">The profile update listener.</param>
     /// <exception cref="System.ArgumentNullException">If the listener is <c>null</c>.</exception>

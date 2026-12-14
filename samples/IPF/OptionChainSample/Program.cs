@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using DxFeed.Graal.Net.Api;
@@ -16,7 +17,7 @@ namespace DxFeed.Graal.Net.Samples;
 /// A simple sample that shows how to build option chains, and prints quotes for nearby option strikes.
 /// </summary>
 [SuppressMessage("ReSharper", "MethodSupportsCancellation")]
-internal abstract class Program
+internal abstract partial class Program
 {
     public static async Task Main(string[] args)
     {
@@ -48,7 +49,7 @@ internal abstract class Program
         var price = trade.Price;
         Console.WriteLine($"Price of {argSymbol} is {price.ToString(CultureInfo.InvariantCulture)}");
 
-        Console.WriteLine($"Reading instruments from {argIpfFile} ...");
+        Console.WriteLine($"Reading instruments from {HideUserInfo(argIpfFile)} ...");
         var instruments = new InstrumentProfileReader().ReadFromFile(argIpfFile).ToList();
 
         Console.WriteLine("Building option chains ...");
@@ -109,4 +110,13 @@ internal abstract class Program
             }
         }
     }
+
+    // An IPF address may carry a user and a password ("https://user:password@host/profiles.ipf.zip"):
+    // prints the address with them hidden.
+    private static string HideUserInfo(string address) =>
+        UserInfoRegex().Replace(address, "$1****@");
+
+    // The user information goes from "://" to the last "@" before the path.
+    [GeneratedRegex(@"(://)[^/\[\]\s]+@")]
+    private static partial Regex UserInfoRegex();
 }

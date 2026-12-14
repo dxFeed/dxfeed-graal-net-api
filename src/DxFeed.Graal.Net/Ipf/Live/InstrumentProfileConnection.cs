@@ -148,8 +148,8 @@ public class InstrumentProfileConnection
     /// thread of the connection for the transitions up to <see cref="State.Completed"/>, and on the thread that calls
     /// <see cref="Close"/> for the transition to <see cref="State.Closed"/>. It must return quickly and must not wait
     /// for another thread that uses this connection. A listener added twice is notified twice, until it is removed
-    /// twice. An exception thrown by the listener is caught and printed to the standard error; later changes still
-    /// notify the listener.
+    /// twice. An exception thrown by the listener is caught and logged by its type and stack trace (see
+    /// <see cref="Logging"/>); later changes still notify the listener.
     /// <br/>
     /// <see cref="Close"/> removes all the listeners after they are notified about the transition to
     /// <see cref="State.Closed"/>; a listener added after <see cref="Close"/> is ignored, since the state does not
