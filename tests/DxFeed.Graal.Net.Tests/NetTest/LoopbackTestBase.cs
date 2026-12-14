@@ -9,6 +9,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DxFeed.Graal.Net.Api;
+using DxFeed.Graal.Net.Api.Osub;
+using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Tools.NetTest;
 
 namespace DxFeed.Graal.Net.Tests.NetTest;
@@ -19,6 +21,11 @@ namespace DxFeed.Graal.Net.Tests.NetTest;
 /// </summary>
 public abstract class LoopbackTestBase
 {
+    /// <summary>
+    /// The number of symbols of the producer and of the consumer.
+    /// </summary>
+    protected const int Symbols = 100;
+
     protected static readonly JsonElement Schema = NetTestKit.Json("nettest-summary.schema.json");
     protected static readonly JsonElement Regexes = NetTestKit.Json("regexes.json").GetProperty("regexes");
 
@@ -89,41 +96,59 @@ public abstract class LoopbackTestBase
         string[] consumerExtra,
         string[]? producerExtra = null)
     {
-        var port = TestNetwork.GetFreePort();
-        var producerArgs = new[] { "p", ":" + port, "-S", "100", "-r", "*/1k", "--batch", "10", "--duration", "3s", "-s", "1s", "-n", "prod", "--warmup", "1s", "--event", eventType }
-            .Concat(producerExtra ?? Array.Empty<string>()).ToArray();
-        var consumerArgs = new[] { "c", "127.0.0.1:" + port, "-S", "100", "--duration", "6s", "-s", "1s", "-n", "cons", "--warmup", "1s", "--event", eventType }
-            .Concat(consumerExtra).ToArray();
         var at = Array.IndexOf(consumerExtra, "-C");
         var consumers = at >= 0 ? int.Parse(consumerExtra[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 1;
+        var type = eventType switch
+        {
+            "Trade" => typeof(Trade),
+            "Quote" => typeof(Quote),
+            "TimeAndSale" => typeof(TimeAndSale),
+            _ => throw new ArgumentOutOfRangeException(nameof(eventType), eventType, "not an event type of NetTest"),
+        };
+        var symbols = Symbols.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        Outcome produced;
         Task<Outcome>? consumerTask = null;
         var connectMs = 0L;
-
-        // The producer publishes only what is subscribed, so the consumer starts once the sockets are bound, and the
-        // first batch waits until it is connected and its subscription has had time to arrive.
-        //
-        // Each side counts its duration from its own start: the consumer from its connect call, the producer from its
-        // first batch. The consumer has to outlive the producer and receive its last records, so it runs 3 s longer
-        // than the producer publishes: 0.7 s go to the wait below, the rest to the connection and the last records
-        // (with 1.3 s, a stall of the connection or of the delivery in a loaded full run could cut the last ones off).
-        var hooks = new NetTestRunHooks
+        for (var attempt = 1; ; ++attempt)
         {
-            BeforeGenerators = endpoints =>
-            {
-                var connecting = System.Diagnostics.Stopwatch.StartNew();
-                consumerTask = Task.Run(() => Run(consumerArgs));
-                var deadline = DateTime.UtcNow.AddSeconds(30);
-                while (endpoints.Sum(e => e.GetConnectors().Sum(c => c.ConnectionCount)) < consumers)
-                {
-                    Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "the consumer did not connect");
-                    Thread.Sleep(20);
-                }
+            var port = TestNetwork.GetFreePort();
+            var producerArgs = new[] { "p", ":" + port, "-S", symbols, "-r", "*/1k", "--batch", "10", "--duration", "3s", "-s", "1s", "-n", "prod", "--warmup", "1s", "--event", eventType }
+                .Concat(producerExtra ?? Array.Empty<string>()).ToArray();
+            var consumerArgs = new[] { "c", "127.0.0.1:" + port, "-S", symbols, "--duration", "6s", "-s", "1s", "-n", "cons", "--warmup", "1s", "--event", eventType }
+                .Concat(consumerExtra).ToArray();
 
-                connectMs = connecting.ElapsedMilliseconds;
-                Thread.Sleep(700);
-            },
-        };
-        var produced = Run(hooks, producerArgs);
+            // The producer publishes only what is subscribed, so the consumer starts once the sockets are bound, and
+            // the first batch waits until it is connected and its subscription has arrived at the producer.
+            //
+            // Each side counts its duration from its own start: the consumer from its connect call, the producer from
+            // its first batch. The consumer has to outlive the producer and receive its last records, so it runs 3 s
+            // longer than the producer publishes: the time goes to the connection, the subscription and the last
+            // records (with 1.3 s, a stall of the connection or of the delivery in a loaded full run could cut the
+            // last ones off).
+            var hooks = new NetTestRunHooks
+            {
+                BeforeGenerators = endpoints =>
+                {
+                    var connecting = System.Diagnostics.Stopwatch.StartNew();
+                    consumerTask = Task.Run(() => Run(consumerArgs));
+                    TestWait.Until(
+                        () => endpoints.Sum(e => e.GetConnectors().Sum(c => c.ConnectionCount)) >= consumers,
+                        "the consumer connected");
+                    connectMs = connecting.ElapsedMilliseconds;
+                    AwaitSubscription(endpoints, type);
+                },
+            };
+            produced = Run(hooks, producerArgs);
+
+            // The port is chosen before the producer binds it, so another process can take it in between: then the
+            // producer fails before it starts the consumer, and the run is repeated with another port.
+            if (consumerTask != null || attempt == 3 || !produced.Stderr.Contains("is the port already in use?"))
+            {
+                break;
+            }
+        }
+
+        Assert.That(consumerTask, Is.Not.Null, "the producer started the consumer: " + produced.Stderr);
         Assert.That(consumerTask!.Wait(TimeSpan.FromSeconds(60)), Is.True);
         var consumer = consumerTask.Result;
         Assert.Multiple(() =>
@@ -148,7 +173,7 @@ public abstract class LoopbackTestBase
             Assert.That(received, Is.EqualTo(sent), $"no loss (the consumer connected in {connectMs} ms)");
             Assert.That(
                 consumer.Summary!.Value.GetProperty("symbols_seen").GetInt64(),
-                Is.EqualTo(100),
+                Is.EqualTo(Symbols),
                 "every symbol arrived");
             Assert.That(consumer.Summary!.Value.GetProperty("e2e_lag").GetProperty("count").GetInt64(), Is.GreaterThan(0));
             Assert.That(produced.Summary!.Value.GetProperty("publish_call").GetProperty("calls").GetInt64(), Is.GreaterThan(0));
@@ -181,6 +206,40 @@ public abstract class LoopbackTestBase
     }
 
     protected sealed record Outcome(int Exit, string Stdout, string Stderr, JsonElement? Summary);
+
+    /// <summary>
+    /// Waits until the subscriptions of the consumers have arrived at the producer: the publisher subscriptions of its
+    /// endpoints hold every symbol together.
+    /// </summary>
+    private static void AwaitSubscription(IReadOnlyList<DXEndpoint> endpoints, Type type)
+    {
+        var subscribed = new HashSet<string>();
+        EventHandler<SymbolsChangedEventArgs> added = (_, e) =>
+        {
+            lock (subscribed)
+            {
+                subscribed.UnionWith(e.Symbols.Select(s => s.ToString() ?? string.Empty));
+            }
+        };
+        var subscriptions = endpoints.Select(e => e.GetPublisher().GetSubscription(type)).ToList();
+        subscriptions.ForEach(s => s.SymbolsAdded += added);
+        try
+        {
+            TestWait.Until(
+                () =>
+                {
+                    lock (subscribed)
+                    {
+                        return subscribed.Count >= Symbols;
+                    }
+                },
+                "the subscription of the consumer arrived at the producer");
+        }
+        finally
+        {
+            subscriptions.ForEach(s => s.SymbolsAdded -= added);
+        }
+    }
 }
 
 #endif

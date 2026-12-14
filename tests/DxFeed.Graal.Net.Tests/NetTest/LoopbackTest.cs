@@ -19,6 +19,11 @@ namespace DxFeed.Graal.Net.Tests.NetTest;
 [TestFixture]
 public class LoopbackTest : LoopbackTestBase
 {
+    /// <summary>
+    /// The time to wait for a statistics sample that must not come: longer than two sampling periods of 1 s.
+    /// </summary>
+    private static readonly TimeSpan QuietAfterTheRun = TimeSpan.FromMilliseconds(2500);
+
     [Test]
     public void TradesGoFromTheProducerToTheConsumerWithoutLoss() =>
         AssertLoopback("Trade", Array.Empty<string>());
@@ -60,8 +65,12 @@ public class LoopbackTest : LoopbackTestBase
         using var stop = new NetTestStop();
         var stdout = new StringWriter();
         var stderr = new StringWriter();
-        var task = Task.Run(() => NetTestRun.Execute(settings, stop, stdout, stderr, NetTestClock.Instance));
-        Thread.Sleep(1500);
+        using var publishing = new ManualResetEventSlim();
+        var hooks = new NetTestRunHooks { BeforeGenerators = _ => publishing.Set() };
+        var task = Task.Run(() => NetTestRun.Execute(settings, stop, stdout, stderr, NetTestClock.Instance, hooks));
+
+        // The producer has bound its sockets and starts to publish: the run is under way.
+        Assert.That(publishing.Wait(TestWait.Deadline), Is.True, "the producer started to publish");
         stop.RequestBySignal();
         Assert.That(task.Wait(TimeSpan.FromSeconds(30)), Is.True);
         using var summary = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(WorkDirectory, "stopped.json")));
@@ -127,7 +136,9 @@ public class LoopbackTest : LoopbackTestBase
         };
         var run = Run(hooks, "c", "127.0.0.1:notaport", "-S", "10", "-s", "1s", "--duration", "60s");
         Volatile.Write(ref returned, 1);
-        Thread.Sleep(2500);
+
+        // No sentinel shows that a thread is gone.
+        Thread.Sleep(QuietAfterTheRun);
         Assert.Multiple(() =>
         {
             Assert.That(run.Exit, Is.EqualTo(1), run.Stderr);
@@ -173,12 +184,7 @@ public class LoopbackTest : LoopbackTestBase
         using var client = DXEndpoint.NewBuilder().WithRole(DXEndpoint.Role.Feed).Build();
         server.Connect(":" + port);
         client.Connect("127.0.0.1:" + port);
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (server.GetConnectors().Sum(c => c.ConnectionCount) < 1)
-        {
-            Assert.That(DateTime.UtcNow, Is.LessThan(deadline), "no connection");
-            Thread.Sleep(20);
-        }
+        TestWait.Until(() => server.GetConnectors().Sum(c => c.ConnectionCount) >= 1, "a connection");
 
         var fail = false;
         var sampler = new NetTestSampler(

@@ -22,7 +22,16 @@ namespace DxFeed.Graal.Net.Tests.Api;
 public class DXEndpointConnectorListenerTest
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// The time to wait for a call that must not come after the endpoint is closed: a closed endpoint makes no more
+    /// calls, so no later call can serve as a sentinel.
+    /// </summary>
     private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>
+    /// How long a listener holds its call, so that the close of the endpoint comes during the call.
+    /// </summary>
+    private static readonly TimeSpan HeldCall = TimeSpan.FromMilliseconds(200);
 
     private DXEndpoint _publisher = null!;
     private int _port;
@@ -32,12 +41,10 @@ public class DXEndpointConnectorListenerTest
     {
         _port = TestNetwork.GetFreePort();
         _publisher = Create(Role.Publisher).Connect($":{_port}[bindAddr=127.0.0.1]");
-        var stopwatch = Stopwatch.StartNew();
-        while (!_publisher.GetConnectors().Any(c => c.State == MessageConnectorState.Connected))
-        {
-            Assert.That(stopwatch.Elapsed, Is.LessThan(Timeout), "The publisher did not bind its port");
-            Thread.Sleep(20);
-        }
+        TestWait.Until(
+            () => _publisher.GetConnectors().Any(c => c.State == MessageConnectorState.Connected),
+            "the publisher bound its port",
+            Timeout);
     }
 
     [TearDown]
@@ -66,7 +73,7 @@ public class DXEndpointConnectorListenerTest
     public void AListenerAddedTwiceIsCalledTwiceUntilOneIsRemoved()
     {
         using var feed = Create(Role.Feed);
-        var calls = new BlockingCollection<MessageConnectorInfo>();
+        var sentinel = new BlockingCollection<MessageConnectorInfo>();
         var all = new List<MessageConnectorInfo>();
         MessageConnectorListener listener = connector =>
         {
@@ -74,16 +81,34 @@ public class DXEndpointConnectorListenerTest
             {
                 all.Add(connector);
             }
-
-            calls.Add(connector);
         };
         feed.AddMessageConnectorListener(listener);
         feed.AddMessageConnectorListener(listener);
 
+        // The listeners of a call are called in the order they were added, so the sentinel added last is called after
+        // every registration of the listener, also after one of them is removed. It notes how many calls of the
+        // listener came before it: a later call may already be under way when the test reads them.
+        var before = new List<(MessageConnectorInfo Call, int Count)>();
+        feed.AddMessageConnectorListener(connector =>
+        {
+            lock (all)
+            {
+                before.Add((connector, all.Count));
+            }
+
+            sentinel.Add(connector);
+        });
+        int Before(MessageConnectorInfo call)
+        {
+            lock (all)
+            {
+                return before.First(b => ReferenceEquals(b.Call, call)).Count;
+            }
+        }
+
         feed.Connect(Address);
-        WaitFor(calls, c => c.State == MessageConnectorState.Connected);
-        Thread.Sleep(Quiet);
-        var twice = Copy(all);
+        var connected = WaitFor(sentinel, c => c.State == MessageConnectorState.Connected);
+        var twice = Copy(all).Take(Before(connected)).ToList();
         Assert.That(twice, Has.Count.GreaterThanOrEqualTo(2));
         Assert.That(twice.Count % 2, Is.Zero, "Each call gives the listener the same snapshot twice");
         for (var i = 0; i < twice.Count; i += 2)
@@ -93,10 +118,13 @@ public class DXEndpointConnectorListenerTest
 
         feed.RemoveMessageConnectorListener(listener);
         feed.Disconnect();
+
+        // The calls are made one after another: when the sentinel sees the disconnection, the calls made before the
+        // removal are over.
+        var removed = Before(WaitFor(sentinel, c => c.State != MessageConnectorState.Connected));
         feed.Connect(Address);
-        WaitFor(calls, c => c.State == MessageConnectorState.Connected);
-        Thread.Sleep(Quiet);
-        var once = Copy(all).Skip(twice.Count).ToList();
+        var reconnected = Before(WaitFor(sentinel, c => c.State == MessageConnectorState.Connected));
+        var once = Copy(all).Take(reconnected).Skip(removed).ToList();
         Assert.That(once, Is.Not.Empty);
         for (var i = 1; i < once.Count; ++i)
         {
@@ -181,7 +209,7 @@ public class DXEndpointConnectorListenerTest
     {
         using var feed = Create(Role.Feed);
         var calls = new BlockingCollection<MessageConnectorInfo>();
-        var error = CaptureError(() =>
+        var error = CaptureError("listener failure", () =>
         {
             feed.AddMessageConnectorListener(_ => throw new InvalidOperationException("listener failure"));
             feed.AddMessageConnectorListener(calls.Add);
@@ -200,7 +228,7 @@ public class DXEndpointConnectorListenerTest
         using var feed = Create(Role.Feed);
         var calls = new BlockingCollection<MessageConnectorInfo>();
         var reads = 0;
-        var error = CaptureError(() =>
+        var error = CaptureError("snapshot failure", () =>
         {
             feed.AddMessageConnectorListener(
                 calls.Add,
@@ -213,12 +241,7 @@ public class DXEndpointConnectorListenerTest
             // Fast changes may come as one call: the connecting and the connected states of a loopback connection
             // often do, and then the failed snapshot was the only call. A new connection after it makes the later
             // calls; Reconnect() would wait for the reconnect delay.
-            var stopwatch = Stopwatch.StartNew();
-            while (Volatile.Read(ref reads) == 0)
-            {
-                Assert.That(stopwatch.Elapsed, Is.LessThan(Timeout), "The listener was not called");
-                Thread.Sleep(20);
-            }
+            TestWait.Until(() => Volatile.Read(ref reads) > 0, "the listener was called", Timeout);
 
             feed.Disconnect();
             feed.Connect(Address);
@@ -244,7 +267,7 @@ public class DXEndpointConnectorListenerTest
             }
 
             entered.Set();
-            Thread.Sleep(200);
+            Thread.Sleep(HeldCall);
             feed.AddMessageConnectorListener(_ =>
             {
                 if (Volatile.Read(ref closed) == 1)
@@ -435,21 +458,36 @@ public class DXEndpointConnectorListenerTest
         return drained;
     }
 
-    private static string CaptureError(Action action)
+    /// <summary>
+    /// Runs the action and returns what was written to the standard error until the expected text came: the listeners
+    /// report their failures on the thread of the calls.
+    /// </summary>
+    private static string CaptureError(string expected, Action action)
     {
         var original = Console.Error;
         using var writer = new StringWriter();
-        Console.SetError(TextWriter.Synchronized(writer));
+        var synchronized = TextWriter.Synchronized(writer);
+        Console.SetError(synchronized);
+
+        // The synchronized writer locks itself while it writes.
+        string Written()
+        {
+            lock (synchronized)
+            {
+                return writer.ToString();
+            }
+        }
+
         try
         {
             action();
-            Thread.Sleep(Quiet);
+            TestWait.Until(() => Written().Contains(expected), "the error output: " + expected, Timeout);
         }
         finally
         {
             Console.SetError(original);
         }
 
-        return writer.ToString();
+        return Written();
     }
 }
