@@ -38,6 +38,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
     * [Authentication](#authentication)
+    * [Shutdown](#shutdown)
 - [Tools](#tools)
     * [Diagnose](#diagnose)
     * [NetTest](#nettest)
@@ -448,6 +449,36 @@ their use as the error `DXFEED0001`. To opt in, suppress the diagnostic in the p
 
 or in the code with `#pragma warning disable DXFEED0001`.
 See [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample).
+
+### Shutdown
+
+At the end of the application, shut the native library down before the objects that its listeners use are gone:
+
+```csharp
+using DxFeed.Graal.Net;
+
+// Stops the calls of all the listeners, closes all the endpoints (the default ones too), event queues and instrument
+// profile connections, and waits for the endpoints. False if the timeout expires first.
+if (!SdkShutdown.Shutdown(TimeSpan.FromSeconds(30)))
+{
+    Console.Error.WriteLine("The shutdown of the native library did not complete in time");
+}
+
+// Then dispose the remaining endpoints, subscriptions, models and event queues as usual, and exit.
+```
+
+- After `Shutdown()` returns, no listener is called and no call of a listener is in progress, and every poll of an
+  `EventQueue` returns `null` at once, so the polling threads end. The tasks of `DXFeed` requests still complete.
+- The shutdown cannot be undone: listeners added afterwards are never called, event queues created afterwards are
+  closed from the start, endpoints created afterwards are not closed by it. A second call closes what was created since
+  the first one.
+- Call it from a thread of the application: a call from a listener or another callback of the native library throws
+  `InvalidOperationException`. Do not hold a lock that a listener may take, and do not call it from a handler of
+  `AppDomain.ProcessExit`.
+- When the timeout expires, the shutdown keeps running on its own thread: a listener may still be in a call, so keep the
+  state it uses; the process may exit.
+- `SdkShutdown.CloseAllAndAwaitTermination()` closes all the endpoints and connections and waits for them without
+  stopping the listeners.
 
 ## Tools
 
@@ -876,3 +907,5 @@ messages; the log of the native library on stderr is not filtered and may still 
   gives the version of the Graal Native SDK release of the loaded native library
 - [x] [IsolateArguments](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.IsolateArguments.html)
   sets the arguments that the Graal isolate is created with, such as the heap size (`-Xmx`) and runtime options
+- [x] [SdkShutdown](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.SdkShutdown.html)
+  shuts the native library down at the end of the application (see [Shutdown](#shutdown))
