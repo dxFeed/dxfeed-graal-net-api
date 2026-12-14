@@ -4,7 +4,9 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System;
 using System.Collections.Generic;
+using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Ipf;
 
 namespace DxFeed.Graal.Net.Ipf.Live;
@@ -72,10 +74,113 @@ public class InstrumentProfileCollector
 
     /// <summary>
     /// Applies a single instrument profile update to the collector (add, change, or logical remove).
+    /// This is a shortcut for <see cref="UpdateInstrumentProfiles"/> of a list of one profile without a generation.
     /// </summary>
     /// <param name="ip">The instrument profile update.</param>
-    public void UpdateInstrumentProfile(InstrumentProfile ip) =>
+    /// <exception cref="ArgumentNullException">If the profile is <c>null</c>.</exception>
+    public void UpdateInstrumentProfile(InstrumentProfile ip)
+    {
+        if (ip == null)
+        {
+            throw new ArgumentNullException(nameof(ip));
+        }
+
         handle.UpdateInstrumentProfile(ip);
+    }
+
+    /// <summary>
+    /// Updates a list of instrument profile and assign them a generation tag.
+    /// A generation tag can be later use with <see cref="RemoveGenerations"/> method.
+    /// <br/>
+    /// Removal of instrument profile is represented by an <see cref="InstrumentProfile"/> instance with a
+    /// <see cref="InstrumentProfile.Type"/> equal to <c>InstrumentProfileType.REMOVED.Name</c>.
+    /// <br/>
+    /// The profiles are applied one by one, and the update listeners are notified once, if any profile changed.
+    /// A profile of a symbol that the collector already has replaces the previous one and gets the given generation.
+    /// The collector stores copies of the profiles: a later change of a given instance does not change the collector.
+    /// </summary>
+    /// <param name="profiles">The list of instrument profiles; an empty list does nothing.</param>
+    /// <param name="generation">The generation tag, may be <c>null</c> (the profiles get no generation).</param>
+    /// <exception cref="ArgumentNullException">If the list is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If the list contains <c>null</c>; no profile is applied then.</exception>
+    public void UpdateInstrumentProfiles(
+        IEnumerable<InstrumentProfile> profiles,
+        InstrumentProfileGeneration? generation)
+    {
+        if (profiles == null)
+        {
+            throw new ArgumentNullException(nameof(profiles));
+        }
+
+        var list = new List<InstrumentProfile>(profiles);
+        if (list.Contains(null!))
+        {
+            throw new ArgumentException("The list contains null.", nameof(profiles));
+        }
+
+        if (list.Count == 0)
+        {
+            return;
+        }
+
+        handle.UpdateInstrumentProfiles(list, generation?.Handle);
+    }
+
+    /// <summary>
+    /// Removes instrument profiles with non-null generation tags from a given set.
+    /// The update listeners are notified about the removed profiles (as profiles with the type
+    /// <c>InstrumentProfileType.REMOVED.Name</c>) once, if any profile was removed.
+    /// Note, that this method takes O(N) time, where N is the number of stored instrument profiles in this collector.
+    /// It shall be used sparingly.
+    /// </summary>
+    /// <param name="generations">The generation tags; an empty set does nothing.</param>
+    /// <exception cref="ArgumentNullException">If the set is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If the set contains <c>null</c>.</exception>
+    public void RemoveGenerations(IEnumerable<InstrumentProfileGeneration> generations)
+    {
+        if (generations == null)
+        {
+            throw new ArgumentNullException(nameof(generations));
+        }
+
+        var handles = new List<InstrumentProfileGenerationHandle>();
+        foreach (var generation in generations)
+        {
+            if (generation == null)
+            {
+                throw new ArgumentException("The set contains null.", nameof(generations));
+            }
+
+            handles.Add(generation.Handle);
+        }
+
+        if (handles.Count == 0)
+        {
+            return;
+        }
+
+        handle.RemoveGenerations(handles);
+    }
+
+    /// <summary>
+    /// Changes executor for processing instrument profile update notifications.
+    /// By default, single-threaded executor of the native library is used to process updates asynchronously.
+    /// <br/>
+    /// With an <see cref="InPlaceExecutor"/> the update listeners are notified only when
+    /// <see cref="InPlaceExecutor.ProcessAllPendingTasks"/> is called, on the calling thread: an executor that is never
+    /// run leaves the listeners without notifications.
+    /// </summary>
+    /// <param name="executor">The executor for processing instrument profile update notifications.</param>
+    /// <exception cref="ArgumentNullException">If the executor is <c>null</c>.</exception>
+    public void SetExecutor(InPlaceExecutor executor)
+    {
+        if (executor == null)
+        {
+            throw new ArgumentNullException(nameof(executor));
+        }
+
+        handle.SetExecutor(executor);
+    }
 
     internal InstrumentProfileCollectorHandle GetHandle() =>
         handle;

@@ -10,6 +10,7 @@ using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Ipf;
 using DxFeed.Graal.Net.Ipf.Live;
 using DxFeed.Graal.Net.Native.ErrorHandling;
+using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Interop;
 
 namespace DxFeed.Graal.Net.Native.Ipf;
@@ -27,8 +28,62 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
     public long GetLastUpdateTime() =>
         ErrorCheck.SafeCall(NativeGetLastUpdateTime(CurrentThread, this, out var result), result);
 
+    // A single profile goes through the list path as well: unlike the single-profile marshaling, it passes the
+    // custom fields of the profile.
     public void UpdateInstrumentProfile(InstrumentProfile ip) =>
-        ErrorCheck.SafeCall(NativeUpdateInstrumentProfile(CurrentThread, this, ip));
+        UpdateInstrumentProfiles(new[] { ip }, null);
+
+    public unsafe void UpdateInstrumentProfiles(
+        IReadOnlyList<InstrumentProfile> profiles,
+        InstrumentProfileGenerationHandle? generation)
+    {
+        using var list = new NativeProfileList(profiles);
+
+        // An invalid handle is passed as NULL: the profiles get no generation.
+        ErrorCheck.SafeCall(NativeUpdateInstrumentProfiles(
+            CurrentThread,
+            this,
+            list.Pointer,
+            generation ?? new InstrumentProfileGenerationHandle()));
+    }
+
+    public unsafe void RemoveGenerations(IReadOnlyList<InstrumentProfileGenerationHandle> generations)
+    {
+        // The SDK reads the raw handles, so each one stays referenced until the call returns.
+        var referenced = new List<InstrumentProfileGenerationHandle>(generations.Count);
+        var list = (JavaObjectHandleListNative*)Marshal.AllocHGlobal(sizeof(JavaObjectHandleListNative));
+        list->Size = 0;
+        list->Elements = null;
+        try
+        {
+            list->Elements = (nint*)Marshal.AllocHGlobal(sizeof(nint) * Math.Max(1, generations.Count));
+            foreach (var generation in generations)
+            {
+                var added = false;
+                generation.DangerousAddRef(ref added);
+                if (added)
+                {
+                    referenced.Add(generation);
+                }
+
+                list->Elements[list->Size++] = generation.DangerousGetHandle();
+            }
+
+            ErrorCheck.SafeCall(NativeRemoveGenerations(CurrentThread, this, list));
+        }
+        finally
+        {
+            Marshal.FreeHGlobal((nint)list->Elements);
+            Marshal.FreeHGlobal((nint)list);
+            foreach (var generation in referenced)
+            {
+                generation.DangerousRelease();
+            }
+        }
+    }
+
+    public void SetExecutor(InPlaceExecutor executor) =>
+        ErrorCheck.SafeCall(NativeSetExecutor(CurrentThread, this, executor));
 
     public IEnumerable<InstrumentProfile> View()
     {
@@ -84,6 +139,7 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
             throw new ArgumentNullException(nameof(listener));
         }
 
+        InstrumentProfileUpdateListenerHandle handle;
         lock (listenersLock)
         {
             if (!listeners.TryGetValue(listener, out var handles))
@@ -91,18 +147,19 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
                 return;
             }
 
-            var handle = handles[0];
+            handle = handles[0];
             ErrorCheck.SafeCall(NativeRemoveUpdateListener(CurrentThread, this, handle));
             handles.RemoveAt(0);
             if (handles.Count == 0)
             {
                 listeners.Remove(listener);
             }
-
-            // A notification already queued still runs: the native listener keeps its own reference to the
-            // .NET listener until the Java object is finalized.
-            handle.Dispose();
         }
+
+        // Outside the lock: the release deactivates the native listener and waits for its notifications in progress
+        // on other threads, and such a notification may wait for the lock (a listener that adds or removes a
+        // listener of this collector).
+        handle.Dispose();
     }
 
     [DllImport(
@@ -123,18 +180,6 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         nint thread,
         InstrumentProfileCollectorHandle collector,
         out long lastUpdateTime);
-
-    [DllImport(
-        ImportInfo.DllName,
-        CallingConvention = CallingConvention.Cdecl,
-        CharSet = CharSet.Ansi,
-        ExactSpelling = true,
-        EntryPoint = "dxfg_v4_InstrumentProfileCollector_updateInstrumentProfile")]
-    private static extern int NativeUpdateInstrumentProfile(
-        nint thread,
-        InstrumentProfileCollectorHandle collector,
-        [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(InstrumentProfileMarshaler))]
-        InstrumentProfile ip);
 
     [DllImport(
         ImportInfo.DllName,
@@ -168,4 +213,48 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
         nint thread,
         InstrumentProfileCollectorHandle collector,
         InstrumentProfileUpdateListenerHandle listener);
+
+    [DllImport(
+        ImportInfo.DllName,
+        CallingConvention = CallingConvention.Cdecl,
+        CharSet = CharSet.Ansi,
+        ExactSpelling = true,
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_updateInstrumentProfiles")]
+    private static extern unsafe int NativeUpdateInstrumentProfiles(
+        nint thread,
+        InstrumentProfileCollectorHandle collector,
+        ListNative<InstrumentProfileNative>* profiles,
+        InstrumentProfileGenerationHandle generation);
+
+    [DllImport(
+        ImportInfo.DllName,
+        CallingConvention = CallingConvention.Cdecl,
+        CharSet = CharSet.Ansi,
+        ExactSpelling = true,
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_removeGenerations")]
+    private static extern unsafe int NativeRemoveGenerations(
+        nint thread,
+        InstrumentProfileCollectorHandle collector,
+        JavaObjectHandleListNative* generations);
+
+    [DllImport(
+        ImportInfo.DllName,
+        CallingConvention = CallingConvention.Cdecl,
+        CharSet = CharSet.Ansi,
+        ExactSpelling = true,
+        EntryPoint = "dxfg_v4_InstrumentProfileCollector_setExecutor")]
+    private static extern int NativeSetExecutor(
+        nint thread,
+        InstrumentProfileCollectorHandle collector,
+        InPlaceExecutor executor);
+
+    /// <summary>
+    /// A list of Java object handles (<c>dxfg_v4_java_object_handler_list</c>).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct JavaObjectHandleListNative
+    {
+        public int Size;
+        public nint* Elements;
+    }
 }
