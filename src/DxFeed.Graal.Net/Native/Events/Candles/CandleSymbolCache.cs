@@ -104,12 +104,13 @@ internal static class CandleSymbolCache
         Volatile.Write(ref _emptiedAt, unchecked(Environment.TickCount - EmptyIntervalMillis));
 
     // Empties the full cache if it was last emptied at least EmptyIntervalMillis ago; one thread of those that see it
-    // due does it. TickCount wraps around every 49 days, so the difference is taken unchecked.
+    // due does it. TickCount wraps around every 49.7 days and turns negative after 24.9, so the difference is taken as
+    // unsigned: right for up to 49.7 days since the last emptying, and beyond that at most a minute late.
     private static bool EmptyWhenDue()
     {
         var emptiedAt = Volatile.Read(ref _emptiedAt);
         var now = Environment.TickCount;
-        if (unchecked(now - emptiedAt) < EmptyIntervalMillis ||
+        if (unchecked((uint)(now - emptiedAt)) < EmptyIntervalMillis ||
             Interlocked.CompareExchange(ref _emptiedAt, now, emptiedAt) != emptiedAt)
         {
             return false;
