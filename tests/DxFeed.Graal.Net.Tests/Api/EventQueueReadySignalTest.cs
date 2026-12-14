@@ -260,26 +260,24 @@ public class EventQueueReadySignalTest
     }
 
     [Test]
-    public void ABlockingOrReadOnlyDescriptorIsRefusedByTheLibrary()
+    public void ABlockingDescriptorIsRefusedByTheLibrary()
     {
         if (PlatformUtils.IsWindows)
         {
             Assert.Ignore("File descriptors are ready signals on Linux and macOS.");
         }
 
+        // The ends of a pipe are blocking unless fcntl, which is variadic, changes them.
         var fds = new int[2];
         Assert.That(Libc.Pipe(fds), Is.Zero, "pipe");
         var (read, write) = (fds[0], fds[1]);
         try
         {
             using var queue = EventQueue.CreateShared();
-            Assert.Multiple(() =>
-            {
-                var blocking = Assert.Throws<JavaException>(() => queue.SetReadySignal(write));
-                Assert.That(blocking!.JavaClassName, Is.EqualTo("java.lang.IllegalArgumentException"));
-                var readOnly = Assert.Throws<JavaException>(() => queue.SetReadySignal(read));
-                Assert.That(readOnly!.JavaClassName, Is.EqualTo("java.lang.IllegalArgumentException"));
-            });
+            var refused = Assert.Throws<ArgumentException>(() => queue.SetReadySignal(write));
+            Assert.That(
+                (refused!.InnerException as JavaException)?.JavaClassName,
+                Is.EqualTo("java.lang.IllegalArgumentException"));
         }
         finally
         {

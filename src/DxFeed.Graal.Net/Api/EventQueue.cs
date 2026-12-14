@@ -359,7 +359,9 @@ public sealed class EventQueue : IDisposable
     /// <exception cref="ObjectDisposedException">If the queue or the event is disposed.</exception>
     /// <exception cref="NotSupportedException">If the native library does not support the ready signal for this API.
     /// </exception>
-    /// <exception cref="Native.ErrorHandling.JavaException">If the native library refused the handle.</exception>
+    /// <exception cref="ArgumentException">If the native library refused the handle; the inner exception is the
+    /// <see cref="Native.ErrorHandling.JavaException"/>.</exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed otherwise.</exception>
     [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
     public void SetReadySignal(EventWaitHandle readySignal)
     {
@@ -422,9 +424,10 @@ public sealed class EventQueue : IDisposable
     /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
     /// <exception cref="NotSupportedException">If the native library does not support the ready signal for this API.
     /// </exception>
-    /// <exception cref="Native.ErrorHandling.JavaException">
-    /// With <c>java.lang.IllegalArgumentException</c> if the descriptor is closed, blocking or not open for writing.
+    /// <exception cref="ArgumentException">If the native library refused the descriptor because it is closed,
+    /// blocking or not open for writing; the inner exception is the <see cref="Native.ErrorHandling.JavaException"/>.
     /// </exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed otherwise.</exception>
     [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
     public void SetReadySignal(int fileDescriptor)
     {
