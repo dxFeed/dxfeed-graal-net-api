@@ -5,10 +5,10 @@ name: Release
 # tests of the CI workflow, the tools and the samples with the NuGet package (the osx-x64 tools are run on an Intel
 # Mac), the GitHub release, then nuget.org and GitHub Pages. A draft (vX.Y.Z-draftN) is a trial run: a draft GitHub release, nothing on nuget.org or Pages.
 # A pre-release (alpha, beta, pre, rc) is published to nuget.org, but its documentation is not deployed.
-# The jobs that read the secrets or publish the package run in the protected environment "release" (Settings >
-# Environments): its required reviewers approve the publish job (the signing key) and then the nuget job (the push to
-# nuget.org), each when it starts. The signing key and the nuget.org user are secrets of that environment only. The
-# nuget job of a draft, which pushes nothing, runs in "release-draft" without reviewers.
+# The jobs that read the secrets run in GitHub environments (Settings > Environments), which admit only the tags
+# v*.*.* (only the repository admins may push them): the publish job in "signing", which holds the signing key, and
+# the nuget job in "release", which holds the nuget.org user and waits for an approval of its required reviewers before
+# the push to nuget.org. The nuget job of a draft, which pushes nothing, runs in "release-draft" without reviewers.
 on:
   push:
     tags: [ 'v*.*.*' ]
@@ -65,14 +65,14 @@ jobs:
     needs: notes
     uses: ./.github/workflows/build.yml
 
-  # The environment "release" holds the signing key; a draft takes it too, so the trial run is signed and approved
-  # like a release.
+  # The environment "signing" holds the signing key and has no reviewers; a draft takes it too, so the trial run is
+  # signed like a release.
   publish:
     name: Publish Tools, Samples & NuGet Package
     needs: [ notes, ci ]
     runs-on: macos-latest
     timeout-minutes: 60
-    environment: release
+    environment: signing
 
     steps:
       - name: Checkout
@@ -265,7 +265,8 @@ jobs:
   # stored. The policy on nuget.org (owner dxFeed) trusts this repository, this file name and the environment "release";
   # the secret NUGET_USER of that environment is the nuget.org profile name of the user who created the policy.
   # A draft is a trial run: the package is checked against SHA256SUMS, but it keeps the version of the last release
-  # and is not published, so it runs in the environment "release-draft", which has no secrets and no reviewers.
+  # and is not published, so it runs in the environment "release-draft", which has no secrets and no reviewers: a
+  # draft waits for no approval.
   nuget:
     name: Publish to nuget.org
     needs: [ notes, github_release ]
