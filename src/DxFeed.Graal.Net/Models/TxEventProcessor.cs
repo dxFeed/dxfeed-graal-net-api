@@ -5,8 +5,6 @@
 // </copyright>
 
 using System.Collections.Generic;
-using System.Collections.Specialized;
-using System.Linq;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Market;
 
@@ -162,8 +160,16 @@ internal class TxEventProcessor<TE>
 
     private sealed class ProcessingSnapshotProcessor : ISnapshotProcessor<TE>
     {
+        // Larger buffers are released after the snapshot, so that a model does not hold the memory of a deep book.
+        private const int RetainedCapacity = 1024;
+
         private readonly Listener<TE> _listener;
-        private readonly OrderedDictionary _snapshot = new();
+
+        // The events of the snapshot in the order of their first arrival, a removed one left as null, and the position
+        // of each index in it: the order of the OrderedDictionary that this replaces (a replaced event keeps its
+        // place, a removed and added again one goes to the end), typed and without boxing of the indexes.
+        private List<TE?> _events = new();
+        private Dictionary<long, int> _positions = new();
 
         public ProcessingSnapshotProcessor(Listener<TE> listener) =>
             _listener = listener;
@@ -174,18 +180,48 @@ internal class TxEventProcessor<TE>
             {
                 if (IsRemove(e))
                 {
-                    _snapshot.Remove(e.Index);
+                    if (_positions.TryGetValue(e.Index, out var removed))
+                    {
+                        _events[removed] = null;
+                        _positions.Remove(e.Index);
+                    }
                 }
                 else
                 {
                     e.EventFlags = 0;
-                    _snapshot[e.Index] = e;
+                    if (_positions.TryGetValue(e.Index, out var position))
+                    {
+                        _events[position] = e;
+                    }
+                    else
+                    {
+                        _positions.Add(e.Index, _events.Count);
+                        _events.Add(e);
+                    }
                 }
             }
 
             // Take the snapshot before the listener is called, so that none of it comes back if it throws.
-            var snapshot = _snapshot.Values.OfType<TE>().ToList();
-            _snapshot.Clear();
+            var snapshot = new List<TE>(_positions.Count);
+            foreach (var e in _events)
+            {
+                if (e != null)
+                {
+                    snapshot.Add(e);
+                }
+            }
+
+            if (_events.Count > RetainedCapacity)
+            {
+                _events = new List<TE?>();
+                _positions = new Dictionary<long, int>();
+            }
+            else
+            {
+                _events.Clear();
+                _positions.Clear();
+            }
+
             _listener.Invoke(snapshot, true);
         }
 

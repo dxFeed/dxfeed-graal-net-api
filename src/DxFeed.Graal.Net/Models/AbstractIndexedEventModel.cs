@@ -248,6 +248,53 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     }
 
     /// <summary>
+    /// Applies a batch of events of the subscription, as the feed does, and calls the handlers of the change.
+    /// Internal for the tests and the benchmarks, which feed the model without a feed.
+    /// </summary>
+    /// <param name="events">The events of one batch.</param>
+    internal void ProcessEvents(IEnumerable<IEventType> events)
+    {
+        lock (_syncRoot)
+        {
+            if (_disposed || _expectedEventSymbol == null)
+            {
+                return; // closed or not subscribed anymore: ignore buffered left-overs
+            }
+
+            var changed = false;
+            SourceState? source = null;
+            foreach (var eventType in events)
+            {
+                if (eventType is not TE e || !string.Equals(_expectedEventSymbol, e.EventSymbol, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var sourceId = e.EventSource.Id;
+                if (_expectedSourceId != null && _expectedSourceId != sourceId)
+                {
+                    continue; // left over from a previous source
+                }
+
+                if (source == null || source.Id != sourceId)
+                {
+                    source = GetOrAddSource(sourceId);
+                }
+
+                changed |= source.ProcessSnapshotAndTx(e);
+            }
+
+            changed |= EnforceSizeLimit();
+            if (changed)
+            {
+                NotifyChanged();
+            }
+        }
+
+        DeliverChanges();
+    }
+
+    /// <summary>
     /// Disposes this model.
     /// </summary>
     /// <param name="disposing"><c>true</c> when called from <see cref="Dispose()"/>.</param>
@@ -408,48 +455,6 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
     private static bool IsSnapshotEnd(TE e) =>
         (e.EventFlags & (EventFlags.SnapshotEnd | EventFlags.SnapshotSnip)) != 0;
 
-    private void ProcessEvents(IEnumerable<IEventType> events)
-    {
-        lock (_syncRoot)
-        {
-            if (_disposed || _expectedEventSymbol == null)
-            {
-                return; // closed or not subscribed anymore: ignore buffered left-overs
-            }
-
-            var changed = false;
-            SourceState? source = null;
-            foreach (var eventType in events)
-            {
-                if (eventType is not TE e || !string.Equals(_expectedEventSymbol, e.EventSymbol, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                var sourceId = e.EventSource.Id;
-                if (_expectedSourceId != null && _expectedSourceId != sourceId)
-                {
-                    continue; // left over from a previous source
-                }
-
-                if (source == null || source.Id != sourceId)
-                {
-                    source = GetOrAddSource(sourceId);
-                }
-
-                changed |= source.ProcessSnapshotAndTx(e);
-            }
-
-            changed |= EnforceSizeLimit();
-            if (changed)
-            {
-                NotifyChanged();
-            }
-        }
-
-        DeliverChanges();
-    }
-
     private SourceState GetOrAddSource(int sourceId)
     {
         if (!_sources.TryGetValue(sourceId, out var source))
@@ -477,7 +482,7 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
         var events = new List<TE>(CountImpl());
         foreach (var source in _sources.Values)
         {
-            events.AddRange(source.Entries.Values);
+            source.Entries.CopyTo(events);
         }
 
         return events;
@@ -493,12 +498,9 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
 
         foreach (var source in _sources.Values)
         {
-            while (excess > 0 && source.Entries.Count > 0)
-            {
-                source.Entries.RemoveAt(0);
-                excess--;
-            }
-
+            var removed = Math.Min(excess, source.Entries.Count);
+            source.Entries.RemoveFirst(removed);
+            excess -= removed;
             if (excess == 0)
             {
                 break;
@@ -524,7 +526,7 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
 
         public int Id { get; }
 
-        public SortedList<long, TE> Entries { get; } = new();
+        public IndexedEventList<TE> Entries { get; } = new();
 
         // Returns true when the entries changed.
         public bool ProcessSnapshotAndTx(TE e)
@@ -551,43 +553,30 @@ public abstract class AbstractIndexedEventModel<TE> : IDisposable
                 return false;
             }
 
-            var changed = false;
-            if (_snapshotFull)
+            // A complete snapshot replaces all previous events of this source.
+            var replace = _snapshotFull;
+            _snapshotFull = false;
+            if (_pendingEvents.Count == 0)
             {
-                // A complete snapshot replaces all previous events of this source.
-                changed = Entries.Count > 0;
-                Entries.Clear();
-                _snapshotFull = false;
-            }
-
-            foreach (var pending in _pendingEvents)
-            {
-                changed |= ProcessEvent(pending);
-            }
-
-            if (_pendingEvents.Count > 0)
-            {
-                _pendingEvents.Clear();
-                if (_pendingEvents.Capacity > 1024)
+                var changed = replace && Entries.Count > 0;
+                if (replace)
                 {
-                    _pendingEvents.Capacity = 0; // do not hold the memory of a large snapshot
+                    Entries.Clear();
                 }
+
+                return Entries.Apply(e) | changed;
             }
 
-            changed |= ProcessEvent(e);
-            return changed;
-        }
-
-        private bool ProcessEvent(TE e)
-        {
-            if ((e.EventFlags & EventFlags.RemoveEvent) != 0)
+            // The deferred events and this one, in their order: a large snapshot or transaction is merged in one pass.
+            _pendingEvents.Add(e);
+            var batchChanged = Entries.ApplyAll(_pendingEvents, replace);
+            _pendingEvents.Clear();
+            if (_pendingEvents.Capacity > 1024)
             {
-                return Entries.Remove(e.Index); // a removal of a missing event changes nothing
+                _pendingEvents.Capacity = 0; // do not hold the memory of a large snapshot
             }
 
-            e.EventFlags = 0; // the stored events have no flags
-            Entries[e.Index] = e;
-            return true;
+            return batchChanged;
         }
     }
 }
