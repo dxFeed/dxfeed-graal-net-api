@@ -78,7 +78,6 @@ public class SdkContractTest
     {
         "event_queue_ready_signal",
         "feed_filter",
-        "shared_event_queue",
         "time_series_tx_model_event_peek",
     };
 
