@@ -11,6 +11,8 @@ using System.Threading;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Features;
 using DxFeed.Graal.Net.Native.Feed;
+using DxFeed.Graal.Net.Utils;
+using Microsoft.Win32.SafeHandles;
 
 namespace DxFeed.Graal.Net.Api;
 
@@ -64,6 +66,15 @@ namespace DxFeed.Graal.Net.Api;
 /// </list>
 /// </para>
 /// <para>
+/// <b>Ready signal (experimental).</b> A host with an event loop of its own (a UI toolkit, a game engine) can give the
+/// queue an OS object with <see cref="SetReadySignal(EventWaitHandle)"/> on Windows or
+/// <see cref="SetReadySignal(int)"/> on Linux and macOS: the native library makes the object ready whenever the queue
+/// has work, and the loop waits for it together with its other sources and polls with <see cref="TimeSpan.Zero"/> on
+/// its own thread, so no thread waits in a poll. Reset the object before the poll, so that a signal sent during the
+/// poll is not lost: an <see cref="AutoResetEvent"/> resets itself. A signal without events is possible; its poll
+/// returns an empty list.
+/// </para>
+/// <para>
 /// The class is thread-safe. The queue references its subscriptions, so they are not garbage-collected before the
 /// queue; a shared queue drops the closed ones when a subscription is attached.
 /// </para>
@@ -115,6 +126,15 @@ public sealed class EventQueue : IDisposable
     private const string EventQueueSinceVersion = "3.13.0";
 
     /// <summary>
+    /// The kinds of the ready signal (<c>dxfg_v4_ready_signal_kind_t</c>).
+    /// </summary>
+    private const int ReadySignalNone = 0;
+
+    private const int ReadySignalFileDescriptor = 1;
+
+    private const int ReadySignalWindowsEvent = 2;
+
+    /// <summary>
     /// The subscriptions of the queue, referenced so that their finalizers, which close them, do not close a bound queue
     /// or silently stop the events of a shared one. Guarded by itself.
     /// </summary>
@@ -128,6 +148,17 @@ public sealed class EventQueue : IDisposable
     /// Whether the queue is shared (<see cref="CreateShared()"/>), not bound to one subscription.
     /// </summary>
     private readonly bool _shared;
+
+    /// <summary>
+    /// Guards <see cref="_readySignal"/> and orders the changes of the ready signal with <see cref="Dispose"/>.
+    /// </summary>
+    private readonly object _readySignalLock = new();
+
+    /// <summary>
+    /// The Windows event that the native library may signal, with a reference added so that it is not closed while
+    /// the library may write to it; <c>null</c> if the queue has no such signal.
+    /// </summary>
+    private SafeWaitHandle? _readySignal;
 
     /// <summary>
     /// Whether <see cref="Dispose"/> has been called: <c>1</c> after it, <c>0</c> before.
@@ -300,10 +331,155 @@ public sealed class EventQueue : IDisposable
     }
 
     /// <summary>
+    /// Sets the Windows event that the native library signals whenever the queue has work: events, a wake-up or the
+    /// close. Replaces the previous ready signal of the queue.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The queue signals when it gets work while it is armed, and the signal disarms it; each poll arms it again and
+    /// signals at once if work remains, so no work is left without a signal. If work is pending when the signal is
+    /// set, it is signalled before the method returns. After the event becomes signalled, make one poll with
+    /// <see cref="TimeSpan.Zero"/>; a manual-reset event must be reset before that poll. The close of the queue
+    /// signals once more: after the subscription of a bound queue is closed, the poll returns <c>null</c>; after
+    /// <see cref="Dispose"/>, which the host calls itself, the loop should stop without a poll, since the poll throws
+    /// <see cref="ObjectDisposedException"/>.
+    /// </para>
+    /// <para>
+    /// The event stays owned by the caller and must allow the native library to set it (an event opened by name
+    /// needs the right to modify its state). The queue keeps a reference to its handle, so that disposing the event
+    /// does not close the handle while the native library may signal it: the reference is released when the signal
+    /// is replaced or cleared (<see cref="ClearReadySignal"/>) and when the queue is disposed, so a queue that is
+    /// never disposed keeps the handle open.
+    /// </para>
+    /// </remarks>
+    /// <param name="readySignal">The event, for example an <see cref="AutoResetEvent"/>.</param>
+    /// <exception cref="ArgumentNullException">If <paramref name="readySignal"/> is <c>null</c>.</exception>
+    /// <exception cref="PlatformNotSupportedException">If the process does not run on Windows: use
+    /// <see cref="SetReadySignal(int)"/> there.</exception>
+    /// <exception cref="ObjectDisposedException">If the queue or the event is disposed.</exception>
+    /// <exception cref="NotSupportedException">If the native library does not support the ready signal for this API.
+    /// </exception>
+    /// <exception cref="ArgumentException">If the native library refused the handle; the inner exception is the
+    /// <see cref="Native.ErrorHandling.JavaException"/>.</exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed otherwise.</exception>
+    [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
+    public void SetReadySignal(EventWaitHandle readySignal)
+    {
+        if (readySignal == null)
+        {
+            throw new ArgumentNullException(nameof(readySignal));
+        }
+
+        if (!PlatformUtils.IsWindows)
+        {
+            throw new PlatformNotSupportedException(
+                "A wait handle is a ready signal on Windows only; give a file descriptor on Linux and macOS.");
+        }
+
+        var handle = readySignal.SafeWaitHandle;
+        lock (_readySignalLock)
+        {
+            ThrowIfDisposed();
+            _features.RequireExperimental(FeatureNative.EventQueueReadySignal, EventQueueSinceVersion);
+            var added = false;
+            handle.DangerousAddRef(ref added);
+            try
+            {
+                _handle.SetReadySignal(ReadySignalWindowsEvent, handle.DangerousGetHandle().ToInt64());
+            }
+            catch
+            {
+                handle.DangerousRelease();
+                throw;
+            }
+
+            ReleaseReadySignal();
+            _readySignal = handle;
+        }
+    }
+
+    /// <summary>
+    /// Sets the file descriptor that the native library makes readable whenever the queue has work: events, a wake-up
+    /// or the close. Replaces the previous ready signal of the queue.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The descriptor is an <c>eventfd</c> (Linux) or the write end of a pipe; it must be non-blocking and open for
+    /// writing, and the native library writes the 8 bytes of the value 1 to it. Reset it before each poll: read the 8
+    /// bytes of an <c>eventfd</c> once, read a pipe until it is empty. The rules of signalling are those of
+    /// <see cref="SetReadySignal(EventWaitHandle)"/>.
+    /// </para>
+    /// <para>
+    /// The descriptor stays owned by the caller, and the queue does not track it: close it only after the signal is
+    /// replaced or cleared (<see cref="ClearReadySignal"/>), the queue is disposed, or a poll has returned <c>null</c>
+    /// (the subscription of a bound queue is closed);
+    /// otherwise the native library may write to a closed or reused descriptor. Keep the read end of a pipe open as
+    /// long.
+    /// </para>
+    /// </remarks>
+    /// <param name="fileDescriptor">The file descriptor.</param>
+    /// <exception cref="ArgumentOutOfRangeException">If <paramref name="fileDescriptor"/> is negative.</exception>
+    /// <exception cref="PlatformNotSupportedException">If the process runs on Windows: use
+    /// <see cref="SetReadySignal(EventWaitHandle)"/> there.</exception>
+    /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
+    /// <exception cref="NotSupportedException">If the native library does not support the ready signal for this API.
+    /// </exception>
+    /// <exception cref="ArgumentException">If the native library refused the descriptor because it is closed,
+    /// blocking or not open for writing; the inner exception is the <see cref="Native.ErrorHandling.JavaException"/>.
+    /// </exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed otherwise.</exception>
+    [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
+    public void SetReadySignal(int fileDescriptor)
+    {
+        if (fileDescriptor < 0)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(fileDescriptor),
+                fileDescriptor,
+                "The file descriptor must not be negative.");
+        }
+
+        if (PlatformUtils.IsWindows)
+        {
+            throw new PlatformNotSupportedException(
+                "A file descriptor is a ready signal on Linux and macOS only; give an EventWaitHandle on Windows.");
+        }
+
+        lock (_readySignalLock)
+        {
+            ThrowIfDisposed();
+            _features.RequireExperimental(FeatureNative.EventQueueReadySignal, EventQueueSinceVersion);
+            _handle.SetReadySignal(ReadySignalFileDescriptor, fileDescriptor);
+            ReleaseReadySignal();
+        }
+    }
+
+    /// <summary>
+    /// Removes the ready signal of the queue: once the method returns, the native library no longer writes to the
+    /// object, and the caller may close it. Does nothing to a queue without a signal.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
+    /// <exception cref="NotSupportedException">If the native library does not support the ready signal for this API.
+    /// </exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">If the native call failed.</exception>
+    [Experimental(ExperimentalApi.DiagnosticId, UrlFormat = ExperimentalApi.UrlFormat)]
+    public void ClearReadySignal()
+    {
+        lock (_readySignalLock)
+        {
+            ThrowIfDisposed();
+            _features.RequireExperimental(FeatureNative.EventQueueReadySignal, EventQueueSinceVersion);
+            _handle.SetReadySignal(ReadySignalNone, 0);
+            ReleaseReadySignal();
+        }
+    }
+
+    /// <summary>
     /// Closes the queue and releases its native resources: a poll in progress on another thread returns <c>null</c>
     /// (or the events it has already taken), and later calls of <see cref="Poll"/> throw
     /// <see cref="ObjectDisposedException"/>. The subscriptions stay open; the later events of the subscriptions of a
-    /// shared queue are discarded. Later calls of this method do nothing.
+    /// shared queue are discarded. The close signals the ready signal once more, and then the native library no longer
+    /// writes to it. Later calls of this method do nothing.
     /// </summary>
     public void Dispose()
     {
@@ -316,6 +492,13 @@ public sealed class EventQueue : IDisposable
         {
             // The close ends a poll in progress; the release waits for it, as the poll holds the handle.
             _handle.CloseQueue();
+
+            // Once the close has returned, the native library no longer writes to the ready signal. If the close
+            // failed, the reference is kept, so that the handle of the event is never reused while it may be written.
+            lock (_readySignalLock)
+            {
+                ReleaseReadySignal();
+            }
         }
         finally
         {
@@ -360,6 +543,16 @@ public sealed class EventQueue : IDisposable
         var ticks = timeout.Ticks;
         var milliseconds = ticks / TimeSpan.TicksPerMillisecond;
         return ticks % TimeSpan.TicksPerMillisecond == 0 ? milliseconds : milliseconds + 1;
+    }
+
+    /// <summary>
+    /// Releases the reference to the Windows event of the ready signal, if any. Called under
+    /// <see cref="_readySignalLock"/> once the native library no longer writes to the event.
+    /// </summary>
+    private void ReleaseReadySignal()
+    {
+        _readySignal?.DangerousRelease();
+        _readySignal = null;
     }
 
     private void ThrowIfDisposed()
