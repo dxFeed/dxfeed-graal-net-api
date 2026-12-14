@@ -513,15 +513,17 @@ public class EventQueueTest
         var sale = new TimeAndSale("A");
         var tagged = new TaggedEvent(sale, 3);
         var (e, tag) = tagged;
+        var equal = tagged == new TaggedEvent(sale, 3);
+        var differ = tagged != new TaggedEvent(sale, 4);
 
         Assert.Multiple(() =>
         {
             Assert.That(e, Is.SameAs(sale));
             Assert.That(tag, Is.EqualTo(3));
-            Assert.That(tagged == new TaggedEvent(sale, 3), Is.True);
+            Assert.That(equal, Is.True);
             Assert.That(tagged.GetHashCode(), Is.EqualTo(new TaggedEvent(sale, 3).GetHashCode()));
-            Assert.That(tagged != new TaggedEvent(sale, 4), Is.True);
-            Assert.That(tagged.Equals(new TaggedEvent(new TimeAndSale("A"), 3)), Is.False);
+            Assert.That(differ, Is.True);
+            Assert.That(tagged, Is.Not.EqualTo(new TaggedEvent(new TimeAndSale("A"), 3)), "Equal by the event object");
         });
     }
 
