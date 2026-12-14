@@ -6,3 +6,6 @@
     aggregation period from the server, and `GetAggregationPeriodInfo()` tells the periods the server applies.
   * New property constants `DXEndpoint.DXFeedRequestedAggregationPeriodProperty`, `DXFeedStripeProperty` and
     `DXFeedStickySubscriptionProperty`.
+  * `EventQueue.DroppedEvents` (`GetDroppedEvents()`) counts the events the queue lost, and `EventQueue.WakeUp()`
+    makes the poll in progress, or the next one, return an empty list at once, so a thread that polls with an
+    infinite timeout can be stopped without closing the queue.

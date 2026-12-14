@@ -113,6 +113,19 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
     }
 
     /// <summary>
+    /// Returns the number of the events of the attached subscriptions that were lost
+    /// (<c>dxfg_v4_EventQueue_getDroppedEvents</c>); it never decreases.
+    /// </summary>
+    /// <returns>The number of the dropped events.</returns>
+    /// <exception cref="JavaException">If the native call failed.</exception>
+    public long GetDroppedEvents()
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.GetDroppedEvents(thread, this, out var droppedEvents));
+        return droppedEvents;
+    }
+
+    /// <summary>
     /// Waits for the events of the queue and returns them (<c>dxfg_v4_EventQueue_poll</c>).
     /// </summary>
     /// <param name="timeoutMs">The time to wait in milliseconds: <c>0</c> returns at once, a negative value waits
@@ -249,6 +262,13 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
             ExactSpelling = true,
             EntryPoint = "dxfg_v4_EventQueue_wakeUp")]
         public static extern int WakeUp(nint thread, EventQueueHandle queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_getDroppedEvents")]
+        public static extern int GetDroppedEvents(nint thread, EventQueueHandle queue, out long droppedEvents);
 
         [DllImport(
             ImportInfo.DllName,

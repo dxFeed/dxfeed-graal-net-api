@@ -457,7 +457,8 @@ When the listeners of a subscription are slower than the feed, the native librar
 buffer. The lasting events (such as `Quote`) are conflated to the last event of each symbol instead. Compare
 `DXFeedSubscription.TotalDroppedEvents` with its earlier value to detect a loss: the number never decreases.
 After a loss of indexed or time series events (such as `Order` or `Candle`), subscribe to the symbols again to get
-a new snapshot.
+a new snapshot. A thread that polls an `EventQueue` compares `EventQueue.DroppedEvents` after each poll instead: if
+it grew, events were lost before the ones that the poll returned.
 
 ```csharp
 long dropped = 0;
@@ -871,7 +872,8 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [EventQueue](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Api.EventQueue.html)
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener;
   a shared queue (`EventQueue.CreateShared`, `Attach`, `PollTagged`) serves several subscriptions on one thread and
-  gives each event with the tag of its subscription
+  gives each event with the tag of its subscription; `WakeUp` ends a poll without closing the queue, and
+  `DroppedEvents` counts the events the queue lost
 
 - [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
   builds the order book of a symbol from its composite, regional, aggregate and individual orders
