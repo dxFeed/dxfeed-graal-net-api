@@ -100,7 +100,7 @@
 
   <ItemGroup Condition=" '$(TargetFrameworkIdentifier)' == '.NETFramework' ">
     <!-- SdkContractTest reads JSON; .NET has System.Text.Json in the box. -->
-    <PackageReference Include="System.Text.Json" Version="10.0.15"/>
+    <PackageReference Include="System.Text.Json" Version="10.0.16"/>
     <Reference Include="System.IO.Compression"/>
     <Reference Include="System.IO.Compression.FileSystem"/>
   </ItemGroup>
