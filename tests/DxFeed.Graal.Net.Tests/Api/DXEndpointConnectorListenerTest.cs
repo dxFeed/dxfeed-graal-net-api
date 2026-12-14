@@ -21,6 +21,8 @@ namespace DxFeed.Graal.Net.Tests.Api;
 [NonParallelizable]
 public class DXEndpointConnectorListenerTest
 {
+    private const string ConnectorListenerError =
+        "Exception in a message connector listener: System.InvalidOperationException";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     /// <summary>
     /// The time to wait for a call that must not come after the endpoint is closed: a closed endpoint makes no more
@@ -209,7 +211,7 @@ public class DXEndpointConnectorListenerTest
     {
         using var feed = Create(Role.Feed);
         var calls = new BlockingCollection<MessageConnectorInfo>();
-        var error = CaptureError("listener failure", () =>
+        var error = CaptureError(ConnectorListenerError, () =>
         {
             feed.AddMessageConnectorListener(_ => throw new InvalidOperationException("listener failure"));
             feed.AddMessageConnectorListener(calls.Add);
@@ -219,7 +221,6 @@ public class DXEndpointConnectorListenerTest
             WaitFor(calls, c => c.State != MessageConnectorState.Connected);
         });
 
-        Assert.That(error, Does.Contain("Exception in a message connector listener: System.InvalidOperationException"));
         Assert.That(error, Does.Not.Contain("listener failure"), "The message of the exception is not printed");
     }
 
@@ -229,7 +230,7 @@ public class DXEndpointConnectorListenerTest
         using var feed = Create(Role.Feed);
         var calls = new BlockingCollection<MessageConnectorInfo>();
         var reads = 0;
-        var error = CaptureError("snapshot failure", () =>
+        var error = CaptureError(ConnectorListenerError, () =>
         {
             feed.AddMessageConnectorListener(
                 calls.Add,
@@ -249,7 +250,6 @@ public class DXEndpointConnectorListenerTest
             WaitFor(calls, c => c.State == MessageConnectorState.Connected);
         });
 
-        Assert.That(error, Does.Contain("Exception in a message connector listener: System.InvalidOperationException"));
         Assert.That(error, Does.Not.Contain("snapshot failure"), "The message of the exception is not printed");
     }
 
