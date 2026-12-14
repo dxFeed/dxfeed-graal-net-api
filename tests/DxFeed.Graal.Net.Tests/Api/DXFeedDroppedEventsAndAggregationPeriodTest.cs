@@ -203,8 +203,10 @@ public class DXFeedDroppedEventsAndAggregationPeriodTest
             Assert.That(info.Min, Is.EqualTo(TimeSpan.FromMilliseconds(100)));
             Assert.That(info.Max, Is.EqualTo(TimeSpan.FromSeconds(1)));
             Assert.That(info.IsUnknown, Is.False);
+#pragma warning disable NUnit2010 // The operators are under test: Is.EqualTo would call Equals instead.
             Assert.That(info == new TimePeriodInfo(TimeSpan.FromMilliseconds(100), TimeSpan.FromSeconds(1)), Is.True);
             Assert.That(info != TimePeriodInfo.Unknown, Is.True);
+#pragma warning restore NUnit2010
             Assert.That(info.GetHashCode(), Is.EqualTo(new TimePeriodInfo(info.Min, info.Max).GetHashCode()));
             Assert.That(TimePeriodInfo.Unknown.IsUnknown, Is.True);
             Assert.That(new TimePeriodInfo(null, TimeSpan.Zero).IsUnknown, Is.False);
