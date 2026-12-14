@@ -4,7 +4,9 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System;
 using System.Collections.Generic;
+using System.IO;
 using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Ipf.Live;
 using DxFeed.Graal.Net.Native.Ipf;
@@ -29,6 +31,11 @@ namespace DxFeed.Graal.Net.Ipf;
 /// </summary>
 public class InstrumentProfileReader
 {
+    /// <summary>
+    /// The largest stream that <see cref="Read(Stream)"/> reads: the largest byte array of .NET.
+    /// </summary>
+    private const int MaxStreamLength = 0x7FFFFFC7;
+
     private readonly InstrumentProfileReaderHandle ipfReaderNative = InstrumentProfileReaderHandle.Create();
 
     /// <summary>
@@ -49,14 +56,15 @@ public class InstrumentProfileReader
 
     /// <summary>
     /// Gets last modification time (in milliseconds) from last <see cref="ReadFromFile(string)"/> operation
-    /// or zero if it is unknown.
+    /// or zero if it is unknown. A read from a stream does not change it.
     /// </summary>
     /// <returns>The last modification time.</returns>
     public long GetLastModified() =>
         ipfReaderNative.GetLastModified();
 
     /// <summary>
-    /// Returns <c>true</c> if IPF was fully read on last <see cref="ReadFromFile(string)"/> operation.
+    /// Returns <c>true</c> if IPF was fully read on last <see cref="ReadFromFile(string)"/> or
+    /// <see cref="Read(Stream)"/> operation.
     /// </summary>
     /// <returns><c>true</c> if IPF was fully read; otherwise, <c>false</c>.</returns>
     public bool WasComplete() =>
@@ -115,4 +123,107 @@ public class InstrumentProfileReader
     /// <returns>The list of instrument profiles.</returns>
     public List<InstrumentProfile> ReadFromFile(string address, AuthToken? token) =>
         ipfReaderNative.ReadFromFile(address, token);
+
+    /// <summary>
+    /// Reads and returns instrument profiles from specified stream.
+    /// This method recognizes data compression formats "zip" and "gzip" automatically.
+    /// In case of <em>zip</em> the first file entry will be read and parsed as a plain data stream.
+    /// In case of <em>gzip</em> compressed content will be read and processed.
+    /// In other cases data considered uncompressed and will be parsed as is.
+    ///
+    /// <p/>The stream is read from its current position to the end into memory before the profiles are parsed, so it
+    /// must end and must not be longer than 2 GB; the stream is not closed. Use <see cref="ReadFromFile(string)"/> for
+    /// a file or a URL.
+    ///
+    /// <p/>This operation updates <see cref="WasComplete"/>.
+    /// </summary>
+    /// <param name="stream">The stream to read profiles from.</param>
+    /// <returns>The list of instrument profiles.</returns>
+    /// <exception cref="ArgumentNullException">If the stream is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If the stream cannot be read or is longer than 2 GB.</exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">
+    /// If the data does not conform to the Instrument Profile Format.
+    /// </exception>
+    public List<InstrumentProfile> Read(Stream stream) =>
+        ReadData(stream, null);
+
+    /// <summary>
+    /// Reads and returns instrument profiles from specified stream.
+    /// This method recognizes data compression formats "zip" and "gzip" automatically.
+    /// In case of <em>zip</em> the first file entry will be read and parsed as a plain data stream.
+    /// In case of <em>gzip</em> compressed content will be read and processed.
+    /// In other cases data considered uncompressed and will be parsed as is.
+    ///
+    /// <p/>The stream is read from its current position to the end into memory before the profiles are parsed, so it
+    /// must end and must not be longer than 2 GB; the stream is not closed. Use
+    /// <see cref="ReadFromFile(string)"/> for a file or a URL.
+    ///
+    /// <p/>This operation updates <see cref="WasComplete"/>.
+    /// </summary>
+    /// <param name="stream">The stream to read profiles from.</param>
+    /// <param name="address">
+    /// The origin of the stream for debugging purposes: the native library may put it in a log message or in the
+    /// message of an exception (for example about a missing "##COMPLETE" tag), so it must not carry a password.
+    /// </param>
+    /// <returns>The list of instrument profiles.</returns>
+    /// <exception cref="ArgumentNullException">If the stream or the address is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">If the stream cannot be read or is longer than 2 GB.</exception>
+    /// <exception cref="Native.ErrorHandling.JavaException">
+    /// If the data does not conform to the Instrument Profile Format.
+    /// </exception>
+    public List<InstrumentProfile> Read(Stream stream, string address)
+    {
+        if (stream == null)
+        {
+            throw new ArgumentNullException(nameof(stream));
+        }
+
+        if (address == null)
+        {
+            throw new ArgumentNullException(nameof(address));
+        }
+
+        return ReadData(stream, address);
+    }
+
+    private static MemoryStream ReadToEnd(Stream stream)
+    {
+        if (stream.CanSeek && stream.Length - stream.Position > MaxStreamLength)
+        {
+            throw new ArgumentException("The stream is longer than 2 GB.", nameof(stream));
+        }
+
+        var data = stream.CanSeek
+            ? new MemoryStream((int)Math.Max(0, stream.Length - stream.Position))
+            : new MemoryStream();
+        var chunk = new byte[81920];
+        int count;
+        while ((count = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (count > MaxStreamLength - data.Length)
+            {
+                throw new ArgumentException("The stream is longer than 2 GB.", nameof(stream));
+            }
+
+            data.Write(chunk, 0, count);
+        }
+
+        return data;
+    }
+
+    private List<InstrumentProfile> ReadData(Stream stream, string? address)
+    {
+        if (stream == null)
+        {
+            throw new ArgumentNullException(nameof(stream));
+        }
+
+        if (!stream.CanRead)
+        {
+            throw new ArgumentException("The stream cannot be read.", nameof(stream));
+        }
+
+        using var data = ReadToEnd(stream);
+        return ipfReaderNative.Read(data.GetBuffer(), (int)data.Length, address);
+    }
 }

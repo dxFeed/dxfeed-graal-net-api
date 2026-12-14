@@ -7,6 +7,7 @@
 using System.Globalization;
 using DxFeed.Graal.Net.Ipf;
 using DxFeed.Graal.Net.Ipf.Live;
+using DxFeed.Graal.Net.Native.Executors;
 
 namespace DxFeed.Graal.Net.Tests.Ipf;
 
@@ -146,6 +147,173 @@ public class InstrumentProfileCollectorTests
         });
     }
 
+    [Test]
+    public void RemoveGenerationsRemovesOnlyTheProfilesOfTheGivenGenerations()
+    {
+        var feedA = new InstrumentProfileGeneration();
+        var feedB = new InstrumentProfileGeneration();
+        var recorder = new Recorder();
+        collector.AddUpdateListener(recorder.Listener);
+        collector.UpdateInstrumentProfiles(new[] { Profile("A1"), Profile("A2") }, feedA);
+        collector.UpdateInstrumentProfiles(new[] { Profile("B1") }, feedB);
+        collector.UpdateInstrumentProfiles(new[] { Profile("N1") }, null);
+        collector.UpdateInstrumentProfile(Profile("N2"));
+        recorder.WaitFor("N2");
+        var beforeRemoval = collector.GetLastUpdateTime();
+
+        collector.RemoveGenerations(new[] { feedA });
+
+        // The removal is notified as profiles of the REMOVED type.
+        recorder.WaitFor("A1", 2);
+        recorder.WaitFor("A2", 2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "B1", "N1", "N2" }));
+            Assert.That(collector.GetLastUpdateTime(), Is.GreaterThanOrEqualTo(beforeRemoval));
+        });
+
+        // A generation that has no profiles anymore, an empty set and a new generation change nothing.
+        collector.RemoveGenerations(new[] { feedA, new InstrumentProfileGeneration() });
+        collector.RemoveGenerations(Array.Empty<InstrumentProfileGeneration>());
+        Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "B1", "N1", "N2" }));
+
+        collector.RemoveGenerations(new HashSet<InstrumentProfileGeneration> { feedB });
+        Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "N1", "N2" }));
+    }
+
+    [Test]
+    public void UpdateOfOneProfileKeepsItsCustomFields()
+    {
+        var profile = Profile("S1");
+        profile.SetField("MYFIELD", "single");
+        collector.UpdateInstrumentProfile(profile);
+        var other = Profile("S2");
+        other.SetField("MYFIELD", "list");
+        collector.UpdateInstrumentProfiles(new[] { other }, null);
+
+        var fields = collector.View().ToDictionary(ip => ip.Symbol, ip => ip.GetField("MYFIELD"));
+        Assert.That(fields, Is.EquivalentTo(new Dictionary<string, string> { ["S1"] = "single", ["S2"] = "list" }));
+        Assert.Throws<ArgumentNullException>(() => collector.UpdateInstrumentProfile(null!));
+    }
+
+    [Test]
+    public void AProfileUpdatedAgainGetsTheNewGeneration()
+    {
+        var first = new InstrumentProfileGeneration();
+        var second = new InstrumentProfileGeneration();
+        collector.UpdateInstrumentProfiles(new[] { Profile("S1"), Profile("S2") }, first);
+        var changed = Profile("S1");
+        changed.Description = "changed";
+        collector.UpdateInstrumentProfiles(new[] { changed }, second);
+
+        collector.RemoveGenerations(new[] { first });
+        Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "S1" }));
+
+        // A profile without a generation is not removed by any generation.
+        collector.UpdateInstrumentProfiles(new[] { Profile("S1") }, null);
+        collector.RemoveGenerations(new[] { second });
+        Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "S1" }));
+    }
+
+    [Test]
+    public void OneGenerationServesTwoCollectors()
+    {
+        var other = new InstrumentProfileCollector();
+        var generation = new InstrumentProfileGeneration();
+        collector.UpdateInstrumentProfiles(new[] { Profile("S1") }, generation);
+        other.UpdateInstrumentProfiles(new[] { Profile("S1"), Profile("S2") }, generation);
+
+        other.RemoveGenerations(new[] { generation });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(ViewSymbols(), Is.EquivalentTo(new[] { "S1" }));
+            Assert.That(other.View(), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void GenerationsAndProfileListsAreChecked()
+    {
+        var generation = new InstrumentProfileGeneration();
+        collector.UpdateInstrumentProfiles(Array.Empty<InstrumentProfile>(), generation);
+        Assert.Multiple(() =>
+        {
+            Assert.That(collector.View(), Is.Empty);
+            Assert.That(generation, Is.Not.EqualTo(new InstrumentProfileGeneration()));
+            Assert.Throws<ArgumentNullException>(() => collector.UpdateInstrumentProfiles(null!, generation));
+            Assert.Throws<ArgumentException>(() =>
+                collector.UpdateInstrumentProfiles(new[] { Profile("S1"), null! }, generation));
+            Assert.Throws<ArgumentNullException>(() => collector.RemoveGenerations(null!));
+            Assert.Throws<ArgumentException>(() => collector.RemoveGenerations(new[] { generation, null! }));
+            Assert.Throws<ArgumentNullException>(() => collector.SetExecutor(null!));
+        });
+
+        // A list with null applies no profile.
+        Assert.That(collector.View(), Is.Empty);
+    }
+
+    [Test]
+    public void WithAnInPlaceExecutorTheListenersAreNotifiedOnlyWhenItRuns()
+    {
+        using var executor = InPlaceExecutor.Create();
+        collector.SetExecutor(executor);
+        var recorder = new Recorder();
+        var threads = new List<int>();
+        collector.AddUpdateListener(recorder.Listener);
+        collector.AddUpdateListener(_ =>
+        {
+            lock (threads)
+            {
+                threads.Add(Environment.CurrentManagedThreadId);
+            }
+        });
+
+        collector.UpdateInstrumentProfiles(new[] { Profile("S1") }, null);
+        Thread.Sleep(200);
+        Assert.That(recorder.Count("S1"), Is.Zero);
+
+        executor.ProcessAllPendingTasks();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(recorder.Count("S1"), Is.EqualTo(1));
+            lock (threads)
+            {
+                Assert.That(threads, Is.EqualTo(new[] { Environment.CurrentManagedThreadId }));
+            }
+        });
+    }
+
+    [Test]
+    public void ListenerMayAddAListenerWhileItIsRemovedOnAnotherThread()
+    {
+        // The removal waits for the notification in progress, and the notification adds a listener: the removal
+        // must not hold the lock of the listeners while it waits.
+        var other = new Recorder();
+        using var notified = new ManualResetEventSlim();
+        using var removing = new ManualResetEventSlim();
+        InstrumentProfileUpdateListener listener = _ =>
+        {
+            notified.Set();
+            removing.Wait(NotificationTimeout);
+            Thread.Sleep(200); // lets the removal reach the wait for this notification
+            collector.AddUpdateListener(other.Listener);
+        };
+        collector.AddUpdateListener(listener);
+        collector.UpdateInstrumentProfile(Profile("S1"));
+        Assert.That(notified.Wait(NotificationTimeout), Is.True);
+
+        var removal = Task.Run(() =>
+        {
+            removing.Set();
+            collector.RemoveUpdateListener(listener);
+        });
+
+        Assert.That(removal.Wait(NotificationTimeout), Is.True, "The removal and the notification deadlocked");
+        other.WaitFor("S1");
+    }
+
     private static InstrumentProfile Profile(string symbol) =>
         new() { Symbol = symbol, Type = "STOCK" };
 
@@ -178,6 +346,9 @@ public class InstrumentProfileCollectorTests
         var r = new Random((int)seed);
         ip.Symbol = r.Next(10000).ToString(CultureInfo.InvariantCulture);
     }
+
+    private List<string> ViewSymbols() =>
+        collector.View().Select(profile => profile.Symbol).ToList();
 
     private void AssertViewIdentities(params InstrumentProfile[] ips)
     {

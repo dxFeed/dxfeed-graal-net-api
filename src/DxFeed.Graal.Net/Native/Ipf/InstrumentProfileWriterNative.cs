@@ -21,8 +21,6 @@ namespace DxFeed.Graal.Net.Native.Ipf;
 /// </summary>
 internal static unsafe class InstrumentProfileWriterNative
 {
-    private static readonly InstrumentProfileMarshaler Marshaler = new();
-
     public static void WriteToFile(string file, IReadOnlyList<InstrumentProfile> profiles)
     {
         using var list = new NativeProfileList(profiles);
@@ -98,69 +96,5 @@ internal static unsafe class InstrumentProfileWriterNative
             ThrowOnUnmappableChar = true,
             EntryPoint = "dxfg_v4_byte_list_release")]
         public static extern int ReleaseBytes(nint thread, ByteListNative* bytes);
-    }
-
-    /// <summary>
-    /// The native list of the structures of the profiles, with the handles of their custom fields.
-    /// The custom field handles stay referenced until the list is disposed, so the SDK reads live handles.
-    /// </summary>
-    private sealed class NativeProfileList : IDisposable
-    {
-        private readonly List<InstrumentProfileCustomFieldHandle> referencedHandles;
-
-        public NativeProfileList(IReadOnlyList<InstrumentProfile> profiles)
-        {
-            referencedHandles = new List<InstrumentProfileCustomFieldHandle>(profiles.Count);
-            Pointer = (ListNative<InstrumentProfileNative>*)Marshal.AllocHGlobal(
-                sizeof(ListNative<InstrumentProfileNative>));
-            Pointer->Size = 0;
-            Pointer->Elements = null;
-            try
-            {
-                Pointer->Elements = (InstrumentProfileNative**)Marshal.AllocHGlobal(
-                    sizeof(InstrumentProfileNative*) * profiles.Count);
-                foreach (var profile in profiles)
-                {
-                    var native = (InstrumentProfileNative*)Marshaler.ConvertManagedToNative(profile);
-                    Pointer->Elements[Pointer->Size++] = native;
-                    var handle = profile.CustomFields;
-                    var added = false;
-                    handle.DangerousAddRef(ref added);
-                    if (added)
-                    {
-                        referencedHandles.Add(handle);
-                    }
-
-                    native->CustomFields = handle.DangerousGetHandle();
-                }
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
-
-        public ListNative<InstrumentProfileNative>* Pointer { get; }
-
-        public void Dispose()
-        {
-            for (var i = 0; i < Pointer->Size; ++i)
-            {
-                Marshaler.CleanUpFromManaged((IntPtr)Pointer->Elements[i]);
-            }
-
-            Pointer->Size = 0;
-            Marshal.FreeHGlobal((IntPtr)Pointer->Elements);
-            Pointer->Elements = null;
-            Marshal.FreeHGlobal((IntPtr)Pointer);
-
-            foreach (var handle in referencedHandles)
-            {
-                handle.DangerousRelease();
-            }
-
-            referencedHandles.Clear();
-        }
     }
 }

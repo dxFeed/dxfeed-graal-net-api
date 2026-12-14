@@ -7,6 +7,7 @@
 using System.Collections.Concurrent;
 using DxFeed.Graal.Net.Ipf;
 using DxFeed.Graal.Net.Ipf.Live;
+using static DxFeed.Graal.Net.Ipf.Live.InstrumentProfileConnection;
 
 namespace DxFeed.Graal.Net.Tests.Ipf;
 
@@ -14,6 +15,7 @@ namespace DxFeed.Graal.Net.Tests.Ipf;
 public class InstrumentProfileConnectionTest
 {
     private static readonly string TestIpf = Path.Combine(TestContext.CurrentContext.TestDirectory, "ipf.txt");
+    private static readonly TimeSpan CompletionTimeout = TimeSpan.FromSeconds(30);
 
     [Test]
     public void ConnectionKeepsItsAddressAndUpdatePeriod()
@@ -59,6 +61,234 @@ public class InstrumentProfileConnectionTest
         finally
         {
             collector.RemoveUpdateListener(listener);
+            connection.Close();
+        }
+    }
+
+    [Test]
+    public void ConnectionToAFileGoesToCompletedAndNotifiesTheTransitionsInOrder()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        var transitions = new ConcurrentQueue<(State Old, State New)>();
+        connection.AddStateChangeListener((oldState, newState) => transitions.Enqueue((oldState, newState)));
+
+        try
+        {
+            Assert.That(connection.GetState(), Is.EqualTo(State.NotConnected));
+            connection.Start();
+
+            // The listener added first is notified before WaitUntilCompleted, which waits with a listener of its own.
+            Assert.That(connection.WaitUntilCompleted(CompletionTimeout), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(connection.GetState(), Is.EqualTo(State.Completed));
+                Assert.That(connection.WaitUntilCompleted(TimeSpan.Zero), Is.True);
+                Assert.That(transitions, Is.EqualTo(new[]
+                {
+                    (State.NotConnected, State.Connecting),
+                    (State.Connecting, State.Connected),
+                    (State.Connected, State.Completed),
+                }));
+            });
+        }
+        finally
+        {
+            connection.Close();
+        }
+
+        // The close notifies the listener on the closing thread before it returns, then removes it.
+        Assert.Multiple(() =>
+        {
+            Assert.That(connection.GetState(), Is.EqualTo(State.Closed));
+            Assert.That(transitions.Last(), Is.EqualTo((State.Completed, State.Closed)));
+            Assert.That(transitions, Has.Count.EqualTo(4));
+        });
+    }
+
+    [Test]
+    public void WaitUntilCompletedReturnsFalseOnTimeoutForAConnectionThatWasNotStarted()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(connection.WaitUntilCompleted(TimeSpan.FromMilliseconds(100)), Is.False);
+                Assert.That(connection.WaitUntilCompleted(TimeSpan.Zero), Is.False);
+                Assert.That(connection.GetState(), Is.EqualTo(State.NotConnected));
+            });
+        }
+        finally
+        {
+            connection.Close();
+        }
+    }
+
+    [Test]
+    public void WaitUntilCompletedReturnsFalseAtOnceForAClosedConnection()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        connection.Close();
+        connection.Close();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(connection.GetState(), Is.EqualTo(State.Closed));
+            Assert.That(connection.WaitUntilCompleted(Timeout.InfiniteTimeSpan), Is.False);
+        });
+    }
+
+    [Test]
+    public void WaitUntilCompletedRejectsANegativeTimeout()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        try
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                connection.WaitUntilCompleted(TimeSpan.FromMilliseconds(-2)));
+        }
+        finally
+        {
+            connection.Close();
+        }
+    }
+
+    [Test]
+    public void RemovedStateListenerIsNotNotifiedAndAListenerAddedTwiceIsNotifiedTwice()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        var removedCalls = 0;
+        var twiceCalls = 0;
+        StateChangeListener removed = (_, _) => Interlocked.Increment(ref removedCalls);
+        StateChangeListener twice = (_, _) => Interlocked.Increment(ref twiceCalls);
+        connection.AddStateChangeListener(removed);
+        connection.AddStateChangeListener(twice);
+        connection.AddStateChangeListener(twice);
+        connection.RemoveStateChangeListener(removed);
+        connection.RemoveStateChangeListener(removed);
+        connection.RemoveStateChangeListener((_, _) => { });
+
+        // A close from NotConnected is one transition, notified on this thread before Close returns.
+        connection.Close();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Volatile.Read(ref removedCalls), Is.Zero);
+            Assert.That(Volatile.Read(ref twiceCalls), Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void ThrowingStateListenerDoesNotStopTheConnectionOrTheOtherListeners()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        var states = new ConcurrentQueue<State>();
+        connection.AddStateChangeListener((_, _) => throw new InvalidOperationException("listener failure"));
+        connection.AddStateChangeListener((_, newState) => states.Enqueue(newState));
+
+        try
+        {
+            connection.Start();
+            Assert.That(connection.WaitUntilCompleted(CompletionTimeout), Is.True);
+        }
+        finally
+        {
+            connection.Close();
+        }
+
+        Assert.That(states, Is.EqualTo(new[] { State.Connecting, State.Connected, State.Completed, State.Closed }));
+    }
+
+    [Test]
+    public void StateListenerAddedAfterCloseIsIgnored()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        connection.Close();
+        var calls = 0;
+        StateChangeListener listener = (_, _) => Interlocked.Increment(ref calls);
+
+        connection.AddStateChangeListener(listener);
+        connection.Close();
+        connection.RemoveStateChangeListener(listener);
+
+        Assert.That(Volatile.Read(ref calls), Is.Zero);
+    }
+
+    [Test]
+    public void StateListenerMayAddAndRemoveListenersOfItsConnection()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        var lateStates = new ConcurrentQueue<State>();
+        StateChangeListener late = (_, newState) => lateStates.Enqueue(newState);
+        StateChangeListener? self = null;
+        self = (_, newState) =>
+        {
+            if (newState == State.Connected)
+            {
+                connection.AddStateChangeListener(late);
+                connection.RemoveStateChangeListener(self!);
+            }
+        };
+        connection.AddStateChangeListener(self);
+
+        try
+        {
+            connection.Start();
+            Assert.That(connection.WaitUntilCompleted(CompletionTimeout), Is.True);
+        }
+        finally
+        {
+            connection.Close();
+        }
+
+        Assert.That(lateStates, Is.EqualTo(new[] { State.Completed, State.Closed }));
+    }
+
+    [Test]
+    public void StateListenerMayCloseItsConnection()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        var states = new ConcurrentQueue<State>();
+        connection.AddStateChangeListener((_, newState) =>
+        {
+            states.Enqueue(newState);
+            if (newState == State.Connected)
+            {
+                connection.Close();
+            }
+        });
+
+        try
+        {
+            connection.Start();
+            Assert.That(connection.WaitUntilCompleted(CompletionTimeout), Is.False);
+        }
+        finally
+        {
+            connection.Close();
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(connection.GetState(), Is.EqualTo(State.Closed));
+            Assert.That(states, Is.EqualTo(new[] { State.Connecting, State.Connected, State.Closed }));
+        });
+    }
+
+    [Test]
+    public void NullStateListenerThrows()
+    {
+        var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.Throws<ArgumentNullException>(() => connection.AddStateChangeListener(null!));
+                Assert.Throws<ArgumentNullException>(() => connection.RemoveStateChangeListener(null!));
+            });
+        }
+        finally
+        {
             connection.Close();
         }
     }

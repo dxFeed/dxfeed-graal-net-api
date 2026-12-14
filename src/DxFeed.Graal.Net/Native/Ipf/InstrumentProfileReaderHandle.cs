@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Ipf;
@@ -44,6 +45,38 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
         var tokenHandle = authToken == null ? new AuthTokenHandle() : authToken.Handle;
         SafeCall(Import.ReadFromFile(CurrentThread, this, address, tokenHandle, out var ptr));
         return ConvertToProfiles(ptr);
+    }
+
+    /// <summary>
+    /// Reads the profiles from the data of a stream: the SDK reads a Java input stream over a copy of the data.
+    /// </summary>
+    /// <param name="data">The buffer with the data.</param>
+    /// <param name="length">The length of the data in the buffer.</param>
+    /// <param name="address">The origin of the stream for the messages of the SDK, or <c>null</c> for the default.</param>
+    /// <returns>The profiles.</returns>
+    public unsafe List<InstrumentProfile> Read(byte[] data, int length, string? address)
+    {
+        InputStreamHandle inputStream;
+        fixed (byte* bytes = data)
+        {
+            // The SDK copies the bytes, so the buffer stays pinned only during the call.
+            inputStream = SafeCall(Import.NewInputStream(CurrentThread, bytes, length, out var result), result);
+        }
+
+        using (inputStream)
+        {
+            ListNative<IntPtr>* ptr;
+            if (address == null)
+            {
+                SafeCall(Import.ReadCompressed(CurrentThread, this, inputStream, out ptr));
+            }
+            else
+            {
+                SafeCall(Import.ReadWithAddress(CurrentThread, this, inputStream, address, out ptr));
+            }
+
+            return ConvertToProfiles(ptr);
+        }
     }
 
     private unsafe List<InstrumentProfile> ConvertToProfiles(ListNative<IntPtr>* handles)
@@ -158,5 +191,45 @@ internal sealed class InstrumentProfileReaderHandle : JavaHandle
         public static extern unsafe int ReleaseListWrapper(
             nint thread,
             ListNative<IntPtr>* list);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_ByteArrayInputStream_new")]
+        public static extern unsafe int NewInputStream(
+            nint thread,
+            byte* bytes,
+            int size,
+            out InputStreamHandle inputStream);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_readCompressed")]
+        public static extern unsafe int ReadCompressed(
+            nint thread,
+            InstrumentProfileReaderHandle reader,
+            InputStreamHandle inputStream,
+            out ListNative<IntPtr>* profiles);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            BestFitMapping = false,
+            ThrowOnUnmappableChar = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileReader_readWithAddress")]
+        public static extern unsafe int ReadWithAddress(
+            nint thread,
+            InstrumentProfileReaderHandle reader,
+            InputStreamHandle inputStream,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(StringMarshaler))]
+            string address,
+            out ListNative<IntPtr>* profiles);
     }
 }

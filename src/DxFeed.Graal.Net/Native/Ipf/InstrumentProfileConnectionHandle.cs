@@ -5,6 +5,7 @@
 // </copyright>
 
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Ipf.Live;
 using DxFeed.Graal.Net.Native.Interop;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -26,6 +27,18 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
 
     public long GetLastModified() =>
         SafeCall(Import.GetLasModified(CurrentThread, this, out var result), result);
+
+    public InstrumentProfileConnection.State GetState() =>
+        SafeCall(Import.GetState(CurrentThread, this, out var state), state);
+
+    public void AddStateChangeListener(InstrumentProfileConnectionStateListenerHandle listener) =>
+        SafeCall(Import.AddStateChangeListener(CurrentThread, this, listener));
+
+    public void RemoveStateChangeListener(InstrumentProfileConnectionStateListenerHandle listener) =>
+        SafeCall(Import.RemoveStateChangeListener(CurrentThread, this, listener));
+
+    public bool WaitUntilCompleted(long timeoutInMs) =>
+        SafeCall(Import.WaitUntilCompleted(CurrentThread, this, timeoutInMs, out var completed), completed) != 0;
 
     public void Start() =>
         SafeCall(Import.Start(CurrentThread, this));
@@ -125,5 +138,50 @@ internal sealed class InstrumentProfileConnectionHandle : JavaHandle
         public static extern int Close(
             nint thread,
             InstrumentProfileConnectionHandle instrumentProfileConnection);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_getState")]
+        public static extern int GetState(
+            nint thread,
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            out InstrumentProfileConnection.State state);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_addStateChangeListener")]
+        public static extern int AddStateChangeListener(
+            nint thread,
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            InstrumentProfileConnectionStateListenerHandle listener);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_removeStateChangeListener")]
+        public static extern int RemoveStateChangeListener(
+            nint thread,
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            InstrumentProfileConnectionStateListenerHandle listener);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            CharSet = CharSet.Ansi,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_InstrumentProfileConnection_waitUntilCompleted")]
+        public static extern int WaitUntilCompleted(
+            nint thread,
+            InstrumentProfileConnectionHandle instrumentProfileConnection,
+            long timeoutInMs,
+            out int completed);
     }
 }

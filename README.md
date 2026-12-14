@@ -665,6 +665,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   demonstrates how to get Instrument Profiles
 - [x] [IpfLiveSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfLiveSample)
   demonstrates how to get live updates for Instrument Profiles
+- [x] [IpfWriteSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/IpfWriteSample)
+  demonstrates how to write Instrument Profiles to a file and to a stream, and how to read them back
 - [x] [OptionChainSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/IPF/OptionChainSample)
   demonstrates how to build option chains, and prints quotes for nearby option strikes
 
