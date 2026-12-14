@@ -6,6 +6,7 @@
 
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography;
 
 namespace DxFeed.Graal.Net.Tests;
 
@@ -23,7 +24,7 @@ internal static class TestNetwork
 
     private static readonly object Lock = new();
     private static readonly HashSet<int> Given = new();
-    private static readonly Random Random = new();
+    private static readonly Random Random = NewRandom();
 
     /// <summary>
     /// Gets a TCP port that no socket uses now and that no other call of this process got: a random port below the
@@ -46,6 +47,25 @@ internal static class TestNetwork
         }
 
         throw new InvalidOperationException("No free TCP port");
+    }
+
+    /// <summary>
+    /// Creates the generator of the ports, with a seed of its own. On .NET Framework, <c>new Random()</c> takes its
+    /// seed from <see cref="Environment.TickCount"/>, and the test hosts of all target frameworks run in parallel: two
+    /// hosts that create the generator in the same tick choose the same ports in the same order, and one of them binds
+    /// a port that the other has just found free. A port of one process is invisible to <see cref="Given"/> of another,
+    /// so only independent choices keep the processes apart.
+    /// </summary>
+    /// <returns>The generator.</returns>
+    internal static Random NewRandom()
+    {
+        var seed = new byte[sizeof(int)];
+        using (var generator = RandomNumberGenerator.Create())
+        {
+            generator.GetBytes(seed);
+        }
+
+        return new Random(BitConverter.ToInt32(seed, 0));
     }
 
     private static bool CanBind(IPAddress address, int port)
