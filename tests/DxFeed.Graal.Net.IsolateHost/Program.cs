@@ -16,7 +16,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// <c>setAfterFailure</c> with the outcome of setting the arguments again and <c>callAfterFailure</c> with the outcome
 /// of calling the API again) and 4 for another exception
 /// (<c>exception</c>). The first argument <see cref="ThrowingUpdateListener.Option"/>,
-/// <see cref="CreatingThreadDetach.Option"/>, <see cref="AppDomainUnload.Option"/> or <see cref="LoggingListener.Option"/>
+/// <see cref="CreatingThreadDetach.Option"/>, <see cref="AppDomainUnload.Option"/>,
+/// <see cref="GracefulShutdown.Option"/> or <see cref="LoggingListener.Option"/>
 /// runs that scenario instead.
 /// </summary>
 public static class Program
@@ -41,6 +42,11 @@ public static class Program
         if (args.Length > 0 && args[0] == AppDomainUnload.Option)
         {
             return AppDomainUnload.Run();
+        }
+
+        if (args.Length > 0 && args[0] == GracefulShutdown.Option)
+        {
+            return GracefulShutdown.Run();
         }
 
         if (args.Length > 0 && args[0] == LoggingListener.Option)

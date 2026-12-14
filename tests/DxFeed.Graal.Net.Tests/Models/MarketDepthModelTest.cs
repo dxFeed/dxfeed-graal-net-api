@@ -19,6 +19,11 @@ public class MarketDepthModelTest
 {
     private const string Symbol = "INDEX-TEST";
 
+    /// <summary>
+    /// The time a timer of the model may need beyond its aggregation period on a loaded machine.
+    /// </summary>
+    private const int TimerSlackMillis = 300;
+
     private readonly InPlaceExecutor _executor = InPlaceExecutor.Create();
     private readonly List<Order> _publishedEvents = new();
     private readonly List<Order> _buyOrders = new();
@@ -299,7 +304,7 @@ public class MarketDepthModelTest
         Assert.That(calls.Count, Is.EqualTo(1), "updates wait for the aggregation period");
 
         calls.WaitFor(2);
-        Thread.Sleep(900);
+        WaitLongerThanThePeriod(300);
         Assert.That(calls.Count, Is.EqualTo(2), "updates of one period are notified once");
     }
 
@@ -319,7 +324,7 @@ public class MarketDepthModelTest
         PublishAndProcess(snapshot);
         Assert.That(calls.Count, Is.EqualTo(2), "a snapshot is notified at once");
 
-        Thread.Sleep(800);
+        WaitLongerThanThePeriod(500);
         Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
     }
 
@@ -335,7 +340,7 @@ public class MarketDepthModelTest
         model.SetDepthLimit(1);
         Assert.That(calls.Count, Is.EqualTo(2), "a new depth limit is notified at once");
 
-        Thread.Sleep(800);
+        WaitLongerThanThePeriod(500);
         Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
     }
 
@@ -349,13 +354,14 @@ public class MarketDepthModelTest
         model.SetAggregationPeriod(100);
         calls.WaitFor(2);
 
-        Thread.Sleep(500);
+        WaitLongerThanThePeriod(300); // the period of the replaced timer
+
         Assert.That(calls.Count, Is.EqualTo(2), "pending changes are notified once, by the new timer only");
 
         PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
         PublishAndProcess(CreateOrder(3, Side.Buy, 4, 1, 0));
         calls.WaitFor(3);
-        Thread.Sleep(500);
+        WaitLongerThanThePeriod(100);
         Assert.That(calls.Count, Is.EqualTo(3), "the next updates are coalesced by one timer");
     }
 
@@ -369,7 +375,7 @@ public class MarketDepthModelTest
         model.SetAggregationPeriod(0);
         Assert.That(calls.Count, Is.EqualTo(2), "pending changes are notified at once");
 
-        Thread.Sleep(900);
+        WaitLongerThanThePeriod(300);
         Assert.That(calls.Count, Is.EqualTo(2), "the cancelled timer does not notify");
     }
 
@@ -384,7 +390,7 @@ public class MarketDepthModelTest
         model.SetDepthLimit(1);
         model.Dispose();
 
-        Thread.Sleep(800);
+        WaitLongerThanThePeriod(500);
         Assert.That(calls.Count, Is.EqualTo(1), "a disposed model does not call the listener");
     }
 
@@ -459,7 +465,7 @@ public class MarketDepthModelTest
         PublishAndProcess(CreateOrder(1, Side.Buy, 2, 1, 0));
         Assert.That(disposed.Wait(TimeSpan.FromSeconds(10)), Is.True, "the listener of the timer disposed the model");
         PublishAndProcess(CreateOrder(2, Side.Buy, 3, 1, 0));
-        Thread.Sleep(300);
+        WaitLongerThanThePeriod(100);
         Assert.That(Volatile.Read(ref calls), Is.EqualTo(2), "a disposed model does not call the listener");
         disposed.Dispose();
     }
@@ -583,6 +589,14 @@ public class MarketDepthModelTest
         order.MarketMaker = mmid;
         return order;
     }
+
+    /// <summary>
+    /// Waits for a notification of the timer of the model that must not come: for the aggregation period and the time a
+    /// late timer of a loaded machine may need beyond it. The timer cannot be observed, so no sentinel can show that it
+    /// will not fire; a timer later than that makes the test pass without the check, not fail.
+    /// </summary>
+    private static void WaitLongerThanThePeriod(long aggregationPeriodMillis) =>
+        Thread.Sleep(TimeSpan.FromMilliseconds(aggregationPeriodMillis + TimerSlackMillis));
 
     private MarketDepthModel<Order> CreateAggregatingModel(CallCounter calls, long aggregationPeriodMillis) =>
         CreateBuilder()
