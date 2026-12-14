@@ -41,7 +41,8 @@ namespace DxFeed.Graal.Net.Api;
 /// <b>Delivery.</b> The native library takes the events from the buffers of the subscription only when a poll runs,
 /// on the polling thread, so the queue keeps no copy of them. Until the next poll, the lasting events (such as
 /// <c>Quote</c>, <c>Trade</c>, <c>Profile</c>) are conflated to the last event of each symbol; the other events (such
-/// as <c>TimeAndSale</c>) wait in the buffer of the subscription, and when it is full the oldest ones are dropped.
+/// as <c>TimeAndSale</c>) wait in the buffer of the subscription, and when it is full the oldest ones are dropped
+/// (<see cref="GetDroppedEvents"/> counts them).
 /// The events keep their order. The event listeners of the subscription, if any, are called by the poll on the
 /// polling thread; do not poll from such a listener, the poll fails then.
 /// </para>
@@ -211,6 +212,13 @@ public sealed class EventQueue : IDisposable
     }
 
     /// <summary>
+    /// Gets the number of the events of the subscriptions of this queue that were lost. See
+    /// <see cref="GetDroppedEvents"/>.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
+    public long DroppedEvents => GetDroppedEvents();
+
+    /// <summary>
     /// Creates a shared queue with no subscription: attach subscriptions with <see cref="Attach"/>. A queue with
     /// nothing attached stays open, and its polls wait as usual.
     /// </summary>
@@ -271,11 +279,11 @@ public sealed class EventQueue : IDisposable
     /// </summary>
     /// <remarks>
     /// The poll returns as soon as events arrive, after it has taken the events that are already pending; a steady
-    /// flow does not keep it from returning. It returns an empty list when no events arrive before the timeout, and
-    /// <c>null</c> when the queue is closed, which happens when the subscription of a bound queue is closed and when the
-    /// queue is disposed during the poll: then the polling loop should end, since every later poll returns <c>null</c>
-    /// at once, or throws <see cref="ObjectDisposedException"/> once the queue is disposed. Closing a subscription of a
-    /// shared queue does not close the queue.
+    /// flow does not keep it from returning. It returns an empty list when no events arrive before the timeout or
+    /// when <see cref="WakeUp"/> wakes it up, and <c>null</c> when the queue is closed, which happens when the
+    /// subscription of a bound queue is closed and when the queue is disposed during the poll: then the polling loop
+    /// should end, since every later poll returns <c>null</c> at once, or throws <see cref="ObjectDisposedException"/>
+    /// once the queue is disposed. Closing a subscription of a shared queue does not close the queue.
     /// </remarks>
     /// <param name="timeout">How long to wait for events: <see cref="TimeSpan.Zero"/> returns at once,
     /// <see cref="Timeout.InfiniteTimeSpan"/> waits until events arrive or the queue is closed. A fraction of a
@@ -285,8 +293,8 @@ public sealed class EventQueue : IDisposable
     /// subscription in batches of up to <see cref="DXFeedSubscription.EventsBatchLimit"/> events and checks the limit
     /// between them, so the list may hold more events than the limit.</param>
     /// <returns>
-    /// The events in the order of their arrival; an empty list if no events arrived before the timeout;
-    /// <c>null</c> if the queue is closed.
+    /// The events in the order of their arrival; an empty list if no events arrived before the timeout or the poll
+    /// was woken up; <c>null</c> if the queue is closed.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">If <paramref name="timeout"/> is negative and is not
     /// <see cref="Timeout.InfiniteTimeSpan"/>, or <paramref name="maxEvents"/> is negative.</exception>
@@ -328,6 +336,47 @@ public sealed class EventQueue : IDisposable
         ThrowIfDisposed();
         _features.Require(FeatureNative.SharedEventQueue, EventQueueSinceVersion);
         return _handle.PollTagged(ToMilliseconds(timeout), maxEvents);
+    }
+
+    /// <summary>
+    /// Returns the number of the events of the subscriptions of this queue that were lost: the events that the native
+    /// library dropped from the buffers of the subscriptions as of the last poll (see
+    /// <see cref="DXFeedSubscription.GetTotalDroppedEvents"/>; the last number for a closed subscription), plus the
+    /// events that the queue dropped itself (the events of a closed subscription or of a closed queue, and a batch that
+    /// failed to convert). The number never decreases.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Compare the number after each poll with its earlier value: if it grew, events were lost before the events that
+    /// the poll returned. For indexed and time series events (such as <c>Order</c>, <c>Candle</c>) the state built
+    /// from the earlier events is then incomplete: subscribe to the symbols again, or wait for the next snapshot.
+    /// </para>
+    /// <para>
+    /// The number is one for the whole queue: to tell which subscription lost events, compare
+    /// <see cref="DXFeedSubscription.GetTotalDroppedEvents"/> of each.
+    /// </para>
+    /// </remarks>
+    /// <returns>The number of the dropped events.</returns>
+    /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
+    public long GetDroppedEvents()
+    {
+        ThrowIfDisposed();
+        return _handle.GetDroppedEvents();
+    }
+
+    /// <summary>
+    /// Makes the poll in progress, or the next poll if none is in progress, return an empty list at once (a poll that
+    /// has events returns them instead). The wake-up is used by one poll: several calls before a poll wake up one poll.
+    /// </summary>
+    /// <remarks>
+    /// Use it to stop a thread that polls with a long or infinite timeout without closing the queue: set a flag that
+    /// the polling loop checks, then call this method.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">If the queue is disposed.</exception>
+    public void WakeUp()
+    {
+        ThrowIfDisposed();
+        _handle.WakeUp();
     }
 
     /// <summary>

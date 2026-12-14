@@ -106,6 +106,15 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
     public ConnectionError? GetLastConnectionError() =>
         MessageConnectorNative.GetLastConnectionError(GlossaryNative.CurrentThread, endpoint);
 
+    public long GetRequestedAggregationPeriodMillis() =>
+        endpoint.GetRequestedAggregationPeriodMillis();
+
+    public void SetRequestedAggregationPeriodMillis(long period) =>
+        endpoint.SetRequestedAggregationPeriodMillis(period);
+
+    public TimePeriodInfo GetAggregationPeriodInfo() =>
+        endpoint.GetAggregationPeriodInfo();
+
     /// <summary>
     /// Adds a message connector listener. The first addition creates the native listener and adds it to the endpoint;
     /// after the endpoint is closed an addition does nothing.

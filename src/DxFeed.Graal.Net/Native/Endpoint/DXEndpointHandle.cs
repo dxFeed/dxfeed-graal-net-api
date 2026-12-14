@@ -6,6 +6,7 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Native.Interop;
@@ -67,6 +68,32 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
 
     public void Executor(InPlaceExecutor executor) =>
         SafeCall(Import.Executor(CurrentThread, this, executor));
+
+    /// <summary>
+    /// Returns the aggregation period requested from the server
+    /// (<c>dxfg_v4_DXEndpoint_getRequestedAggregationPeriodMillis</c>).
+    /// </summary>
+    /// <returns>The period in milliseconds, negative if no period is requested.</returns>
+    public long GetRequestedAggregationPeriodMillis() =>
+        SafeCall(Import.GetRequestedAggregationPeriodMillis(CurrentThread, this, out var period), period);
+
+    /// <summary>
+    /// Sets the aggregation period requested from the server
+    /// (<c>dxfg_v4_DXEndpoint_setRequestedAggregationPeriodMillis</c>).
+    /// </summary>
+    /// <param name="period">The period in milliseconds; a negative value clears the request.</param>
+    public void SetRequestedAggregationPeriodMillis(long period) =>
+        SafeCall(Import.SetRequestedAggregationPeriodMillis(CurrentThread, this, period));
+
+    /// <summary>
+    /// Returns the aggregation period that the servers apply (<c>dxfg_v4_DXEndpoint_getAggregationPeriodInfo</c>).
+    /// </summary>
+    /// <returns>The period info.</returns>
+    public TimePeriodInfo GetAggregationPeriodInfo()
+    {
+        SafeCall(Import.GetAggregationPeriodInfo(CurrentThread, this, out var min, out var max));
+        return TimePeriodInfo.FromMillis(min, max);
+    }
 
     private static class Import
     {
@@ -244,5 +271,36 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             nint thread,
             DXEndpointHandle endpoint,
             InPlaceExecutor executor);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXEndpoint_getRequestedAggregationPeriodMillis")]
+        public static extern int GetRequestedAggregationPeriodMillis(
+            nint thread,
+            DXEndpointHandle endpoint,
+            out long period);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXEndpoint_setRequestedAggregationPeriodMillis")]
+        public static extern int SetRequestedAggregationPeriodMillis(
+            nint thread,
+            DXEndpointHandle endpoint,
+            long period);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_DXEndpoint_getAggregationPeriodInfo")]
+        public static extern int GetAggregationPeriodInfo(
+            nint thread,
+            DXEndpointHandle endpoint,
+            out long min,
+            out long max);
     }
 }
