@@ -35,7 +35,7 @@ internal sealed class OrderBookModelListenerHandle : JavaHandle
     /// </summary>
     /// <param name="notify">
     /// The action called on each change of a model the listener is added to. It must not throw: an exception it
-    /// throws is written to the log (<see cref="Logging"/>) by its type.
+    /// throws is written to the log (<see cref="DxFeed.Graal.Net.Logging"/>) by its type.
     /// </param>
     /// <returns>The created listener.</returns>
     /// <exception cref="ErrorHandling.JavaException">If the native call failed.</exception>

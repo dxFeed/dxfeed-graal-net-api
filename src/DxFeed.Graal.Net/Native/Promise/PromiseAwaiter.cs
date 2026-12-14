@@ -273,8 +273,8 @@ internal static class PromiseAwaiter
         }
 
         /// <summary>
-        /// Cancels every promise that is not done; an exception is written to the log (<see cref="Logging"/>), and the
-        /// other promises are cancelled nonetheless.
+        /// Cancels every promise that is not done; an exception is written to the log
+        /// (<see cref="DxFeed.Graal.Net.Logging"/>), and the other promises are cancelled nonetheless.
         /// Called by the awaiting side before it leaves, or by the token callback, which the awaiting side waits for
         /// when it disposes the registration: so the native memory is valid.
         /// </summary>

@@ -92,7 +92,8 @@ internal sealed class ChangeListenerHandle : JavaHandle
     /// <param name="notify">
     /// The function called on a change while the listener is active: with a copy of the added or removed symbols
     /// for <see cref="ChangeListenerKind.SymbolsAdded"/> and <see cref="ChangeListenerKind.SymbolsRemoved"/>,
-    /// with <c>null</c> otherwise. An exception it throws is written to the log (<see cref="Logging"/>).
+    /// with <c>null</c> otherwise. An exception it throws is written to the log
+    /// (<see cref="DxFeed.Graal.Net.Logging"/>).
     /// </param>
     /// <returns>The created listener.</returns>
     /// <exception cref="ErrorHandling.JavaException">If the native call failed.</exception>

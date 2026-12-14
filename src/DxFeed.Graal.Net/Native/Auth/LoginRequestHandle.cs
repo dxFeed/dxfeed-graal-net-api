@@ -67,7 +67,8 @@ internal sealed class LoginRequestHandle : JavaHandle
 
     /// <summary>
     /// Fails the request like <see cref="Fail"/>, but never throws: an error is written to the log
-    /// (<see cref="Logging"/>) with its type name only. For the code that must not throw into the library.
+    /// (<see cref="DxFeed.Graal.Net.Logging"/>) with its type name only. For the code that must not throw into the
+    /// library.
     /// </summary>
     /// <param name="thread">The isolate thread of the calling thread.</param>
     /// <param name="message">The message for the log of the library; it must not contain a secret.</param>
