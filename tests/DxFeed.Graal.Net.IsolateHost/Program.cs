@@ -12,8 +12,9 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// Sets the isolate arguments from the command line, creates the isolate with <see cref="SdkVersion.Get"/> and prints
 /// the outcome as <c>key=value</c> lines. The argument <c>--then</c> splits the command line into groups that are set
 /// one after another, each replacing the one before. The exit code is 0 when the isolate was created
-/// (<c>sdkVersion</c> and <c>heapMaxBytes</c>), 3 for a <see cref="GraalException"/> (<c>graalErrorCode</c>, and
-/// <c>setAfterFailure</c> with the outcome of setting the arguments again) and 4 for another exception
+/// (<c>sdkVersion</c> and <c>heapMaxBytes</c>), 3 for a <see cref="GraalException"/> (<c>graalErrorCode</c>,
+/// <c>setAfterFailure</c> with the outcome of setting the arguments again and <c>callAfterFailure</c> with the outcome
+/// of calling the API again) and 4 for another exception
 /// (<c>exception</c>). The first argument <see cref="ThrowingUpdateListener.Option"/>,
 /// <see cref="CreatingThreadDetach.Option"/> or <see cref="AppDomainUnload.Option"/> runs that scenario instead.
 /// </summary>
@@ -58,6 +59,7 @@ public static class Program
         {
             Console.WriteLine($"graalErrorCode={(int)e.ErrorCode}");
             Console.WriteLine($"setAfterFailure={SetAgain()}");
+            Console.WriteLine($"callAfterFailure={CallAgain(e)}");
             return 3;
         }
         catch (Exception e)
@@ -84,6 +86,29 @@ public static class Program
         }
 
         yield return group.ToArray();
+    }
+
+    /// <summary>
+    /// Calls the API again after the failed creation of the isolate.
+    /// </summary>
+    /// <param name="failure">The exception of the failed creation.</param>
+    /// <returns>
+    /// <c>created</c> if the second call created the isolate, otherwise the type of the exception, then
+    /// <c>/inner=</c> and the type of its inner exception, and <c>/same</c> if that is the exception of the failure.
+    /// </returns>
+    private static string CallAgain(Exception failure)
+    {
+        try
+        {
+            SdkVersion.Get();
+            return "created";
+        }
+        catch (Exception e)
+        {
+            return e.GetType().FullName +
+                   (e.InnerException == null ? string.Empty : "/inner=" + e.InnerException.GetType().FullName) +
+                   (ReferenceEquals(e.InnerException, failure) ? "/same" : string.Empty);
+        }
     }
 
     private static string SetAgain()

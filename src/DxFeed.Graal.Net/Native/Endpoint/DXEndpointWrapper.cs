@@ -70,8 +70,24 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
     public int GetState() =>
         endpoint.GetState();
 
-    public void AddStateChangeListener(StateChangeListener listener) =>
-        endpoint.AddStateChangeListener(listeners.Add(listener));
+    public void AddStateChangeListener(StateChangeListener listener)
+    {
+        // The handle is in the map before the native addition, so that a concurrent removal finds it.
+        var handle = listeners.Add(listener);
+        try
+        {
+            endpoint.AddStateChangeListener(handle);
+        }
+        catch (Exception)
+        {
+            if (listeners.Remove(listener, handle))
+            {
+                handle.Dispose();
+            }
+
+            throw;
+        }
+    }
 
     public void RemoveStateChangeListener(StateChangeListener listener)
     {

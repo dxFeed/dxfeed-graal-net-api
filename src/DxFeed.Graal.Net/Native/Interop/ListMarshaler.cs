@@ -43,11 +43,21 @@ internal sealed class ListMarshaler<T> : AbstractMarshaler
         var elements = enumerable as object[] ?? enumerable.ToArray();
         var size = elements.Length;
         var list = (ListNative*)Marshal.AllocHGlobal(sizeof(ListNative));
-        list->Size = size;
-        list->Elements = (void**)Marshal.AllocHGlobal(IntPtr.Size * size);
-        for (var i = 0; i < elements.Length; ++i)
+        list->Size = 0; // the number of the converted elements, which a cleanup on a throw releases
+        list->Elements = null;
+        try
         {
-            list->Elements[i] = (void*)ElementMarshaler.ConvertManagedToNative(elements[i]);
+            list->Elements = (void**)Marshal.AllocHGlobal(IntPtr.Size * size);
+            for (var i = 0; i < elements.Length; ++i)
+            {
+                list->Elements[i] = (void*)ElementMarshaler.ConvertManagedToNative(elements[i]);
+                list->Size = i + 1;
+            }
+        }
+        catch (Exception)
+        {
+            CleanUpFromManaged((IntPtr)list);
+            throw;
         }
 
         return (IntPtr)list;

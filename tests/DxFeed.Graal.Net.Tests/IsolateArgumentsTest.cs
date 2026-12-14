@@ -26,6 +26,7 @@ public class IsolateArgumentsTest
 
     private const int HostCreated = 0;
     private const int HostGraalError = 3;
+    private const int HostOtherError = 4;
     private static readonly TimeSpan HostTimeout = TimeSpan.FromSeconds(60);
 
     [Test]
@@ -94,6 +95,11 @@ public class IsolateArgumentsTest
                 Value(output, "setAfterFailure"),
                 Is.EqualTo(typeof(InvalidOperationException).FullName),
                 "Setting the arguments after a failed creation throws: the creation is not retried");
+            Assert.That(
+                Value(output, "callAfterFailure"),
+                Is.EqualTo(
+                    $"{typeof(InvalidOperationException).FullName}/inner={typeof(GraalException).FullName}/same"),
+                "A call after a failed creation throws one clear exception with the first failure inside");
         });
     }
 
@@ -111,6 +117,21 @@ public class IsolateArgumentsTest
         });
     }
 
+    [Test]
+    public void ASystemPropertyThatFailsFailsTheCreationWithItsJavaException()
+    {
+        // The variable DXFEED_ gives the system property with an empty name, which Java refuses.
+        var (exitCode, output) = RunHost(new Dictionary<string, string> { ["DXFEED_"] = "x" });
+        Assert.Multiple(() =>
+        {
+            Assert.That(exitCode, Is.EqualTo(HostOtherError), output);
+            Assert.That(
+                Value(output, "exception"),
+                Does.StartWith(typeof(JavaException).FullName + ":"),
+                "The exception of the property, not one of a recursive creation of the isolate");
+        });
+    }
+
     /// <summary>
     /// Returns the value of a <c>key=value</c> line of the host output, or <c>null</c> if there is no such line.
     /// </summary>
@@ -123,7 +144,12 @@ public class IsolateArgumentsTest
             ?.Substring(prefix.Length);
     }
 
-    private static (int ExitCode, string Output) RunHost(params string[] isolateArguments)
+    private static (int ExitCode, string Output) RunHost(params string[] isolateArguments) =>
+        RunHost(new Dictionary<string, string>(), isolateArguments);
+
+    private static (int ExitCode, string Output) RunHost(
+        IDictionary<string, string> environment,
+        params string[] isolateArguments)
     {
         var directory = typeof(IsolateArgumentsTest).Assembly
             .GetCustomAttributes<AssemblyMetadataAttribute>()
@@ -148,6 +174,10 @@ public class IsolateArgumentsTest
         startInfo.RedirectStandardOutput = true;
         startInfo.RedirectStandardError = true;
         startInfo.CreateNoWindow = true;
+        foreach (var variable in environment)
+        {
+            startInfo.EnvironmentVariables[variable.Key] = variable.Value;
+        }
 
         using var process = Process.Start(startInfo)!;
         var stdout = process.StandardOutput.ReadToEndAsync();

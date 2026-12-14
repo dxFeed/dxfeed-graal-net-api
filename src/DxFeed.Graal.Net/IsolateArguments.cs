@@ -37,8 +37,9 @@ public static class IsolateArguments
     /// <para>
     /// An unknown <c>-XX:</c> option or a wrong value fails the creation: the library prints the reason to the standard
     /// error, and the call that creates the isolate throws <see cref="Native.ErrorHandling.GraalException"/> with
-    /// <see cref="Native.ErrorHandling.GraalErrorCode.ArgumentParsingFailed"/>. Every later call to the API throws the
-    /// same exception: the creation is not retried. The other arguments are not checked.
+    /// <see cref="Native.ErrorHandling.GraalErrorCode.ArgumentParsingFailed"/>. The creation is not retried: every later
+    /// call to the API throws <see cref="InvalidOperationException"/> with that exception as the
+    /// <see cref="Exception.InnerException"/>. The other arguments are not checked.
     /// </para>
     /// <para>
     /// The native package built with the G1 garbage collector (<c>DxFeed.Graal.Native.Oracle.G1</c>) does not throw for a
