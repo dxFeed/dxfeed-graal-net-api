@@ -242,8 +242,9 @@ public sealed class EventQueue : IDisposable
     /// The poll returns as soon as events arrive, after it has taken the events that are already pending; a steady
     /// flow does not keep it from returning. It returns an empty list when no events arrive before the timeout, and
     /// <c>null</c> when the queue is closed, which happens when the subscription of a bound queue is closed and when the
-    /// queue is disposed: then the polling loop should end, since every later poll returns <c>null</c> at once. Closing
-    /// a subscription of a shared queue does not close the queue.
+    /// queue is disposed during the poll: then the polling loop should end, since every later poll returns <c>null</c>
+    /// at once, or throws <see cref="ObjectDisposedException"/> once the queue is disposed. Closing a subscription of a
+    /// shared queue does not close the queue.
     /// </remarks>
     /// <param name="timeout">How long to wait for events: <see cref="TimeSpan.Zero"/> returns at once,
     /// <see cref="Timeout.InfiniteTimeSpan"/> waits until events arrive or the queue is closed. A fraction of a
