@@ -23,14 +23,22 @@
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8"/>
   </ItemGroup>
 
+  <!-- The reference assemblies of .NET Framework from a package on every platform: the SDK adds this package by itself
+       only where no targeting pack is installed, which would make the lock file differ between machines. -->
+  <ItemGroup Condition=" $(TargetFramework.StartsWith('net4')) ">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/>
+  </ItemGroup>
+
   <!-- The library to measure: this checkout by default, or the library project of another checkout of the
-       repository (a baseline commit), given as -p:DxFeedLibraryProject=<path to DxFeed.Graal.Net.csproj>. -->
+       repository (a baseline commit), given as -p:DxFeedLibraryProject=<path to DxFeed.Graal.Net.csproj>; a relative
+       path is taken from the directory the command runs in. -->
   <PropertyGroup>
-    <DxFeedLibraryProject Condition=" '$(DxFeedLibraryProject)' == '' ">..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj</DxFeedLibraryProject>
+    <DxFeedLibraryReference>$(MSBuildThisFileDirectory)..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj</DxFeedLibraryReference>
+    <DxFeedLibraryReference Condition=" '$(DxFeedLibraryProject)' != '' ">$([MSBuild]::NormalizePath('$(MSBuildStartupDirectory)', '$(DxFeedLibraryProject)'))</DxFeedLibraryReference>
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="$(DxFeedLibraryProject)"/>
+    <ProjectReference Include="$(DxFeedLibraryReference)"/>
   </ItemGroup>
 
 </Project>

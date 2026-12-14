@@ -35,14 +35,17 @@ the strings are measured on native memory the benchmark creates, without the nat
 ## Comparing two commits
 
 BenchmarkDotNet runs in process here, so one run measures one build of the library. To compare a change with its
-base, run the same benchmarks twice on the same machine: once against the library of this checkout, and once against
-the library of a worktree of the base commit, given with `-p:DxFeedLibraryProject`:
+base, run the same benchmarks twice on the same machine: once against the library of a worktree of the base commit,
+given with `-p:DxFeedLibraryProject` (a relative path is taken from the directory the command runs in), and once
+against the library of this checkout. Each run writes its tables into the folder of its own `--artifacts`:
 
 ```sh
 git worktree add ../baseline origin/main
 dotnet run -c Release -f net8.0 --project tests/DxFeed.Graal.Net.Benchmarks \
-  -p:DxFeedLibraryProject=../baseline/src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj -- --inProcess --filter '*Mapper*'
-dotnet run -c Release -f net8.0 --project tests/DxFeed.Graal.Net.Benchmarks -- --inProcess --filter '*Mapper*'
+  -p:DxFeedLibraryProject=../baseline/src/DxFeed.Graal.Net/DxFeed.Graal.Net.csproj \
+  -- --inProcess --filter '*Mapper*' --artifacts ../bench-baseline
+dotnet run -c Release -f net8.0 --project tests/DxFeed.Graal.Net.Benchmarks \
+  -- --inProcess --filter '*Mapper*' --artifacts ../bench-change
 git worktree remove ../baseline
 ```
 

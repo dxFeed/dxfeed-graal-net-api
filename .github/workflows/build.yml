@@ -58,6 +58,7 @@ jobs:
       # The benchmarks are not in the solution and CI does not run them (shared runners are too noisy to compare
       # numbers); building them keeps them compiling as the internals they use change.
       - name: Build Benchmarks
+        shell: bash
         run: |
           dotnet restore tests/DxFeed.Graal.Net.Benchmarks --locked-mode
           dotnet build tests/DxFeed.Graal.Net.Benchmarks -c Release --no-restore
