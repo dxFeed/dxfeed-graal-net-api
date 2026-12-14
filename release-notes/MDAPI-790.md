@@ -5,6 +5,7 @@
   [Shutdown](README.md#shutdown).
   * `SdkShutdown.CloseAllAndAwaitTermination()` closes all the endpoints and connections and waits for them, without
     stopping the listeners.
-  * A call from a listener or another callback of the native library throws `InvalidOperationException`.
+  * A call from a listener or another callback of the native library throws `InvalidOperationException` where the
+    library can detect it.
   * The shutdown cannot be undone: listeners added afterwards are never called, event queues created afterwards are
     closed from the start.

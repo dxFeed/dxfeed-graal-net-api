@@ -37,12 +37,22 @@ namespace DxFeed.Graal.Net;
 /// </list>
 /// <para>
 /// Call the methods of this class in a normal context of the application: not from a listener or another callback of
-/// the library (the call may wait for that callback forever), and not while holding a lock that a listener may take.
-/// A call from a thread of the native library throws <see cref="InvalidOperationException"/>. A listener of an endpoint
-/// with an <see cref="Native.Executors.InPlaceExecutor"/> runs on a thread of the application, so such a call is not detected; the
-/// library may also run that listener on the thread that calls <see cref="Shutdown()"/> while it waits for the
-/// endpoint. Do not call them from a handler of <see cref="AppDomain.ProcessExit"/> either: the runtime gives it little
-/// time and may run it while the threads of the application are stopping.
+/// the library (the call may wait for that callback forever), not while holding a lock that a listener may take, and
+/// not from a handler of <see cref="AppDomain.ProcessExit"/> (the runtime gives it little time and may run it while the
+/// threads of the application are stopping).
+/// </para>
+/// <para>
+/// A call from a thread of the native library throws <see cref="InvalidOperationException"/> where the library can tell
+/// its threads from the threads of the application. It cannot on .NET 9 and later when the API does not find
+/// <c>graal_detach_thread</c> in the native library (an application that loads the library through its own resolver),
+/// and then such a call may wait forever. A listener of an endpoint with an
+/// <see cref="Native.Executors.InPlaceExecutor"/> runs on a thread of the application, so such a call is not detected;
+/// the library may also run that listener on the thread that calls <see cref="Shutdown()"/> while it waits for the
+/// endpoint.
+/// </para>
+/// <para>
+/// One native call of this class runs at a time: a call waits for the one in progress, also for a shutdown that
+/// <see cref="Shutdown(TimeSpan)"/> left running when its timeout expired.
 /// </para>
 /// </remarks>
 public static class SdkShutdown
@@ -57,7 +67,8 @@ public static class SdkShutdown
     private static volatile bool _isShutdown;
 
     /// <summary>
-    /// Gets a value indicating whether a <see cref="Shutdown()"/> call has started: once it is <c>true</c>, listeners
+    /// Gets a value indicating whether the shutdown of a <see cref="Shutdown()"/> call has started in the native
+    /// library (it stays <c>true</c> if the call fails or its timeout expires): once it is <c>true</c>, listeners
     /// added afterwards are never called and event queues created afterwards are closed from the start.
     /// </summary>
     public static bool IsShutdown =>
@@ -84,7 +95,8 @@ public static class SdkShutdown
     /// that completes after the call still completes its task.
     /// </para>
     /// </remarks>
-    /// <exception cref="InvalidOperationException">If the call is made from a callback of the native library.
+    /// <exception cref="InvalidOperationException">If the call is made from a thread of the native library, where that
+    /// can be detected (see the remarks of the class).
     /// </exception>
     /// <exception cref="NotSupportedException">If the native library is older than Graal Native SDK 3.12.0.
     /// </exception>
@@ -92,7 +104,6 @@ public static class SdkShutdown
     public static void Shutdown()
     {
         RequireNotCallback(nameof(Shutdown));
-        _isShutdown = true;
         NativeCall.Wait();
         try
         {
@@ -116,7 +127,8 @@ public static class SdkShutdown
     /// <returns><c>true</c> if the shutdown completed in time; <c>false</c> if the timeout expired first.</returns>
     /// <exception cref="ArgumentOutOfRangeException">If <paramref name="timeout"/> is negative and is not
     /// <see cref="Timeout.InfiniteTimeSpan"/>, or exceeds <see cref="int.MaxValue"/> milliseconds.</exception>
-    /// <exception cref="InvalidOperationException">If the call is made from a callback of the native library.
+    /// <exception cref="InvalidOperationException">If the call is made from a thread of the native library, where that
+    /// can be detected (see the remarks of the class).
     /// </exception>
     /// <exception cref="NotSupportedException">If the native library is older than Graal Native SDK 3.12.0.
     /// </exception>
@@ -133,7 +145,6 @@ public static class SdkShutdown
         }
 
         RequireNotCallback(nameof(Shutdown));
-        _isShutdown = true;
         var stopwatch = Stopwatch.StartNew();
         if (!NativeCall.Wait(timeout))
         {
@@ -195,7 +206,8 @@ public static class SdkShutdown
     /// The call waits without a limit and does not close the endpoints created after it; the objects stay valid and are
     /// disposed as usual. <see cref="Shutdown()"/> calls it after it has stopped the listeners.
     /// </remarks>
-    /// <exception cref="InvalidOperationException">If the call is made from a callback of the native library.
+    /// <exception cref="InvalidOperationException">If the call is made from a thread of the native library, where that
+    /// can be detected (see the remarks of the class).
     /// </exception>
     /// <exception cref="NotSupportedException">If the native library is older than Graal Native SDK 3.12.0.
     /// </exception>
@@ -214,8 +226,19 @@ public static class SdkShutdown
         }
     }
 
-    private static void CallShutdown() =>
-        Call(Import.Shutdown);
+    private static void CallShutdown()
+    {
+        _isShutdown = true;
+        try
+        {
+            Call(Import.Shutdown);
+        }
+        catch (NotSupportedException)
+        {
+            _isShutdown = false;
+            throw;
+        }
+    }
 
     private static void Call(Func<nint, int> function)
     {

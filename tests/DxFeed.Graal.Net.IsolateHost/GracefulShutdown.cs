@@ -14,8 +14,11 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// <summary>
 /// The shutdown of the native library, which cannot be undone, so it runs in this child process. An endpoint connects
 /// to an address where nothing listens; its state change listener calls <see cref="SdkShutdown.Shutdown()"/> and
-/// prints the exception (<c>callFromListener</c>). A thread polls an event queue without a timeout. Then the main
-/// thread shuts the library down with a timeout and prints <c>shutdownInTime</c>, <c>isShutdown</c> (before and after),
+/// prints the exception (<c>callFromListener</c>), then stays in the call until it is released. A thread polls an event
+/// queue without a timeout. The main thread shuts the library down with a short timeout while the listener is in the
+/// call, which the shutdown waits for (<c>heldShutdownInTime</c>), releases the listener and shuts the library down
+/// again with a long timeout, which waits for the first one. It prints <c>shutdownInTime</c>, <c>isShutdown</c>
+/// (before and after),
 /// <c>endpointState</c>, <c>closedNotifications</c> (the listener calls for the closing of the endpoint, which the
 /// shutdown closes after it has stopped the listeners),
 /// <c>pollEnded</c> and <c>pollResult</c>, <c>secondCallMs</c>, <c>pollAfterShutdown</c> of a queue created afterwards
@@ -29,6 +32,11 @@ internal static class GracefulShutdown
     public const string Option = "--graceful-shutdown";
 
     private const int Unexpected = 7;
+
+    /// <summary>
+    /// The limit of the second call, which has nothing to close and returns at once.
+    /// </summary>
+    private const long SecondCallLimitMs = 5000;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -41,6 +49,7 @@ internal static class GracefulShutdown
         var closedNotifications = 0;
         string? callFromListener = null;
         using var listenerCalled = new ManualResetEventSlim();
+        using var listenerReleased = new ManualResetEventSlim();
         using var endpoint = DXEndpoint.Create(DXEndpoint.Role.Feed);
         endpoint.AddStateChangeListener((_, newState) =>
         {
@@ -66,6 +75,7 @@ internal static class GracefulShutdown
             }
 
             listenerCalled.Set();
+            listenerReleased.Wait(Timeout);
         });
 
         using var subscription = endpoint.GetFeed().CreateSubscription(typeof(Quote));
@@ -82,6 +92,8 @@ internal static class GracefulShutdown
         var isShutdownBefore = SdkShutdown.IsShutdown;
 
         Volatile.Write(ref shutdownStarted, 1);
+        var heldShutdownInTime = SdkShutdown.Shutdown(TimeSpan.FromSeconds(1));
+        listenerReleased.Set();
         var shutdownInTime = SdkShutdown.Shutdown(Timeout);
         var pollEnded = poller.Join(Timeout);
 
@@ -98,6 +110,7 @@ internal static class GracefulShutdown
         Console.WriteLine($"listenerCalled={listenerCalledInTime}");
         Console.WriteLine($"callFromListener={callFromListener}");
         Console.WriteLine($"isShutdownBefore={isShutdownBefore}");
+        Console.WriteLine($"heldShutdownInTime={heldShutdownInTime}");
         Console.WriteLine($"shutdownInTime={shutdownInTime}");
         Console.WriteLine($"isShutdown={SdkShutdown.IsShutdown}");
         Console.WriteLine($"endpointState={endpoint.GetState()}");
@@ -111,13 +124,14 @@ internal static class GracefulShutdown
         var expected = listenerCalledInTime
                        && callFromListener == typeof(InvalidOperationException).FullName
                        && !isShutdownBefore
+                       && !heldShutdownInTime
                        && shutdownInTime
                        && SdkShutdown.IsShutdown
                        && endpoint.GetState() == DXEndpoint.State.Closed
                        && Volatile.Read(ref closedNotifications) == 0
                        && pollEnded
                        && pollResult == null
-                       && secondCallMs < Timeout.TotalMilliseconds
+                       && secondCallMs < SecondCallLimitMs
                        && pollAfterShutdown == "null";
         return expected ? 0 : Unexpected;
     }

@@ -473,8 +473,9 @@ if (!SdkShutdown.Shutdown(TimeSpan.FromSeconds(30)))
   closed from the start, endpoints created afterwards are not closed by it. A second call closes what was created since
   the first one.
 - Call it from a thread of the application: a call from a listener or another callback of the native library throws
-  `InvalidOperationException`. Do not hold a lock that a listener may take, and do not call it from a handler of
-  `AppDomain.ProcessExit`.
+  `InvalidOperationException` where the library can detect it, and may wait forever where it cannot (a listener of an
+  endpoint with an `InPlaceExecutor` runs on a thread of the application). Do not hold a lock that a listener may take,
+  and do not call it from a handler of `AppDomain.ProcessExit`.
 - When the timeout expires, the shutdown keeps running on its own thread: a listener may still be in a call, so keep the
   state it uses; the process may exit.
 - `SdkShutdown.CloseAllAndAwaitTermination()` closes all the endpoints and connections and waits for them without

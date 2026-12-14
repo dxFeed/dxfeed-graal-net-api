@@ -32,6 +32,10 @@ public class SdkShutdownTest
                 Is.EqualTo(typeof(InvalidOperationException).FullName),
                 "A call from a listener throws instead of waiting for itself" + "\n" + output);
             Assert.That(Value(stdout, "isShutdownBefore"), Is.EqualTo("False"), output);
+            Assert.That(
+                Value(stdout, "heldShutdownInTime"),
+                Is.EqualTo("False"),
+                "The timeout expires while a listener is in a call" + "\n" + output);
             Assert.That(Value(stdout, "shutdownInTime"), Is.EqualTo("True"), output);
             Assert.That(Value(stdout, "isShutdown"), Is.EqualTo("True"), output);
             Assert.That(Value(stdout, "endpointState"), Is.EqualTo("Closed"), output);
