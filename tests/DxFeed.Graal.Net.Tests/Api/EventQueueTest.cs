@@ -297,6 +297,236 @@ public class EventQueueTest
         });
     }
 
+    [Test]
+    public void ASharedQueueGivesTheEventsOfEachSubscriptionWithItsTag()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var first = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var second = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = EventQueue.CreateShared();
+        queue.Attach(first, 1);
+        queue.Attach(second, -2);
+        first.AddSymbols("A");
+        second.AddSymbols("B");
+
+        endpoint.GetPublisher().PublishEvents(Sales("A", 1, 2));
+        endpoint.GetPublisher().PublishEvents(Sales("B", 3));
+        var events = PollTaggedEvents(queue, 3);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                events.Select(e => (e.Event.EventSymbol, e.Tag, ((TimeAndSale)e.Event).Price)),
+                Is.EquivalentTo(new[] { ("A", 1L, 1.0), ("A", 1L, 2.0), ("B", -2L, 3.0) }));
+            Assert.That(
+                events.Where(e => e.Tag == 1).Select(e => ((TimeAndSale)e.Event).Price),
+                Is.EqualTo(new[] { 1.0, 2.0 }),
+                "The events of one subscription keep their order");
+            Assert.That(queue.PollTagged(TimeSpan.Zero, 0), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void APollOfASharedQueueGivesTheEventsOfAllSubscriptions()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var first = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var second = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = EventQueue.CreateShared();
+        queue.Attach(first, 1);
+        queue.Attach(second, 1);
+        first.AddSymbols("A");
+        second.AddSymbols("B");
+
+        endpoint.GetPublisher().PublishEvents(Sales("A", 1));
+        endpoint.GetPublisher().PublishEvents(Sales("B", 2));
+
+        Assert.That(PollEvents(queue, 2).Select(e => e.EventSymbol), Is.EquivalentTo(new[] { "A", "B" }));
+    }
+
+    [Test]
+    public void APollOfASharedQueueWithoutSubscriptionsWaitsForTheTimeout()
+    {
+        using var queue = EventQueue.CreateShared();
+
+        var stopwatch = Stopwatch.StartNew();
+        var events = queue.PollTagged(TimeSpan.FromMilliseconds(300), 0);
+        stopwatch.Stop();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(events, Is.Not.Null.And.Empty);
+            Assert.That(stopwatch.Elapsed, Is.GreaterThanOrEqualTo(TimeSpan.FromMilliseconds(250)));
+        });
+    }
+
+    [Test]
+    public void ClosingAnAttachedSubscriptionKeepsTheSharedQueueOpen()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var first = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var second = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = EventQueue.CreateShared();
+        queue.Attach(first, 1);
+        queue.Attach(second, 2);
+        first.AddSymbols("A");
+        second.AddSymbols("B");
+
+        endpoint.GetPublisher().PublishEvents(Sales("A", 1));
+        var earlier = PollTaggedEvents(queue, 1);
+        first.Close();
+        endpoint.GetPublisher().PublishEvents(Sales("B", 2));
+        var later = PollTaggedEvents(queue, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(earlier.Select(e => e.Tag), Is.EqualTo(new[] { 1L }));
+            Assert.That(later.Select(e => e.Tag), Is.EqualTo(new[] { 2L }), "The queue stays open");
+            Assert.That(queue.PollTagged(TimeSpan.FromMilliseconds(100), 0), Is.Empty);
+        });
+    }
+
+    [Test]
+    public void DisposingASharedQueueEndsABlockedPollAndKeepsTheSubscriptionsOpen()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        var queue = EventQueue.CreateShared();
+        queue.Attach(sub, 1);
+        sub.AddSymbols("A");
+
+        var result = PollOnThread(queue, TimeSpan.FromSeconds(10), () => queue.Dispose());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Events, Is.Null);
+            Assert.That(result.Elapsed, Is.LessThan(Wait));
+            Assert.That(sub.IsClosed, Is.False);
+            Assert.Throws<ObjectDisposedException>(() => queue.PollTagged(TimeSpan.Zero, 0));
+            Assert.Throws<ObjectDisposedException>(() => queue.Attach(sub, 1));
+        });
+    }
+
+    [Test]
+    public void APollTaggedOfABoundQueueGivesTheTagZero()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = new EventQueue(sub);
+        sub.AddSymbols("A");
+
+        endpoint.GetPublisher().PublishEvents(Sales("A", 1));
+
+        Assert.That(PollTaggedEvents(queue, 1).Select(e => e.Tag), Is.EqualTo(new[] { 0L }));
+    }
+
+    [Test]
+    public void ABoundQueueRefusesAnAttach()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var other = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = new EventQueue(sub);
+
+        Assert.Throws<InvalidOperationException>(() => queue.Attach(other, 1));
+    }
+
+    [Test]
+    public void ASharedQueueRefusesASubscriptionWithSymbolsOrWithAQueue()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var withSymbols = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        withSymbols.AddSymbols("A");
+        using var withQueue = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var bound = new EventQueue(withQueue);
+        using var attached = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
+        using var queue = EventQueue.CreateShared();
+        queue.Attach(attached, 1);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                Assert.Throws<JavaException>(() => queue.Attach(withSymbols, 1))!.JavaClassName,
+                Is.EqualTo("java.lang.IllegalStateException"));
+            Assert.That(
+                Assert.Throws<JavaException>(() => queue.Attach(withQueue, 1))!.JavaClassName,
+                Is.EqualTo("java.lang.IllegalStateException"));
+            Assert.That(
+                Assert.Throws<JavaException>(() => queue.Attach(attached, 2))!.JavaClassName,
+                Is.EqualTo("java.lang.IllegalStateException"));
+            Assert.That(
+                Assert.Throws<JavaException>(() => new EventQueue(attached))!.JavaClassName,
+                Is.EqualTo("java.lang.IllegalStateException"));
+        });
+    }
+
+    [Test]
+    public void ADetachedSubscriptionWithSymbolsAttachedToASharedQueueGetsTheEventsAfterTheAttachToAFeed()
+    {
+        using var endpoint = DXEndpoint.Create(LocalHub);
+        using var sub = new DXFeedSubscription(typeof(TimeAndSale));
+        sub.AddSymbols("A");
+        using var queue = EventQueue.CreateShared();
+        queue.Attach(sub, 7);
+        sub.Attach(endpoint.GetFeed());
+
+        endpoint.GetPublisher().PublishEvents(Sales("A", 1));
+
+        Assert.That(PollTaggedEvents(queue, 1).Select(e => e.Tag), Is.EqualTo(new[] { 7L }));
+    }
+
+    [Test]
+    public void InvalidArgumentsOfASharedQueueAreRefused()
+    {
+        using var queue = EventQueue.CreateShared();
+        var disposed = new DXFeedSubscription(typeof(TimeAndSale));
+        disposed.Dispose();
+
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentNullException>(() => queue.Attach(null!, 1));
+            Assert.Throws<ObjectDisposedException>(() => queue.Attach(disposed, 1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => queue.PollTagged(TimeSpan.FromMilliseconds(-2), 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => queue.PollTagged(TimeSpan.Zero, -1));
+        });
+    }
+
+    [Test]
+    public void AnOldLibraryGivesNotSupportedForTheSharedQueueBeforeTheNativeCall()
+    {
+        using var sub = new DXFeedSubscription(typeof(TimeAndSale));
+        var boundOnly = new FeatureNative(name => name == FeatureNative.EventQueue);
+        using var queue = new EventQueue(sub, boundOnly);
+
+        Assert.Multiple(() =>
+        {
+            var create = Assert.Throws<NotSupportedException>(() => EventQueue.CreateShared(new FeatureNative(_ => false)));
+            Assert.That(create!.Message, Does.Contain(FeatureNative.SharedEventQueue).And.Contain("3.13.0"));
+            var poll = Assert.Throws<NotSupportedException>(() => queue.PollTagged(TimeSpan.Zero, 0));
+            Assert.That(poll!.Message, Does.Contain(FeatureNative.SharedEventQueue));
+        });
+    }
+
+    [Test]
+    public void TaggedEventsAreEqualForTheSameEventObjectAndTag()
+    {
+        var sale = new TimeAndSale("A");
+        var tagged = new TaggedEvent(sale, 3);
+        var (e, tag) = tagged;
+        var equal = tagged == new TaggedEvent(sale, 3);
+        var differ = tagged != new TaggedEvent(sale, 4);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(e, Is.SameAs(sale));
+            Assert.That(tag, Is.EqualTo(3));
+            Assert.That(equal, Is.True);
+            Assert.That(tagged.GetHashCode(), Is.EqualTo(new TaggedEvent(sale, 3).GetHashCode()));
+            Assert.That(differ, Is.True);
+            Assert.That(tagged, Is.Not.EqualTo(new TaggedEvent(new TimeAndSale("A"), 3)), "Equal by the event object");
+        });
+    }
+
     private static int Count(List<IEventType> received)
     {
         lock (received)
@@ -321,6 +551,23 @@ public class EventQueueTest
         while (events.Count < count)
         {
             var more = queue.Poll(Wait, 0);
+            Assert.That(more, Is.Not.Null.And.Not.Empty, $"No events after {events.Count}");
+            events.AddRange(more!);
+        }
+
+        return events;
+    }
+
+    /// <summary>
+    /// Polls the queue with tags until it returns <paramref name="count"/> events, failing if a poll waits for
+    /// <see cref="Wait"/> without events or the queue closes.
+    /// </summary>
+    private static List<TaggedEvent> PollTaggedEvents(EventQueue queue, int count)
+    {
+        var events = new List<TaggedEvent>();
+        while (events.Count < count)
+        {
+            var more = queue.PollTagged(Wait, 0);
             Assert.That(more, Is.Not.Null.And.Not.Empty, $"No events after {events.Count}");
             events.AddRange(more!);
         }
