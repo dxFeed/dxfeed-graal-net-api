@@ -100,7 +100,7 @@ public abstract class AbstractTxModel<TE> : IDisposable
     /// Intended for unit tests and in-process simulation; normal use is subscription-driven through the feed.
     /// </summary>
     /// <remarks>
-    /// An exception thrown by the listener is written to <see cref="Console.Error"/> by its type and stack frames.
+    /// An exception thrown by the listener is written to the log (<see cref="Logging"/>) by its type and stack frames.
     /// It affects only the transaction or snapshot being delivered: the other events of the batch and the other
     /// sources are still processed, and the next transaction of the source holds only its own events.
     /// </remarks>

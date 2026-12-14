@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Graal;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Executors;
 
@@ -59,8 +60,7 @@ public sealed class InPlaceExecutor : SafeHandle
         }
         catch (Exception e)
         {
-            // ToDo Add a log entry.
-            Console.Error.WriteLine($"Exception in {GetType().Name} when the resource is released: {e}");
+            Log.Error($"Exception in {GetType().Name} when the resource is released", e);
         }
 
         return false;

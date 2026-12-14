@@ -8,6 +8,7 @@ using System;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Api.DXEndpoint;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -185,15 +186,13 @@ internal sealed class MessageConnectorListenerHandle : JavaHandle
                 }
                 catch (Exception e)
                 {
-                    // ToDo Add log entry.
-                    Console.Error.WriteLine($"Exception in a message connector listener: {e}");
+                    Log.Error("Exception in a message connector listener", e);
                 }
             }
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in a message connector listener: {e}");
+            Log.Error("Exception in a message connector listener", e);
         }
     }
 

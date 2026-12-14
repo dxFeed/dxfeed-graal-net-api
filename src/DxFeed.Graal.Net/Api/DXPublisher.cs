@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Publisher;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Api;
 
@@ -159,8 +160,7 @@ public class DXPublisher
             }
             catch (Exception e)
             {
-                // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when a publisher subscription is closed: {e}");
+                Log.Error("Exception when a publisher subscription is closed", e);
             }
         }
     }

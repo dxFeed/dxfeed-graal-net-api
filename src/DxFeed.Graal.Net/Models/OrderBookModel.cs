@@ -13,6 +13,7 @@ using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Native.Executors;
 using DxFeed.Graal.Net.Native.Feed;
 using DxFeed.Graal.Net.Native.Models;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Models;
 
@@ -111,7 +112,7 @@ public sealed class OrderBookModel : IDisposable
     /// Occurs after the book of the model has changed; the sender is the model. The handlers run on the thread of the
     /// model, also when a change made on it by <see cref="Symbol"/>, <see cref="Filter"/>, <see cref="LotSize"/> or
     /// <see cref="Clear"/> raises the event. An exception that a handler throws is written to
-    /// <see cref="Console.Error"/> by its type and does not stop the other handlers. A handler added to a disposed
+    /// the log (<see cref="Logging"/>) by its type and does not stop the other handlers. A handler added to a disposed
     /// model is ignored.
     /// </summary>
     public event EventHandler? ModelChanged
@@ -349,9 +350,7 @@ public sealed class OrderBookModel : IDisposable
     }
 
     private static void WriteError(string what, Exception e) =>
-
-        // ToDo Add log entry.
-        Console.Error.WriteLine($"{what}: {e.GetType().FullName}");
+        Log.Error(what, e);
 
     private T Invoke<T>(Func<T> function, bool checkDisposed = true)
     {

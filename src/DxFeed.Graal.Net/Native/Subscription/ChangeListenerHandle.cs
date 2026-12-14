@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.Interop;
 using DxFeed.Graal.Net.Native.SymbolMappers;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
 namespace DxFeed.Graal.Net.Native.Subscription;
@@ -91,7 +92,8 @@ internal sealed class ChangeListenerHandle : JavaHandle
     /// <param name="notify">
     /// The function called on a change while the listener is active: with a copy of the added or removed symbols
     /// for <see cref="ChangeListenerKind.SymbolsAdded"/> and <see cref="ChangeListenerKind.SymbolsRemoved"/>,
-    /// with <c>null</c> otherwise. An exception it throws is written to <see cref="Console.Error"/>.
+    /// with <c>null</c> otherwise. An exception it throws is written to the log
+    /// (<see cref="DxFeed.Graal.Net.Logging"/>).
     /// </param>
     /// <returns>The created listener.</returns>
     /// <exception cref="ErrorHandling.JavaException">If the native call failed.</exception>
@@ -166,8 +168,7 @@ internal sealed class ChangeListenerHandle : JavaHandle
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in a subscription change handler: {e}");
+            Log.Error("Exception in a subscription change handler", e);
         }
     }
 

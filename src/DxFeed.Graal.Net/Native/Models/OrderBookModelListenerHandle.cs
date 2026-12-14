@@ -7,6 +7,7 @@
 using System;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
 namespace DxFeed.Graal.Net.Native.Models;
@@ -34,7 +35,7 @@ internal sealed class OrderBookModelListenerHandle : JavaHandle
     /// </summary>
     /// <param name="notify">
     /// The action called on each change of a model the listener is added to. It must not throw: an exception it
-    /// throws is written to <see cref="Console.Error"/> by its type.
+    /// throws is written to the log (<see cref="DxFeed.Graal.Net.Logging"/>) by its type.
     /// </param>
     /// <returns>The created listener.</returns>
     /// <exception cref="ErrorHandling.JavaException">If the native call failed.</exception>
@@ -80,8 +81,7 @@ internal sealed class OrderBookModelListenerHandle : JavaHandle
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in a listener of an order book model: {e.GetType().FullName}");
+            Log.Error("Exception in a listener of an order book model", e);
         }
     }
 

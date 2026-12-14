@@ -93,8 +93,7 @@ internal static class ThreadExitManager
 
             if (!result)
             {
-                // ToDo Add log entry.
-                Console.Error.WriteLine(
+                Log.Warn(
                     "Unable to load any of the libcoreclr.so, libpthread.so, libpthread.so.0 " +
                     "shared libraries or any of its dependencies.");
             }

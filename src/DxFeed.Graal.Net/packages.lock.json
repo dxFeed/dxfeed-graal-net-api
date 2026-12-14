@@ -8,6 +8,12 @@
         "resolved": "3.20.0",
         "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
       },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
+      },
       "Microsoft.Extensions.Caching.Memory": {
         "type": "Direct",
         "requested": "[10.0.15, )",
@@ -237,6 +243,12 @@
         "resolved": "3.20.0",
         "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
       },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
+      },
       "Microsoft.Extensions.Caching.Memory": {
         "type": "Direct",
         "requested": "[10.0.15, )",
@@ -379,6 +391,12 @@
         "requested": "[3.20.0, )",
         "resolved": "3.20.0",
         "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+      },
+      "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
+        "type": "Direct",
+        "requested": "[5.6.0, )",
+        "resolved": "5.6.0",
+        "contentHash": "Kcobt3pnOdO0A+6CKiMHZdTEluJpsfxiV20axtZdmfBQnDmiWTKPJADlgAfdTuKNAnVarrkJa0UEGwuOo91muw=="
       },
       "Microsoft.Extensions.Caching.Memory": {
         "type": "Direct",

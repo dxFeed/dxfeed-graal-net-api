@@ -201,7 +201,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// a handler may change the subscription itself or remove itself.
     /// </para>
     /// <para>
-    /// An exception thrown by a handler is written to <see cref="Console.Error"/> and does not stop other handlers.
+    /// An exception thrown by a handler is written to the log (<see cref="Logging"/>) and does not stop other handlers.
     /// Adding a handler to a closed subscription does nothing. Adding the same handler twice invokes it twice;
     /// <c>-=</c> removes one of them, and a removed handler is never invoked again. No handler is invoked after
     /// <see cref="Close"/> returns.
@@ -225,7 +225,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <remarks>
     /// The handlers are invoked as those of <see cref="SymbolsAdded"/>: synchronously on the thread that changes the
     /// subscription, under the lock of the subscription. Do not block in a handler. An exception thrown by a handler
-    /// is written to <see cref="Console.Error"/>. No handler is invoked after <see cref="Close"/> returns. A handler
+    /// is written to the log (<see cref="Logging"/>). No handler is invoked after <see cref="Close"/> returns. A handler
     /// is referenced until it is removed or the subscription is closed.
     /// </remarks>
     public event EventHandler<SymbolsChangedEventArgs>? SymbolsRemoved
@@ -242,7 +242,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// The handlers are invoked synchronously on the thread that closes the subscription, before <see cref="Close"/>
     /// returns; then the handlers of all change events are removed. Removing a handler does not invoke it, and a
     /// handler added to a closed subscription is never invoked. The finalizer of a subscription that was not closed
-    /// does not raise it. An exception thrown by a handler is written to <see cref="Console.Error"/>. A handler is
+    /// does not raise it. An exception thrown by a handler is written to the log (<see cref="Logging"/>). A handler is
     /// referenced until it is removed or the subscription is closed.
     /// </remarks>
     public event EventHandler? SubscriptionClosed
@@ -258,7 +258,7 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <remarks>
     /// The handlers are invoked synchronously on the thread that changes the setting, under the lock of the
     /// subscription. Do not block in a handler. An exception thrown by a handler is written to
-    /// <see cref="Console.Error"/>. No handler is invoked after <see cref="Close"/> returns. A handler is referenced
+    /// the log (<see cref="Logging"/>). No handler is invoked after <see cref="Close"/> returns. A handler is referenced
     /// until it is removed or the subscription is closed.
     /// </remarks>
     public event EventHandler? ConfigurationChanged
@@ -320,10 +320,10 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// This method does nothing if this subscription is closed.
     /// </summary>
     /// <remarks>
-    /// An exception thrown by a listener is written to <see cref="Console.Error"/> by its type and stack frames and
+    /// An exception thrown by a listener is written to the log (<see cref="Logging"/>) by its type and stack frames and
     /// does not stop the delivery of the batch to the other listeners. An event that this library cannot map, such
     /// as an event type of a newer native SDK, is skipped, the other events of its batch are delivered, and the first
-    /// such event of each event code and exception type is written to <see cref="Console.Error"/>.
+    /// such event of each event code and exception type is written to the log (<see cref="Logging"/>).
     /// </remarks>
     /// <param name="listener">The event listener.</param>
     // ToDo Add method overload to pass IDXFeedEventListener.

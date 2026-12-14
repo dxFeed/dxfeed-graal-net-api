@@ -9,6 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using DxFeed.Graal.Net.Ipf.Live;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
 namespace DxFeed.Graal.Net.Native.Ipf;
@@ -50,10 +51,8 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
     {
         try
         {
-            // ToDo Add log entry. The message of the exception is not printed: it may carry data of the application.
-            Console.Error.WriteLine(
-                $"Exception in user {nameof(InstrumentProfileUpdateListener)}: {e.GetType().FullName}" +
-                $"{Environment.NewLine}{e.StackTrace}");
+            // The message of the exception is not logged: it may carry data of the application.
+            Log.Error($"Exception in user {nameof(InstrumentProfileUpdateListener)}", e);
         }
         catch (Exception)
         {

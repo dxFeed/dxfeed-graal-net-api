@@ -221,7 +221,9 @@ internal static class Log
     {
         try
         {
+#pragma warning disable RS0030 // The one place of the library that writes to the console.
             Console.Error.WriteLine(e == null ? phrase : $"{phrase}: {TypeName(e)}{Environment.NewLine}{Frames(e)}");
+#pragma warning restore RS0030
         }
         catch (Exception)
         {

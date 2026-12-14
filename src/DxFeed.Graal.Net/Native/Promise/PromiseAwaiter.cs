@@ -13,6 +13,7 @@ using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Graal;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net.Native.Promise;
 
@@ -180,8 +181,7 @@ internal static class PromiseAwaiter
         }
         catch (Exception e)
         {
-            // ToDo Add log entry.
-            Console.Error.WriteLine($"Exception in a promise handler: {e}");
+            Log.Error("Exception in a promise handler", e);
         }
     }
 
@@ -273,8 +273,8 @@ internal static class PromiseAwaiter
         }
 
         /// <summary>
-        /// Cancels every promise that is not done; an exception is written to <see cref="Console.Error"/>, and the
-        /// other promises are cancelled nonetheless.
+        /// Cancels every promise that is not done; an exception is written to the log
+        /// (<see cref="DxFeed.Graal.Net.Logging"/>), and the other promises are cancelled nonetheless.
         /// Called by the awaiting side before it leaves, or by the token callback, which the awaiting side waits for
         /// when it disposes the registration: so the native memory is valid.
         /// </summary>
@@ -287,8 +287,7 @@ internal static class PromiseAwaiter
             }
             catch (Exception e)
             {
-                // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when the promises are cancelled: {e}");
+                Log.Error("Exception when the promises are cancelled", e);
                 return;
             }
 
@@ -300,8 +299,7 @@ internal static class PromiseAwaiter
                 }
                 catch (Exception e)
                 {
-                    // ToDo Add log entry.
-                    Console.Error.WriteLine($"Exception when a promise is cancelled: {e}");
+                    Log.Error("Exception when a promise is cancelled", e);
                 }
             }
         }
@@ -323,8 +321,7 @@ internal static class PromiseAwaiter
             }
             catch (Exception e)
             {
-                // ToDo Add log entry.
-                Console.Error.WriteLine($"Exception when a promise is released: {e}");
+                Log.Error("Exception when a promise is released", e);
             }
         }
 
