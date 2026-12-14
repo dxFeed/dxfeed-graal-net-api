@@ -43,11 +43,14 @@ public class EventMapperRoundTripTest
 
     /// <summary>
     /// The properties that the native event does not have, so that no mapper can keep them.
-    /// <c>Underlying.Expiration</c> is not in <c>dxfg_underlying_t</c> nor in the <c>Underlying</c> of the Java API.
+    /// <c>Underlying.Expiration</c> is not in <c>dxfg_underlying_t</c> nor in the <c>Underlying</c> of the Java API;
+    /// it is obsolete, and its entry goes away with the property in the next major version.
     /// </summary>
     private static readonly (Type Type, string Property)[] NotInTheNativeEvent =
     {
+#pragma warning disable CS0618 // Obsolete: the reason why it is listed here.
         (typeof(Underlying), nameof(Underlying.Expiration)),
+#pragma warning restore CS0618
     };
 
     /// <summary>The texts of the string properties: plain, empty, absent and with a non-BMP character.</summary>
@@ -121,6 +124,32 @@ public class EventMapperRoundTripTest
         eventType.EventSymbol = code is EventCodeNative.Candle or EventCodeNative.DailyCandle ? "IBM{=d}" : "IBM";
 
         AssertRoundTrip(code, eventType);
+    }
+
+    /// <summary>
+    /// What the obsolete <c>Underlying.Expiration</c> documents: the event does not carry it, so a new event has 0
+    /// and a filled one keeps its own value (as <c>DXFeed.GetLastEvent</c> fills the event it is given).
+    /// </summary>
+    [Test]
+    public unsafe void UnderlyingExpirationIsNotCarried()
+    {
+        var mapper = EventMapper.GetEventMapperByEventCode(EventCodeNative.Underlying);
+#pragma warning disable CS0618 // The obsolete property is what the test is about.
+        var native = mapper.ToNative(new Underlying("IBM") { Expiration = 14261 });
+        try
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(((Underlying)mapper.FromNative(native)).Expiration, Is.Zero);
+                var given = new Underlying { Expiration = 14262 };
+                Assert.That(((Underlying)mapper.FillFromNative(native, given)).Expiration, Is.EqualTo(14262));
+            });
+        }
+#pragma warning restore CS0618
+        finally
+        {
+            mapper.Release(native);
+        }
     }
 
     [TestCaseSource(nameof(Codes))]

@@ -171,6 +171,23 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
     }
 
     /// <summary>
+    /// Sets, replaces or removes the ready signal of the queue (<c>dxfg_v4_EventQueue_setReadySignal</c>,
+    /// experimental): the OS object that the library makes ready whenever the queue has work.
+    /// </summary>
+    /// <param name="kind">The kind of the object (<c>dxfg_v4_ready_signal_kind_t</c>): <c>0</c> removes the signal,
+    /// <c>1</c> is a file descriptor, <c>2</c> is a Windows event.</param>
+    /// <param name="handle">The file descriptor, or the <c>HANDLE</c> of the event; ignored for <c>0</c>.</param>
+    /// <exception cref="JavaException">
+    /// With <c>java.lang.IllegalArgumentException</c> if the kind is of the other OS or the object is invalid; the
+    /// signal of the queue stays as it was then.
+    /// </exception>
+    public void SetReadySignal(int kind, long handle)
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.SetReadySignal(thread, this, kind, handle));
+    }
+
+    /// <summary>
     /// Closes the queue (<c>dxfg_v4_EventQueue_close</c>): the poll in progress returns the events it has or the
     /// closed state, and every later poll returns the closed state. It does not wait for the poll in progress.
     /// </summary>
@@ -300,6 +317,13 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
             ExactSpelling = true,
             EntryPoint = "dxfg_v4_tagged_event_list_release")]
         public static extern int ReleaseTaggedList(nint thread, TaggedEventListNative* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_setReadySignal")]
+        public static extern int SetReadySignal(nint thread, EventQueueHandle queue, int kind, long handle);
 
         [DllImport(
             ImportInfo.DllName,

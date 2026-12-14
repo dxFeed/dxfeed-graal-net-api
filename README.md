@@ -448,7 +448,8 @@ their use as the error `DXFEED0001`. To opt in, suppress the diagnostic in the p
 </PropertyGroup>
 ```
 
-or in the code with `#pragma warning disable DXFEED0001`.
+or in the code with `#pragma warning disable DXFEED0001`. The ready signal of `EventQueue` (`SetReadySignal`,
+`ClearReadySignal`) is experimental in the same way.
 See [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample).
 
 ### Slow consumers
@@ -873,7 +874,8 @@ messages; the log of the native library on stderr is not filtered and may still 
   lets a thread of the application poll the events of a subscription instead of receiving them in a listener;
   a shared queue (`EventQueue.CreateShared`, `Attach`, `PollTagged`) serves several subscriptions on one thread and
   gives each event with the tag of its subscription; `WakeUp` ends a poll without closing the queue, and
-  `DroppedEvents` counts the events the queue lost
+  `DroppedEvents` counts the events the queue lost; the experimental ready signal (`SetReadySignal`, a Windows event
+  or a Linux/macOS file descriptor) wakes an event loop of the host instead of a thread that waits in a poll
 
 - [x] [OrderBookModel](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Models.OrderBookModel.html)
   builds the order book of a symbol from its composite, regional, aggregate and individual orders

@@ -35,6 +35,8 @@ public class SdkContractTest
         // Connection errors.
         "dxfg_v4_ConnectionError_release",
         "dxfg_v4_DXEndpoint_getLastConnectionError",
+        // Event queue.
+        "dxfg_v4_EventQueue_setReadySignal",
         // Login handlers.
         "dxfg_v4_LoginHandler_new",
         "dxfg_v4_LoginHandler_setToken",
@@ -76,7 +78,6 @@ public class SdkContractTest
     /// </summary>
     private static readonly string[] UncheckedFeatures =
     {
-        "event_queue_ready_signal",
         "feed_filter",
         "time_series_tx_model_event_peek",
     };
