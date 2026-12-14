@@ -135,6 +135,22 @@ internal sealed class IsolateThread
         IsThreadExitCallbackEnabled && ThreadExitManager.GetValueForCurrentThread(ThreadExitCallbackId) != 0;
 
     /// <summary>
+    /// Gets a value indicating whether the current thread is a thread of the isolate itself: it is attached to the
+    /// isolate, but the API did not attach it, so the thread exit callback is not enabled for it. The callbacks of the
+    /// native library (listeners, promise handlers, the tasks of the executors of the endpoints) run on such threads.
+    /// </summary>
+    /// <remarks>
+    /// Where the threads that the API attaches do not detach on exit, they cannot be told apart from the threads of
+    /// the isolate, and the result is always <c>false</c>. A callback that the native library runs on a thread of the
+    /// application (an in-place executor) is not detected either. The call creates the isolate if it does not exist.
+    /// </remarks>
+    /// <returns><c>true</c> if the current thread is known to be a thread of the isolate.</returns>
+    internal static bool IsCurrentThreadOfIsolate() =>
+        IsThreadExitCallbackEnabled
+        && GraalGetCurrentThread(Isolate.Instance) != 0
+        && ThreadExitManager.GetValueForCurrentThread(ThreadExitCallbackId) == 0;
+
+    /// <summary>
     /// Gets or attaches current thread to specified isolate.
     /// If an isolate thread has been attached, it will be detached before the current thread exit.
     /// </summary>

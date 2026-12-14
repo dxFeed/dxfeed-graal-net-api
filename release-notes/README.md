@@ -12,6 +12,10 @@ so pull requests do not conflict there:
   * **\[MDAPI-455]\[.NET]** Short description of the change.
       * A detail.
   ```
+- a performance change is described by what does not depend on the machine: the complexity (O(n log n) instead of
+  O(n²)), the work that is no longer done (allocations, copies, boxing, calls per event), or a ratio measured on the
+  same machine; not by times such as "20 ms instead of 3 s", which hold only for the machine they were measured on.
+  The measurements belong in the pull request.
 
 A release or a pre-release moves the items under the heading of the version in `ReleaseNotes.md` and removes the
 files (see `HOW_TO_RELEASE.md`), in this order: the items marked `**\[BREAKING]**` (at the top level), then the

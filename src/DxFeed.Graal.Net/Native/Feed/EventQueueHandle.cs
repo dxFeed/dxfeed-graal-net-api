@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Events;
@@ -18,7 +19,7 @@ using DxFeed.Graal.Net.Native.Subscription;
 namespace DxFeed.Graal.Net.Native.Feed;
 
 /// <summary>
-/// A handle to an event queue bound to one subscription (<c>dxfg_v4_event_queue.h</c>).
+/// A handle to an event queue, bound to one subscription or shared (<c>dxfg_v4_event_queue.h</c>).
 /// The handle is released with <c>dxfg_v4_JavaObjectHandler_release</c>, which also closes the queue,
 /// when it is disposed or collected. A call that takes the handle keeps it from being released until the call returns.
 /// </summary>
@@ -74,6 +75,21 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
     }
 
     /// <summary>
+    /// Attaches the subscription to the shared queue with the tag (<c>dxfg_v4_EventQueue_attach</c>).
+    /// </summary>
+    /// <param name="subscription">The subscription; it must have no executor and no queue.</param>
+    /// <param name="tag">The tag of the events of the subscription in <see cref="PollTagged"/>.</param>
+    /// <exception cref="JavaException">
+    /// With <c>java.lang.IllegalStateException</c> if the queue is bound to a subscription, or if the subscription has
+    /// an executor or a queue, or is attached to a feed and has symbols.
+    /// </exception>
+    public void Attach(SubscriptionHandle* subscription, long tag)
+    {
+        var thread = GlossaryNative.CurrentThread;
+        GlossaryNative.Check(thread, Import.Attach(thread, this, subscription, tag));
+    }
+
+    /// <summary>
     /// Returns the executor of the shared queue (<c>dxfg_v4_EventQueue_getExecutor</c>). A handle of the executor
     /// keeps the queue open as a handle of the queue does.
     /// </summary>
@@ -119,6 +135,29 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
     }
 
     /// <summary>
+    /// Waits for the events of the queue and returns them with the tags of their subscriptions
+    /// (<c>dxfg_v4_EventQueue_pollTagged</c>).
+    /// </summary>
+    /// <param name="timeoutMs">The time to wait in milliseconds, as in <see cref="Poll"/>.</param>
+    /// <param name="limit">The number of events after which no more are retrieved, <c>0</c> for no limit.</param>
+    /// <returns>The events with their tags; an empty list if none arrived; <c>null</c> if the queue is closed.
+    /// </returns>
+    /// <exception cref="JavaException">If the poll failed.</exception>
+    public IReadOnlyList<TaggedEvent>? PollTagged(long timeoutMs, int limit)
+    {
+        var thread = GlossaryNative.CurrentThread;
+        var status = Import.PollTagged(thread, this, timeoutMs, limit, out var list);
+        GlossaryNative.Check(thread, status);
+        return status switch
+        {
+            PollEvents => TakeTaggedList(thread, list),
+            PollNoEvents => Array.Empty<TaggedEvent>(),
+            PollClosed => null,
+            _ => throw new JavaException($"Unexpected result {status} of the poll of an event queue", null, null),
+        };
+    }
+
+    /// <summary>
     /// Closes the queue (<c>dxfg_v4_EventQueue_close</c>): the poll in progress returns the events it has or the
     /// closed state, and every later poll returns the closed state. It does not wait for the poll in progress.
     /// </summary>
@@ -136,6 +175,44 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
         ErrorCheck.SafeCallOnThread(thread, Import.Release(thread, handle));
     }
 
+    /// <summary>
+    /// Converts the events of the tagged list and releases the list, also when a conversion fails.
+    /// </summary>
+    private static List<TaggedEvent> TakeTaggedList(nint thread, TaggedEventListNative* list)
+    {
+        if (list == null)
+        {
+            return new List<TaggedEvent>();
+        }
+
+        try
+        {
+            var result = new List<TaggedEvent>(list->Size);
+            for (var i = 0; i < list->Size; ++i)
+            {
+                result.Add(new TaggedEvent(EventMapper.FromNative(list->Elements[i]), list->Tags[i]));
+            }
+
+            return result;
+        }
+        finally
+        {
+            ErrorCheck.SafeCallOnThread(thread, Import.ReleaseTaggedList(thread, list));
+        }
+    }
+
+    /// <summary>
+    /// The list of events with a tag for each (<c>dxfg_v4_tagged_event_list</c>); its first two fields are those of
+    /// <c>dxfg_v4_event_type_list</c>.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TaggedEventListNative
+    {
+        public int Size;
+        public EventTypeNative** Elements;
+        public long* Tags;
+    }
+
     private static class Import
     {
         [DllImport(
@@ -151,6 +228,13 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
             ExactSpelling = true,
             EntryPoint = "dxfg_v4_EventQueue_create")]
         public static extern int Create(nint thread, out nint queue);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_attach")]
+        public static extern int Attach(nint thread, EventQueueHandle queue, SubscriptionHandle* subscription, long tag);
 
         [DllImport(
             ImportInfo.DllName,
@@ -177,6 +261,25 @@ internal sealed unsafe class EventQueueHandle : JavaHandle
             long timeoutInMilliseconds,
             int limit,
             out ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_EventQueue_pollTagged")]
+        public static extern int PollTagged(
+            nint thread,
+            EventQueueHandle queue,
+            long timeoutInMilliseconds,
+            int limit,
+            out TaggedEventListNative* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_tagged_event_list_release")]
+        public static extern int ReleaseTaggedList(nint thread, TaggedEventListNative* events);
 
         [DllImport(
             ImportInfo.DllName,

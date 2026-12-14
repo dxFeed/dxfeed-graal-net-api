@@ -53,6 +53,12 @@ internal sealed class FeatureNative
     public const string EventQueue = "event_queue";
 
     /// <summary>
+    /// The shared event queue (<c>dxfg_v4_EventQueue_create</c>, <c>dxfg_v4_EventQueue_attach</c>,
+    /// <c>dxfg_v4_EventQueue_pollTagged</c>), since SDK 3.13.0.
+    /// </summary>
+    public const string SharedEventQueue = "shared_event_queue";
+
+    /// <summary>
     /// The tape writer (<c>dxfg_v4_tape_writer_open</c> and the other functions of <c>dxfg_v4_tape.h</c>), since SDK
     /// 3.20.0. The functions of this feature are experimental.
     /// </summary>

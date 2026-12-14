@@ -30,9 +30,14 @@ public static class Utf8StringMarshaler
         var nb = Encoding.UTF8.GetMaxByteCount(s.Length);
         var ptr = Marshal.AllocCoTaskMem(checked(nb + 1));
         var pbMem = (byte*)ptr;
-        var bytes = Encoding.UTF8.GetBytes(s);
-        Marshal.Copy(bytes, 0, ptr, bytes.Length);
-        pbMem[bytes.Length] = 0;
+        int length;
+        fixed (char* chars = s)
+        {
+            // Straight into the native block: no intermediate array.
+            length = Encoding.UTF8.GetBytes(chars, s.Length, pbMem, nb);
+        }
+
+        pbMem[length] = 0;
         return ptr;
     }
 
@@ -41,23 +46,26 @@ public static class Utf8StringMarshaler
     /// </summary>
     /// <param name="ptr">The pointer to the unmanaged string.</param>
     /// <returns>The managed string, or null if the pointer is <see cref="IntPtr.Zero"/>.</returns>
-    public static string? PtrToStringUTF8(IntPtr ptr)
+    public static unsafe string? PtrToStringUTF8(IntPtr ptr)
     {
         if (ptr == IntPtr.Zero)
         {
             return null;
         }
 
-        // Find the length of the string
+#if NET
+        // A vectorized length scan and one allocation, the string itself.
+        return Marshal.PtrToStringUTF8(ptr);
+#else
+        var bytes = (byte*)ptr;
         var length = 0;
-        while (Marshal.ReadByte(ptr, length) != 0)
+        while (bytes[length] != 0)
         {
             length++;
         }
 
-        var bytes = new byte[length];
-        Marshal.Copy(ptr, bytes, 0, length);
-        return Encoding.UTF8.GetString(bytes);
+        return Encoding.UTF8.GetString(bytes, length);
+#endif
     }
 
     /// <summary>

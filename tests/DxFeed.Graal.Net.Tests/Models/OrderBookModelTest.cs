@@ -22,6 +22,16 @@ public class OrderBookModelTest
     private const string Symbol = "BOOK-TEST";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    /// The time to wait for orders that must not come.
+    /// </summary>
+    private static readonly TimeSpan Quiet = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>
+    /// The time without a change after which the book counts as settled.
+    /// </summary>
+    private static readonly TimeSpan SettleWindow = TimeSpan.FromMilliseconds(200);
+
     private DXEndpoint _endpoint = null!;
     private DXPublisher _publisher = null!;
     private OrderBookModel _model = null!;
@@ -180,7 +190,9 @@ public class OrderBookModelTest
         _model.Detach(_endpoint.GetFeed());
 
         _publisher.PublishEvents(AllScopes());
-        Thread.Sleep(300);
+
+        // A detached model has no subscription, so no event of it can serve as a sentinel.
+        Thread.Sleep(Quiet);
 
         Assert.That(_model.GetBuyOrders(), Is.Empty);
     }
@@ -493,7 +505,7 @@ public class OrderBookModelTest
         do
         {
             last = Volatile.Read(ref calls);
-            Thread.Sleep(200);
+            Thread.Sleep(SettleWindow);
         }
         while (Volatile.Read(ref calls) != last && stopwatch.Elapsed < Timeout);
 
