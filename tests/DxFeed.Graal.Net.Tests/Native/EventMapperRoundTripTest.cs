@@ -126,7 +126,10 @@ public class EventMapperRoundTripTest
         AssertRoundTrip(code, eventType);
     }
 
-    /// <summary>What the obsolete <c>Underlying.Expiration</c> documents: the event does not carry it.</summary>
+    /// <summary>
+    /// What the obsolete <c>Underlying.Expiration</c> documents: the event does not carry it, so a new event has 0
+    /// and a filled one keeps its own value (as <c>DXFeed.GetLastEvent</c> fills the event it is given).
+    /// </summary>
     [Test]
     public unsafe void UnderlyingExpirationIsNotCarried()
     {
@@ -138,7 +141,8 @@ public class EventMapperRoundTripTest
             Assert.Multiple(() =>
             {
                 Assert.That(((Underlying)mapper.FromNative(native)).Expiration, Is.Zero);
-                Assert.That(((Underlying)mapper.FillFromNative(native, new Underlying())).Expiration, Is.Zero);
+                var given = new Underlying { Expiration = 14262 };
+                Assert.That(((Underlying)mapper.FillFromNative(native, given)).Expiration, Is.EqualTo(14262));
             });
         }
 #pragma warning restore CS0618

@@ -104,14 +104,14 @@ public class Underlying : MarketEvent, ITimeSeriesEvent, ILastingEvent
     }
 
     /// <summary>
-    /// Gets or sets day id of expiration. Not carried by the event: it is always 0 in a received event and is not
-    /// sent when the event is published.
+    /// Gets or sets day id of expiration. Not carried by the event: the library never sets it (an event it creates
+    /// has 0, and an event it fills keeps the value it had), and the value is not published.
     /// </summary>
     /// <remarks>
     /// The underlying aggregates all the expirations of its options, so it has no expiration of its own; neither the
     /// native event nor the Java API has this field. The expiration of an option series is <see cref="Series.Expiration"/>.
     /// </remarks>
-    [Obsolete("Underlying has no expiration: the value is always 0 in a received event and is not published. " +
+    [Obsolete("Underlying has no expiration: the library never sets this property and does not publish it. " +
               "Use Series.Expiration for the expiration of an option series. " +
               "This property will be removed in the next major version.")]
     public int Expiration { get; set; }
