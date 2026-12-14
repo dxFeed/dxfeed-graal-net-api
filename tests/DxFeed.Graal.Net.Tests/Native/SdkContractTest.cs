@@ -271,11 +271,8 @@ public class SdkContractTest
         var mismatches = new List<string>();
         foreach (var code in EventCodes())
         {
-            var structName = EventClazzName(code).Substring("DXFG_EVENT_".Length).ToLowerInvariant();
-            var cStruct = $"dxfg_{structName}_t";
-            var mirrorName = EventStructMirrors.TryGetValue(code, out var name) ? name : $"{code}Native";
-            var mirror = typeof(EventCodeNative).Assembly.GetTypes()
-                .SingleOrDefault(type => type.IsValueType && type.Name == mirrorName);
+            var cStruct = EventStructName(code);
+            var mirror = EventStructMirror(code, out var mirrorName);
             if (mirror == null)
             {
                 mismatches.Add($"{code}: no struct {mirrorName}");
@@ -311,6 +308,25 @@ public class SdkContractTest
         }
 
         Assert.That(mismatches, Is.Empty, "Event structs that differ from the Graal Native SDK");
+    }
+
+    /// <summary>
+    /// The fields of every event struct have the names of the fields of the SDK, nested structs flattened. The layout
+    /// test does not see two fields of the same type that trade places: a mapper then writes each value to the other
+    /// field, and its round trip still passes.
+    /// </summary>
+    [TestCaseSource(nameof(EventCodes))]
+    public void TheEventStructHasTheFieldNamesOfTheSdk(EventCodeNative code)
+    {
+        var mirror = EventStructMirror(code, out var mirrorName);
+        Assert.That(mirror, Is.Not.Null, $"No struct {mirrorName}");
+
+        var cNames = new List<string>();
+        NameFieldsC(EventStructName(code), cNames);
+        var managedNames = new List<string>();
+        NameFieldsManaged(mirror!, managedNames);
+
+        Assert.That(managedNames, Is.EqualTo(cNames), $"The fields of {mirrorName} and {EventStructName(code)}");
     }
 
     private static EventCodeNative[] EventCodes() =>
@@ -612,6 +628,65 @@ public class SdkContractTest
     private static string EventClazzName(EventCodeNative code) =>
         "DXFG_EVENT_" + Regex.Replace(code.ToString(), "(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_")
             .ToUpperInvariant();
+
+    /// <summary>
+    /// Gets the name of the C struct of an event code: <c>dxfg_trade_eth_t</c> for <c>TradeETH</c>.
+    /// </summary>
+    private static string EventStructName(EventCodeNative code) =>
+        $"dxfg_{EventClazzName(code).Substring("DXFG_EVENT_".Length).ToLowerInvariant()}_t";
+
+    /// <summary>
+    /// Gets the managed mirror of the C struct of an event code.
+    /// </summary>
+    private static Type? EventStructMirror(EventCodeNative code, out string mirrorName)
+    {
+        var name = EventStructMirrors.TryGetValue(code, out var mirror) ? mirror : $"{code}Native";
+        mirrorName = name;
+        return typeof(EventCodeNative).Assembly.GetTypes()
+            .SingleOrDefault(type => type.IsValueType && type.Name == name);
+    }
+
+    /// <summary>
+    /// Adds the names of the scalar and pointer fields of a C struct to <paramref name="names"/>, nested structs
+    /// flattened, without underscores and in lower case; <c>clazz</c> is the event code.
+    /// </summary>
+    private static void NameFieldsC(string cStruct, List<string> names)
+    {
+        foreach (var field in Sdk.Resolve(cStruct)!.Value.GetProperty("fields").EnumerateArray())
+        {
+            var type = field.GetProperty("type").GetString()!.Trim();
+            if (Sdk.Classify(type).IsStruct)
+            {
+                NameFieldsC(type.StartsWith("const ", StringComparison.Ordinal) ? type.Substring(6) : type, names);
+                continue;
+            }
+
+            var name = field.GetProperty("name").GetString()!.Replace("_", string.Empty).ToLowerInvariant();
+            names.Add(name == "clazz" ? "eventcode" : name);
+        }
+    }
+
+    /// <summary>
+    /// Adds the names of the fields of a managed struct the same way: the name of the property of a record struct,
+    /// in lower case.
+    /// </summary>
+    private static void NameFieldsManaged(Type type, List<string> names)
+    {
+        foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                     .OrderBy(field => field.MetadataToken))
+        {
+            var fieldType = field.FieldType;
+            if (fieldType != typeof(bool) && fieldType.IsValueType && !fieldType.IsPrimitive && !fieldType.IsEnum
+                && ClassifyValue(fieldType, CharSet.Unicode).IsStruct)
+            {
+                NameFieldsManaged(fieldType, names);
+                continue;
+            }
+
+            var property = Regex.Match(field.Name, "^<(.+)>k__BackingField$");
+            names.Add((property.Success ? property.Groups[1].Value : field.Name).ToLowerInvariant());
+        }
+    }
 
     /// <summary>
     /// Lays out a C struct with the natural alignment of its fields and adds its scalar and pointer fields, nested
