@@ -38,6 +38,7 @@ the [Overview](#overview) section.<br>
     * [How to connect to QD endpoint](#how-to-connect-to-qd-endpoint)
     * [How to connect to dxLink](#how-to-connect-to-dxlink)
     * [Authentication](#authentication)
+    * [Logging](#logging)
 - [Tools](#tools)
     * [Diagnose](#diagnose)
     * [NetTest](#nettest)
@@ -426,8 +427,9 @@ endpoint.Reconnect();
   no data until the server closes it after its authentication timeout. This happens when several endpoints of one
   handler connect at the same time; give the handler an initial token, or connect the other endpoints after the first
   one has logged in.
-- An exception of the callback or the provider fails the request. The failure message and the line written to
-  `Console.Error` name the type of the exception, never its message, which may hold a token.
+- An exception of the callback or the provider fails the request. The failure message and the line of the log
+  (`Console.Error` by default, see [Logging](#logging)) name the type of the exception, never its message, which may
+  hold a token.
 - Dispose the handler after the endpoints that use it are closed or connected to an address that does not select it.
 - A `dxlink:` address needs the properties shown in [How to connect to dxLink](#how-to-connect-to-dxlink).
 - The login handlers need the Graal Native SDK 3.20.0 or later; with an older native library the constructor throws
@@ -448,6 +450,56 @@ their use as the error `DXFEED0001`. To opt in, suppress the diagnostic in the p
 
 or in the code with `#pragma warning disable DXFEED0001`.
 See [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample).
+
+### Logging
+
+By default the native library writes its log to the console (or to the files of the system properties `log.file` and
+`err.file`) at the level of the system property `log.level` (`INFO` by default), and the library writes its own
+failures that it cannot throw, such as an exception of a listener, to `Console.Error`.
+[Logging](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Logging.html) brings both to one
+.NET callback and changes the level at run time:
+
+```csharp
+using DxFeed.Graal.Net;
+
+// Once per process, before the first use of the API; from then on nothing is written to the console or the log files.
+Logging.SetListener(entry => Console.WriteLine(entry));
+// At any time.
+Logging.SetLevel(LoggingLevel.Warn);
+```
+
+- A [LogEntry](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.LogEntry.html) has the level,
+  the time (UTC), the thread, the logger name (`DxFeed.Graal.Net` for the messages of the library itself), the message,
+  and the class name and the stack frames of the exception. It never has the message of an exception, which may quote
+  a token or a password, and the texts of the native library pass the credential masker of the library: the user
+  information of an address and the values of keys such as `login`, `password` or `token` become `****`.
+- The listener cannot be removed or replaced: a second `SetListener` throws `InvalidOperationException`.
+- The listener runs on the thread that logs, one entry at a time, while the other threads that log wait: it should
+  return quickly. A message that the listener itself logs is dropped; its exception is written to `Console.Error` by
+  its type and does not stop the log.
+- To pass the entries to `Microsoft.Extensions.Logging`, map the level and write the entry to an `ILogger`:
+
+  ```csharp
+  var logger = loggerFactory.CreateLogger("DxFeed");
+  Logging.SetListener(entry => logger.Log(
+      entry.Level switch
+      {
+          LoggingLevel.Trace => LogLevel.Trace,
+          LoggingLevel.Debug => LogLevel.Debug,
+          LoggingLevel.Info => LogLevel.Information,
+          LoggingLevel.Warn => LogLevel.Warning,
+          _ => LogLevel.Error,
+      },
+      "[{Thread}] {Logger} - {Message}{Exception}",
+      entry.ThreadName,
+      entry.LoggerName,
+      entry.Message,
+      entry.ExceptionClassName == null ? string.Empty : $"\n{entry.ExceptionClassName}\n{entry.ExceptionStackTrace}"));
+  ```
+
+- `Logging.SetErrLevel` sets the level of the `err.file` of the native library when no listener is set.
+
+See [LoggingSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoggingSample).
 
 ## Tools
 
@@ -584,6 +636,8 @@ messages; the log of the native library on stderr is not filtered and may still 
 - [x] [LoginHandlerSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoginHandlerSample)
   demonstrates how a login handler gives a connection an auth token whenever the server asks for one and renews
   the token without a restart (experimental API)
+- [x] [LoggingSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/LoggingSample)
+  demonstrates how to receive the log of the library in a .NET callback and change its level at run time
 - [x] [OnDemandSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/OnDemandSample)
   demonstrates how to replay the tick-by-tick history of market data with `OnDemandService`
 - [x] [PrintQuoteEventsSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/API/PrintQuoteEventsSample)
@@ -876,3 +930,5 @@ messages; the log of the native library on stderr is not filtered and may still 
   gives the version of the Graal Native SDK release of the loaded native library
 - [x] [IsolateArguments](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.IsolateArguments.html)
   sets the arguments that the Graal isolate is created with, such as the heap size (`-Xmx`) and runtime options
+- [x] [Logging](https://dxfeed.github.io/dxfeed-graal-net-api/docs/api/DxFeed.Graal.Net.Logging.html)
+  brings the log of the native library and of the library itself to a .NET callback and sets its level at run time
