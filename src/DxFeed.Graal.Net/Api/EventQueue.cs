@@ -26,7 +26,7 @@ namespace DxFeed.Graal.Net.Api;
 /// queue, and <see cref="Attach"/> attaches subscriptions to it, each with a tag of the application's choice (tags need
 /// not be unique); <see cref="PollTagged"/> returns each event with the tag of its subscription, so one thread serves
 /// many subscriptions and tells them apart. A subscription leaves a shared queue only by being closed: the queue stays
-/// open then, the events the subscription delivered before stay in the queue, and its later events are discarded.
+/// open then, and the events of the subscription that no poll has taken yet are discarded, as are its later events.
 /// </para>
 /// <para>
 /// <b>Creation.</b> Create the queue, or attach the subscription, before symbols are added to a subscription that is
@@ -197,9 +197,9 @@ public sealed class EventQueue : IDisposable
     /// <remarks>
     /// Attach the subscription before symbols are added to it if it is attached to a feed; a detached subscription
     /// may already have symbols, but add its event listeners before attaching it then. The subscription of any
-    /// endpoint may be attached. It leaves the queue only by being closed: the queue stays open, and the events the
-    /// subscription delivered before stay in the queue. A closed subscription, or a subscription attached to a closed
-    /// queue, is attached as left: its events are discarded.
+    /// endpoint may be attached. It leaves the queue only by being closed: the queue stays open, and the events of the
+    /// subscription that no poll has taken yet are discarded. A closed subscription, or a subscription attached to a
+    /// closed queue, is attached as left: its events are discarded.
     /// </remarks>
     /// <param name="subscription">The subscription; it must have no queue and no executor yet, and if it is attached
     /// to a feed, no symbols yet.</param>
@@ -241,8 +241,9 @@ public sealed class EventQueue : IDisposable
     /// <remarks>
     /// The poll returns as soon as events arrive, after it has taken the events that are already pending; a steady
     /// flow does not keep it from returning. It returns an empty list when no events arrive before the timeout, and
-    /// <c>null</c> when the queue is closed, which happens when the subscription is closed: then the polling loop
-    /// should end, since every later poll returns <c>null</c> at once.
+    /// <c>null</c> when the queue is closed, which happens when the subscription of a bound queue is closed and when the
+    /// queue is disposed: then the polling loop should end, since every later poll returns <c>null</c> at once. Closing
+    /// a subscription of a shared queue does not close the queue.
     /// </remarks>
     /// <param name="timeout">How long to wait for events: <see cref="TimeSpan.Zero"/> returns at once,
     /// <see cref="Timeout.InfiniteTimeSpan"/> waits until events arrive or the queue is closed. A fraction of a

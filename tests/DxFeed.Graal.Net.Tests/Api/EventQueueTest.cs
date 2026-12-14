@@ -361,7 +361,7 @@ public class EventQueueTest
     }
 
     [Test]
-    public void ClosingAnAttachedSubscriptionKeepsTheSharedQueueOpenAndItsEarlierEvents()
+    public void ClosingAnAttachedSubscriptionKeepsTheSharedQueueOpen()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);
         using var first = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
