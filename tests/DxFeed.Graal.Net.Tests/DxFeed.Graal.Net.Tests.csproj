@@ -14,6 +14,8 @@
          suggestions that NUnit.Analyzers added after 4.2 (NUnit2056 Assert.EnterMultipleScope, NUnit2057, NUnit4001,
          NUnit4002), about 3800 in the present tests: adopting them is a cleanup of its own. -->
     <NoWarn>$(NoWarn);DXFEED0001;SYSLIB1045;NUnit2056;NUnit2057;NUnit4001;NUnit4002</NoWarn>
+    <!-- `dotnet test` and the IDEs take the settings of the run from here: see the file. -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)tests.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <PropertyGroup>

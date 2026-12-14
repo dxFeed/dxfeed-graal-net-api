@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <!-- On .NET Framework the test host runs the tests in an application domain of their own and unloads it after the
+         run. The native library is per process and outlives the domain: its threads keep calling the delegates of the
+         listeners (an endpoint that a test leaves open, a Java finalizer of a listener), and a call into the unloaded
+         domain throws AppDomainUnloadedException on a native thread, which kills the test host after all the tests
+         have passed. In the default domain nothing is unloaded before the process exits. .NET ignores the setting. -->
+    <DisableAppDomain>true</DisableAppDomain>
+  </RunConfiguration>
+</RunSettings>
