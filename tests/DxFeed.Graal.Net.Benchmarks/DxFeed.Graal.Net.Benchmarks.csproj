@@ -1,14 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- BenchmarkDotNet benchmarks of the library: not part of the solution, not run by CI. README.md of this folder
-       shows how to run them. -->
+  <!-- BenchmarkDotNet benchmarks of the library: not part of the solution; CI builds them but does not run them.
+       README.md of this folder shows how to run them and how to compare two commits. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net8.0</TargetFrameworks>
+    <!-- net462 runs the netstandard2.0 build of the library on the .NET Framework. -->
+    <TargetFrameworks>net8.0;net10.0;net462</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
     <IsPublishable>false</IsPublishable>
     <Optimize>true</Optimize>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- On Windows the SDK gives a .NET Framework executable a default RID (win-x86) and on other systems none, so
+         the restore graph, and packages.lock.json with it, would differ by system and the locked restore of CI would
+         fail; an explicit RID makes it the same everywhere, and 64-bit. -->
+    <RuntimeIdentifier Condition=" '$(TargetFramework)' == 'net462' ">win-x64</RuntimeIdentifier>
     <!-- CA1001: the benchmarks dispose their models in [GlobalCleanup], as BenchmarkDotNet expects. -->
     <NoWarn>$(NoWarn);CA1001</NoWarn>
   </PropertyGroup>
@@ -17,8 +23,22 @@
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8"/>
   </ItemGroup>
 
+  <!-- The reference assemblies of .NET Framework from a package on every platform: the SDK adds this package by itself
+       only where no targeting pack is installed, which would make the lock file differ between machines. -->
+  <ItemGroup Condition=" $(TargetFramework.StartsWith('net4')) ">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/>
+  </ItemGroup>
+
+  <!-- The library to measure: this checkout by default, or the library project of another checkout of the
+       repository (a baseline commit), given as -p:DxFeedLibraryProject=<path to DxFeed.Graal.Net.csproj>; a relative
+       path is taken from the directory the command runs in. -->
+  <PropertyGroup>
+    <DxFeedLibraryReference>$(MSBuildThisFileDirectory)..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj</DxFeedLibraryReference>
+    <DxFeedLibraryReference Condition=" '$(DxFeedLibraryProject)' != '' ">$([MSBuild]::NormalizePath('$(MSBuildStartupDirectory)', '$(DxFeedLibraryProject)'))</DxFeedLibraryReference>
+  </PropertyGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DxFeed.Graal.Net\DxFeed.Graal.Net.csproj"/>
+    <ProjectReference Include="$(DxFeedLibraryReference)"/>
   </ItemGroup>
 
 </Project>
