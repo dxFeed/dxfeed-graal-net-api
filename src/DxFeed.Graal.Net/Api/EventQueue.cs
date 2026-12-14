@@ -340,12 +340,16 @@ public sealed class EventQueue : IDisposable
     /// signals at once if work remains, so no work is left without a signal. If work is pending when the signal is
     /// set, it is signalled before the method returns. After the event becomes signalled, make one poll with
     /// <see cref="TimeSpan.Zero"/>; a manual-reset event must be reset before that poll. The close of the queue
-    /// signals once more, and the poll then returns <c>null</c>.
+    /// signals once more: after the subscription of a bound queue is closed, the poll returns <c>null</c>; after
+    /// <see cref="Dispose"/>, which the host calls itself, the loop should stop without a poll, since the poll throws
+    /// <see cref="ObjectDisposedException"/>.
     /// </para>
     /// <para>
-    /// The event stays owned by the caller. The queue keeps a reference to its handle, so that disposing the event
+    /// The event stays owned by the caller and must allow the native library to set it (an event opened by name
+    /// needs the right to modify its state). The queue keeps a reference to its handle, so that disposing the event
     /// does not close the handle while the native library may signal it: the reference is released when the signal
-    /// is replaced or cleared (<see cref="ClearReadySignal"/>) and when the queue is disposed.
+    /// is replaced or cleared (<see cref="ClearReadySignal"/>) and when the queue is disposed, so a queue that is
+    /// never disposed keeps the handle open.
     /// </para>
     /// </remarks>
     /// <param name="readySignal">The event, for example an <see cref="AutoResetEvent"/>.</param>
@@ -405,7 +409,8 @@ public sealed class EventQueue : IDisposable
     /// </para>
     /// <para>
     /// The descriptor stays owned by the caller, and the queue does not track it: close it only after the signal is
-    /// replaced or cleared (<see cref="ClearReadySignal"/>), the queue is disposed, or a poll has returned <c>null</c>;
+    /// replaced or cleared (<see cref="ClearReadySignal"/>), the queue is disposed, or a poll has returned <c>null</c>
+    /// (the subscription of a bound queue is closed);
     /// otherwise the native library may write to a closed or reused descriptor. Keep the read end of a pipe open as
     /// long.
     /// </para>

@@ -21,7 +21,10 @@ namespace DxFeed.Graal.Net.Tests.Api;
 [TestFixture]
 public class EventQueueReadySignalTest
 {
-    private const uint WaitFailed = 0xFFFFFFFF;
+    private const uint DuplicateSameAccess = 2;
+
+    // The pseudo handle of the current process.
+    private static readonly IntPtr Self = new(-1);
 
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(5);
 
@@ -63,16 +66,22 @@ public class EventQueueReadySignalTest
         IgnoreUnlessWindows();
         using var endpoint = DXEndpoint.Create(LocalHub);
         using var sub = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
-        using var signal = new AutoResetEvent(false);
+        using var first = new AutoResetEvent(false);
+        using var second = new AutoResetEvent(false);
         using var queue = new EventQueue(sub);
+        queue.SetReadySignal(first);
         sub.AddSymbols("A");
         endpoint.GetPublisher().PublishEvents(Sales("A", 1));
 
-        // Let the event reach the subscription before the signal is set.
-        Thread.Sleep(300);
-        queue.SetReadySignal(signal);
+        // The first signal proves that the event is pending; no poll has taken it.
+        Assert.That(first.WaitOne(Wait), Is.True);
+        queue.SetReadySignal(second);
 
-        Assert.That(PollOnSignal(queue, () => signal.WaitOne(Wait), 1), Has.Count.EqualTo(1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(second.WaitOne(0), Is.True, "The pending event is signalled before the method returns");
+            Assert.That(queue.Poll(TimeSpan.Zero, 0), Has.Count.EqualTo(1));
+        });
     }
 
     [Test]
@@ -161,24 +170,42 @@ public class EventQueueReadySignalTest
         using var endpoint = DXEndpoint.Create(LocalHub);
         using var sub = endpoint.GetFeed().CreateSubscription(typeof(TimeAndSale));
         var signal = new AutoResetEvent(false);
-        var handle = signal.SafeWaitHandle;
-        var queue = new EventQueue(sub);
-        queue.SetReadySignal(signal);
-        sub.AddSymbols("A");
+        var raw = signal.SafeWaitHandle.DangerousGetHandle();
 
-        signal.Dispose();
-        endpoint.GetPublisher().PublishEvents(Sales("A", 1));
-        var events = queue.Poll(Wait, 0);
-        var raw = handle.DangerousGetHandle();
-        var openWhileSet = WaitForSingleObject(raw, 0) != WaitFailed;
-        queue.Dispose();
-
-        Assert.Multiple(() =>
+        // A second handle of the same event tells whether the raw handle still refers to it, even when Windows has
+        // given the value of a closed handle to a new object.
+        Assert.That(DuplicateHandle(Self, raw, Self, out var original, 0, false, DuplicateSameAccess), Is.True);
+        try
         {
-            Assert.That(events, Has.Count.EqualTo(1));
-            Assert.That(openWhileSet, Is.True, "The queue keeps the handle of the event open");
-            Assert.That(WaitForSingleObject(raw, 0), Is.EqualTo(WaitFailed), "The dispose releases the handle");
-        });
+            var queue = new EventQueue(sub);
+            bool openWhileSet;
+            IReadOnlyList<IEventType>? events;
+            try
+            {
+                queue.SetReadySignal(signal);
+                sub.AddSymbols("A");
+
+                signal.Dispose();
+                endpoint.GetPublisher().PublishEvents(Sales("A", 1));
+                events = queue.Poll(Wait, 0);
+                openWhileSet = CompareObjectHandles(raw, original);
+            }
+            finally
+            {
+                queue.Dispose();
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(events, Has.Count.EqualTo(1));
+                Assert.That(openWhileSet, Is.True, "The queue keeps the handle of the event open");
+                Assert.That(CompareObjectHandles(raw, original), Is.False, "The dispose releases the handle");
+            });
+        }
+        finally
+        {
+            _ = CloseHandle(original);
+        }
     }
 
     [Test]
@@ -361,12 +388,27 @@ public class EventQueueReadySignalTest
         values.Select(v => new TimeAndSale(symbol) { Price = v, Size = v * 10, Sequence = v }).ToArray();
 
     [DllImport("kernel32", SetLastError = true)]
-    private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    private static extern bool DuplicateHandle(
+        IntPtr sourceProcess,
+        IntPtr sourceHandle,
+        IntPtr targetProcess,
+        out IntPtr targetHandle,
+        uint desiredAccess,
+        bool inheritHandle,
+        uint options);
+
+    // Windows 10 and later.
+    [DllImport("kernelbase")]
+    private static extern bool CompareObjectHandles(IntPtr first, IntPtr second);
+
+    [DllImport("kernel32", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr handle);
 
     private static bool WaitReadable(int fd, TimeSpan timeout)
     {
         var poll = new Libc.PollFd { Fd = fd, Events = Libc.PollIn };
-        return Libc.Poll(ref poll, 1, (int)timeout.TotalMilliseconds) > 0 && (poll.Revents & Libc.PollIn) != 0;
+        return Libc.Poll(ref poll, new UIntPtr(1), (int)timeout.TotalMilliseconds) > 0
+               && (poll.Revents & Libc.PollIn) != 0;
     }
 
     /// <summary>
@@ -394,7 +436,7 @@ public class EventQueueReadySignalTest
         public static extern int EventFd(uint initialValue, int flags);
 
         [DllImport("libc", EntryPoint = "poll", SetLastError = true)]
-        public static extern int Poll(ref PollFd fds, uint count, int timeout);
+        public static extern int Poll(ref PollFd fds, UIntPtr count, int timeout);
 
         [DllImport("libc", EntryPoint = "read", SetLastError = true)]
         public static extern IntPtr Read(int fd, byte[] buffer, IntPtr count);
