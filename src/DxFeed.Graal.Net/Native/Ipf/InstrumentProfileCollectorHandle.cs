@@ -17,10 +17,15 @@ namespace DxFeed.Graal.Net.Native.Ipf;
 
 internal sealed class InstrumentProfileCollectorHandle : JavaHandle
 {
-    private readonly object listenersLock = new();
+    // The native calls do not wait for notifications: the collector notifies its listeners on its own executor.
+    private readonly ListenerRegistry<InstrumentProfileUpdateListener, InstrumentProfileUpdateListenerHandle> listeners;
 
-    private readonly Dictionary<InstrumentProfileUpdateListener, List<InstrumentProfileUpdateListenerHandle>>
-        listeners = new();
+    // The marshaler calls this constructor for the result of NativeCreate.
+    public InstrumentProfileCollectorHandle() =>
+        listeners = new(
+            InstrumentProfileUpdateListenerHandle.Create,
+            handle => ErrorCheck.SafeCall(NativeAddUpdateListener(CurrentThread, this, handle)),
+            handle => ErrorCheck.SafeCall(NativeRemoveUpdateListener(CurrentThread, this, handle)));
 
     public static InstrumentProfileCollectorHandle Create() =>
         ErrorCheck.SafeCall(NativeCreate(CurrentThread, out var result), result);
@@ -96,71 +101,15 @@ internal sealed class InstrumentProfileCollectorHandle : JavaHandle
     /// a listener added twice is notified twice until it is removed twice.
     /// </summary>
     /// <param name="listener">The listener.</param>
-    public void AddUpdateListener(InstrumentProfileUpdateListener listener)
-    {
-        if (listener == null)
-        {
-            throw new ArgumentNullException(nameof(listener));
-        }
-
-        // The native calls run under the lock, so the registry always matches the native listeners. They do not wait
-        // for notifications: the collector notifies its listeners on its own executor.
-        lock (listenersLock)
-        {
-            var handle = InstrumentProfileUpdateListenerHandle.Create(listener);
-            try
-            {
-                ErrorCheck.SafeCall(NativeAddUpdateListener(CurrentThread, this, handle));
-            }
-            catch (Exception)
-            {
-                handle.Dispose();
-                throw;
-            }
-
-            if (!listeners.TryGetValue(listener, out var handles))
-            {
-                handles = new List<InstrumentProfileUpdateListenerHandle>();
-                listeners.Add(listener, handles);
-            }
-
-            handles.Add(handle);
-        }
-    }
+    public void AddUpdateListener(InstrumentProfileUpdateListener listener) =>
+        listeners.Add(listener);
 
     /// <summary>
     /// Removes the earliest registration of the listener from this collector, if there is one.
     /// </summary>
     /// <param name="listener">The listener.</param>
-    public void RemoveUpdateListener(InstrumentProfileUpdateListener listener)
-    {
-        if (listener == null)
-        {
-            throw new ArgumentNullException(nameof(listener));
-        }
-
-        InstrumentProfileUpdateListenerHandle handle;
-        lock (listenersLock)
-        {
-            if (!listeners.TryGetValue(listener, out var handles))
-            {
-                return;
-            }
-
-            handle = handles[0];
-            ErrorCheck.SafeCall(NativeRemoveUpdateListener(CurrentThread, this, handle));
-            handles.RemoveAt(0);
-            if (handles.Count == 0)
-            {
-                listeners.Remove(listener);
-            }
-        }
-
-        // Outside the lock: the release deactivates the native listener and waits for its notifications in progress
-        // on other threads, and such a notification may wait for the lock (a listener that adds or removes a
-        // listener of this collector).
-        handle.Dispose();
-    }
+    public void RemoveUpdateListener(InstrumentProfileUpdateListener listener) =>
+        listeners.Remove(listener);
 
     [DllImport(
         ImportInfo.DllName,

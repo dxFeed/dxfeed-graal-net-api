@@ -5,7 +5,6 @@
 // </copyright>
 
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using DxFeed.Graal.Net.Native.Ipf;
 using DxFeed.Graal.Net.Utils;
@@ -36,17 +35,19 @@ public class InstrumentProfileConnection
 {
     private readonly InstrumentProfileConnectionHandle handle;
     private readonly InstrumentProfileCollector collector;
-    private readonly object listenersLock = new();
 
-    private readonly Dictionary<StateChangeListener, List<InstrumentProfileConnectionStateListenerHandle>>
-        listeners = new();
-
-    private bool listenersClosed;
+    // The native calls do not take the lock of the connection that the notifications hold, so a listener may add or
+    // remove listeners.
+    private readonly ListenerRegistry<StateChangeListener, InstrumentProfileConnectionStateListenerHandle> listeners;
 
     private InstrumentProfileConnection(string address, InstrumentProfileCollector collector)
     {
         handle = InstrumentProfileConnectionHandle.Create(address, collector.GetHandle());
         this.collector = collector;
+        listeners = new(
+            InstrumentProfileConnectionStateListenerHandle.Create,
+            handle.AddStateChangeListener,
+            handle.RemoveStateChangeListener);
     }
 
     /// <summary>
@@ -157,42 +158,8 @@ public class InstrumentProfileConnection
     /// </summary>
     /// <param name="listener">The listener to add.</param>
     /// <exception cref="ArgumentNullException">If the listener is <c>null</c>.</exception>
-    public void AddStateChangeListener(StateChangeListener listener)
-    {
-        if (listener == null)
-        {
-            throw new ArgumentNullException(nameof(listener));
-        }
-
-        // The native calls run under the lock, so the registry always matches the native listeners. They do not take
-        // the lock of the connection that the notifications hold, so a listener may call this method.
-        lock (listenersLock)
-        {
-            if (listenersClosed)
-            {
-                return;
-            }
-
-            var listenerHandle = InstrumentProfileConnectionStateListenerHandle.Create(listener);
-            try
-            {
-                handle.AddStateChangeListener(listenerHandle);
-            }
-            catch (Exception)
-            {
-                listenerHandle.Dispose();
-                throw;
-            }
-
-            if (!listeners.TryGetValue(listener, out var handles))
-            {
-                handles = new List<InstrumentProfileConnectionStateListenerHandle>();
-                listeners.Add(listener, handles);
-            }
-
-            handles.Add(listenerHandle);
-        }
-    }
+    public void AddStateChangeListener(StateChangeListener listener) =>
+        listeners.Add(listener);
 
     /// <summary>
     /// Removes listener that is notified about changes in <see cref="GetState"/> property.
@@ -204,34 +171,8 @@ public class InstrumentProfileConnection
     /// </summary>
     /// <param name="listener">The listener to remove.</param>
     /// <exception cref="ArgumentNullException">If the listener is <c>null</c>.</exception>
-    public void RemoveStateChangeListener(StateChangeListener listener)
-    {
-        if (listener == null)
-        {
-            throw new ArgumentNullException(nameof(listener));
-        }
-
-        InstrumentProfileConnectionStateListenerHandle listenerHandle;
-        lock (listenersLock)
-        {
-            if (!listeners.TryGetValue(listener, out var handles))
-            {
-                return;
-            }
-
-            listenerHandle = handles[0];
-            handle.RemoveStateChangeListener(listenerHandle);
-            handles.RemoveAt(0);
-            if (handles.Count == 0)
-            {
-                listeners.Remove(listener);
-            }
-        }
-
-        // Outside the lock: the release waits for the notifications of the listener in progress on other threads,
-        // and such a notification may wait for the lock.
-        listenerHandle.Dispose();
-    }
+    public void RemoveStateChangeListener(StateChangeListener listener) =>
+        listeners.Remove(listener);
 
     /// <summary>
     /// Synchronously waits for full first snapshot read with timeout.
@@ -273,28 +214,10 @@ public class InstrumentProfileConnection
     /// </summary>
     public void Close()
     {
-        // Outside the lock of the listeners: the close notifies the listeners under the lock of the connection, and
-        // a listener notified by the thread of the connection may wait for the lock of the listeners.
+        // Before the listeners are closed and outside their lock: the close notifies the listeners under the lock of
+        // the connection, and a listener notified by the thread of the connection may wait for the lock of the
+        // listeners.
         handle.Close();
-
-        List<InstrumentProfileConnectionStateListenerHandle> closed;
-        lock (listenersLock)
-        {
-            listenersClosed = true;
-            closed = new List<InstrumentProfileConnectionStateListenerHandle>();
-            foreach (var handles in listeners.Values)
-            {
-                closed.AddRange(handles);
-            }
-
-            listeners.Clear();
-        }
-
-        // The connection keeps its native listeners, but the released ones are not called anymore, and the state does
-        // not change after the close.
-        foreach (var listenerHandle in closed)
-        {
-            listenerHandle.Dispose();
-        }
+        listeners.Close();
     }
 }
