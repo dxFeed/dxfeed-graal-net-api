@@ -56,11 +56,12 @@ jobs:
         run: dotnet build -c Release --no-restore
 
       # The benchmarks are not in the solution and CI does not run them (shared runners are too noisy to compare
-      # numbers); building them keeps them compiling as the internals they use change.
+      # numbers); building them keeps them compiling as the internals they use change. They have no lock file (see their
+      # project file), so their restore is not in locked mode.
       - name: Build Benchmarks
         shell: bash
         run: |
-          dotnet restore tests/DxFeed.Graal.Net.Benchmarks --locked-mode
+          dotnet restore tests/DxFeed.Graal.Net.Benchmarks
           dotnet build tests/DxFeed.Graal.Net.Benchmarks -c Release --no-restore
 
       - name: Test Project

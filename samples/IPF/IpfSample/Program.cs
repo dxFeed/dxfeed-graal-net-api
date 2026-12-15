@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using DxFeed.Graal.Net.Api;
@@ -21,7 +22,7 @@ namespace DxFeed.Graal.Net.Samples;
 /// Use default DXFeed instance for that data feed address is defined by "dxfeed.system.properties" file.
 /// The properties file is copied to the build output directory from the project directory.
 /// </summary>
-internal abstract class Program
+internal abstract partial class Program
 {
     public static async Task Main(string[] args)
     {
@@ -60,7 +61,7 @@ internal abstract class Program
 
     private static List<string> GetSymbols(string filename, AuthToken? token)
     {
-        Console.WriteLine($"Reading instruments from {filename}");
+        Console.WriteLine($"Reading instruments from {HideUserInfo(filename)}");
         var profiles = new InstrumentProfileReader().ReadFromFile(filename, token);
         // This is just a sample, any arbitrary filtering may go here.
         var filter = (InstrumentProfile profile) =>
@@ -75,4 +76,13 @@ internal abstract class Program
 
         return result;
     }
+
+    // An IPF address may carry a user and a password ("https://user:password@host/profiles.ipf.zip"):
+    // prints the address with them hidden.
+    private static string HideUserInfo(string address) =>
+        UserInfoRegex().Replace(address, "$1****@");
+
+    // The user information goes from "://" to the last "@" before the path.
+    [GeneratedRegex(@"(://)[^/\[\]\s]+@")]
+    private static partial Regex UserInfoRegex();
 }

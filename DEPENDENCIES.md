@@ -51,8 +51,8 @@ the newest versions that do (Dependabot skips the others).
 The library, the Tools and the tests have a `packages.lock.json` (`RestorePackagesWithLockFile` in
 `Directory.Build.props`); CI restores with `--locked-mode`. A change of a package reference therefore comes with the
 changed lock files: run `dotnet restore` and commit them. The tests have the same target frameworks on every platform,
-so their lock file is the same everywhere. The samples and the isolate host of the tests have none (see their project
-files). A restore for one runtime (`dotnet publish -r`, as `publish.csx` does) writes its lock file under
+so their lock file is the same everywhere. The samples, the benchmarks and the isolate host of the tests have none
+(see their project files). A restore for one runtime (`dotnet publish -r`, as `publish.csx` does) writes its lock file under
 `artifacts/lock/` instead, so the committed ones stay as they are.
 
 ## Samples

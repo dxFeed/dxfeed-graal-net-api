@@ -11,10 +11,13 @@
     <IsPublishable>false</IsPublishable>
     <Optimize>true</Optimize>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- On Windows the SDK gives a .NET Framework executable a default RID (win-x86) and on other systems none, so
-         the restore graph, and packages.lock.json with it, would differ by system and the locked restore of CI would
-         fail; an explicit RID makes it the same everywhere, and 64-bit. -->
+    <!-- On Windows the SDK gives a .NET Framework executable a default RID (win-x86) and on other systems none; an
+         explicit RID makes the build the same everywhere, and 64-bit. -->
     <RuntimeIdentifier Condition=" '$(TargetFramework)' == 'net462' ">win-x64</RuntimeIdentifier>
+    <!-- No lock file: the benchmarks are not in the solution, so Dependabot does not see them, and a lock file here
+         would fall behind every update of the library's dependencies and fail the locked restore of CI. The lock file
+         of the library pins what it references; BenchmarkDotNet is pinned by its version below. -->
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
     <!-- CA1001: the benchmarks dispose their models in [GlobalCleanup], as BenchmarkDotNet expects. -->
     <NoWarn>$(NoWarn);CA1001</NoWarn>
   </PropertyGroup>
@@ -24,7 +27,7 @@
   </ItemGroup>
 
   <!-- The reference assemblies of .NET Framework from a package on every platform: the SDK adds this package by itself
-       only where no targeting pack is installed, which would make the lock file differ between machines. -->
+       only where no targeting pack is installed, so the build would otherwise differ between machines. -->
   <ItemGroup Condition=" $(TargetFramework.StartsWith('net4')) ">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all"/>
   </ItemGroup>

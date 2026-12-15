@@ -7,6 +7,7 @@
 using System.Collections.Concurrent;
 using DxFeed.Graal.Net.Ipf;
 using DxFeed.Graal.Net.Ipf.Live;
+using DxFeed.Graal.Net.Utils;
 using static DxFeed.Graal.Net.Ipf.Live.InstrumentProfileConnection;
 
 namespace DxFeed.Graal.Net.Tests.Ipf;
@@ -197,6 +198,47 @@ public class InstrumentProfileConnectionTest
         }
 
         Assert.That(states, Is.EqualTo(new[] { State.Connecting, State.Connected, State.Completed, State.Closed }));
+    }
+
+    [Test]
+    [NonParallelizable] // Swaps the listener of the logging facade.
+    public void ExceptionOfStateListenerIsLoggedWithoutItsMessage()
+    {
+        var entries = new ConcurrentQueue<LogEntry>();
+        var previous = Log.Listener;
+        Log.Listener = entries.Enqueue;
+        try
+        {
+            var connection = InstrumentProfileConnection.CreateConnection(TestIpf, new InstrumentProfileCollector());
+            connection.AddStateChangeListener((_, _) => throw new InvalidOperationException("listener failure"));
+            connection.Start();
+            Assert.That(connection.WaitUntilCompleted(CompletionTimeout), Is.True);
+            connection.Close();
+        }
+        finally
+        {
+            Log.Listener = previous;
+        }
+
+        var ours = entries
+            .Where(e => e.Message.StartsWith(
+                "Exception in user InstrumentProfileConnection.StateChangeListener",
+                StringComparison.Ordinal))
+            .ToList();
+        Assert.Multiple(() =>
+        {
+            // Connecting, Connected, Completed and Closed.
+            Assert.That(ours, Has.Count.EqualTo(4));
+            Assert.That(ours.Select(e => e.Level), Is.All.EqualTo(LoggingLevel.Error));
+            Assert.That(
+                ours.Select(e => e.ExceptionClassName),
+                Is.All.EqualTo(typeof(InvalidOperationException).FullName));
+            Assert.That(ours.Select(e => e.ExceptionStackTrace), Is.All.Not.Empty);
+            Assert.That(
+                ours.Select(e => e.Message + e.ExceptionStackTrace),
+                Is.All.Not.Contain("listener failure"),
+                "The message of the exception is not logged");
+        });
     }
 
     [Test]
