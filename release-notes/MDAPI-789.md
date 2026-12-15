@@ -2,7 +2,7 @@
   from a stream, and generations of the `InstrumentProfileCollector`, as in the Java API.
     * `InstrumentProfileConnection.GetState`, `AddStateChangeListener`, `RemoveStateChangeListener` and
       `WaitUntilCompleted`. A listener that throws does not stop the connection or the other listeners: the
-      exception is printed to the standard error (its type and stack trace). `Close` removes the listeners.
+      exception is logged by its type and stack trace. `Close` removes the listeners.
     * `InstrumentProfileReader.Read(Stream)` and `Read(Stream, address)` read profiles from a stream, plain, zip or
       gzip, detected by the content; the address names the origin of the data in messages about it.
     * `InstrumentProfileGeneration`, `InstrumentProfileCollector.UpdateInstrumentProfiles(profiles, generation)`
@@ -15,3 +15,4 @@
     * New sample `IpfWriteSample` writes profiles to a file and to a stream and reads them back. `IpfLiveSample`
       waits until the profiles are loaded, prints the profile type instead of the .NET class name, and keeps the
       latest version of a profile that is updated again.
+    * `IpfSample` and `OptionChainSample` hide the user and password of the IPF address they print.
