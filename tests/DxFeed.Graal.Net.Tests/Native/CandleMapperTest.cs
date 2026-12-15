@@ -83,16 +83,30 @@ public class CandleMapperTest
         }
     }
 
-    // Compared by the strings: Equals of a CandleSymbol of null throws.
     [Test]
     public void ReceivedCandleWithoutSymbolHasTheSymbolOfNull()
     {
         var candle = Receive(null);
         Assert.Multiple(() =>
         {
-            Assert.That(candle.CandleSymbol!.Symbol, Is.EqualTo(CandleSymbol.ValueOf(null).Symbol));
-            Assert.That(candle.EventSymbol, Is.EqualTo(CandleSymbol.ValueOf(null).ToString()));
+            Assert.That(candle.CandleSymbol, Is.EqualTo(CandleSymbol.ValueOf(null)));
+            Assert.That(candle.EventSymbol, Is.Null);
         });
+    }
+
+    // Not the string "null", which would come back as a candle of the symbol "null".
+    [Test]
+    public unsafe void CandleWithoutSymbolGoesToNativeWithoutSymbol()
+    {
+        var native = EventMapper.ToNative(new Candle(CandleSymbol.ValueOf(null)));
+        try
+        {
+            Assert.That(native->EventSymbol.NativeStringPtr, Is.EqualTo((nint)0));
+        }
+        finally
+        {
+            EventMapper.Release(native);
+        }
     }
 
     [Test]
