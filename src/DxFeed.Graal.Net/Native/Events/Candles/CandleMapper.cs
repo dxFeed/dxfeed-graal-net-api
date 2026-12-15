@@ -60,7 +60,9 @@ internal sealed class CandleMapper<TCandle> : EventTypeMapper<TCandle, CandleNat
 
     private static unsafe TCandle Fill(CandleNative* eventType, TCandle candle)
     {
-        AssignEventType((EventTypeNative*)eventType, candle);
+        // Not AssignEventType: the setter of EventSymbol parses the candle symbol anew for every event.
+        candle.CandleSymbol = CandleSymbolCache.Get(eventType->EventType.EventSymbol);
+        candle.EventTime = eventType->EventType.EventTime;
         candle.EventFlags = eventType->EventFlags;
         candle.Index = eventType->Index;
         candle.Count = eventType->Count;

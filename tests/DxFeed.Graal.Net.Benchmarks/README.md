@@ -26,6 +26,8 @@ frameworks of `Directory.Build.props` of the repository and fail to restore.
   them (`Quote`, `TimeAndSale`, `Order`, `Candle`, `Greeks`); time and allocations per event.
 - `EventMapperToNativeBenchmark`: a batch of 1 000 managed events mapped to native ones and released, as a publisher
   sends them.
+- `CandleSymbolsFromNativeBenchmark`: a batch of 10 000 native candles whose symbols take turns (1, 100 and 10 000
+  symbols, the last more than the library keeps parsed), as a subscription to several candle symbols receives them.
 - `Utf8DecodeBenchmark`, `Utf8EncodeBenchmark`: a string of 4, 16, 64 and 1 000 UTF-8 bytes, ASCII or multibyte,
   decoded from native memory or encoded into it.
 
