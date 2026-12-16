@@ -101,7 +101,8 @@ public class CandleSymbol
         new(symbol, attributes);
 
     /// <summary>
-    /// Determines whether the specified object is equal to the current object.
+    /// Determines whether the specified object is equal to the current object: a candle symbol with the same
+    /// <see cref="Symbol"/>. Two candle symbols of a <c>null</c> symbol are equal.
     /// </summary>
     /// <param name="obj">The object to compare with the current object.</param>
     /// <returns><c>true</c> if the specified object is equal to the current object; otherwise, <c>false</c>.</returns>
@@ -112,15 +113,15 @@ public class CandleSymbol
             return true;
         }
 
-        return obj is CandleSymbol candleSymbol && Symbol!.Equals(candleSymbol.Symbol, StringComparison.Ordinal);
+        return obj is CandleSymbol candleSymbol && string.Equals(Symbol, candleSymbol.Symbol, StringComparison.Ordinal);
     }
 
     /// <summary>
-    /// Returns a hash code value for this symbol.
+    /// Returns a hash code value for this symbol; <c>0</c> for a <c>null</c> symbol.
     /// </summary>
     /// <returns>A hash code value for this symbol.</returns>
     public override int GetHashCode() =>
-        Symbol!.GetHashCode();
+        Symbol?.GetHashCode() ?? 0;
 
     /// <summary>
     /// Returns string representation of this symbol.

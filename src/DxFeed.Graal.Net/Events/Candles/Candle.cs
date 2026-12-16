@@ -51,7 +51,8 @@ public class Candle : ITimeSeriesEvent, ILastingEvent
     /// <inheritdoc/>
     public string? EventSymbol
     {
-        get => CandleSymbol?.ToString();
+        // Not ToString, which gives the string "null" for a null symbol.
+        get => CandleSymbol?.Symbol;
         set => CandleSymbol = CandleSymbol.ValueOf(value);
     }
 
