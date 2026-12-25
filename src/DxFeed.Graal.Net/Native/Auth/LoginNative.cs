@@ -97,8 +97,8 @@ internal interface ILoginNative
 }
 
 /// <summary>
-/// The native login handler functions of the Graal Native SDK 3.20.0 (experimental functions of
-/// <c>dxfg_v4_endpoint.h</c>), and the gate that calls them only on a library they match.
+/// The native login handler functions of <c>dxfg_v4_endpoint.h</c> (experimental in the Graal Native SDK 3.20.0, stable
+/// since 3.21.0), and the gate that calls them only on a library they match.
 /// </summary>
 internal sealed class LoginNative : ILoginNative
 {
@@ -117,7 +117,8 @@ internal sealed class LoginNative : ILoginNative
     public static LoginNative Default { get; } = new();
 
     /// <summary>
-    /// Throws when the experimental functions of the library do not match this API. The library defines no feature
+    /// Throws when the experimental functions of the library do not match this API: the login handler functions are
+    /// among them in SDK 3.20.0, which this API still works with. The library defines no feature
     /// name for the login handlers, so the gate checks the advanced revision; <see cref="NewHandler"/> turns a missing
     /// function into the same exception.
     /// </summary>

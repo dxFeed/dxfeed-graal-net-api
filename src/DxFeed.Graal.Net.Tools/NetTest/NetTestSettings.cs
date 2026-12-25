@@ -261,7 +261,7 @@ public sealed record NetTestSettings
 
     /// <summary>
     /// Gets the value of <c>dxscheme.nanoTime</c> for the endpoint builders: the last <c>-D</c> value, or
-    /// <c>true</c>. The system property alone does not reach the endpoints of the stream roles.
+    /// <c>true</c>. Before SDK 3.21.0 the system property alone does not reach the endpoints of the stream roles.
     /// </summary>
     public string NanoTime
     {
