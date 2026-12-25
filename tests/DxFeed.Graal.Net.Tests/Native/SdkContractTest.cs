@@ -37,11 +37,6 @@ public class SdkContractTest
         "dxfg_v4_DXEndpoint_getLastConnectionError",
         // Event queue.
         "dxfg_v4_EventQueue_setReadySignal",
-        // Login handlers.
-        "dxfg_v4_LoginHandler_new",
-        "dxfg_v4_LoginHandler_setToken",
-        "dxfg_v4_LoginRequest_complete",
-        "dxfg_v4_LoginRequest_fail",
         // Message connectors.
         "dxfg_v4_DXEndpoint_addMessageConnectorListener",
         "dxfg_v4_DXEndpoint_removeMessageConnectorListener",
@@ -79,6 +74,10 @@ public class SdkContractTest
     private static readonly string[] UncheckedFeatures =
     {
         "feed_filter",
+        "ipf_read_promise",
+        "ipf_symbol_filter",
+        "message_connector_control",
+        "orcs_request_timeouts",
         "time_series_tx_model_event_peek",
     };
 

@@ -133,8 +133,23 @@ public sealed class TapeWriter : IDisposable
     /// <item><c>opt</c>: <c>hs</c> (the default: the event flags are written) or empty.</item>
     /// </list>
     /// <para>
-    /// Another option or value, a compressed file (<c>.gz</c>, <c>.zip</c>), the <c>~</c> marker of split tapes and a
-    /// file that cannot be created are errors.
+    /// Since the Graal Native SDK 3.21.0 the writer also takes these options of QD:
+    /// </para>
+    /// <list type="bullet">
+    /// <item><c>compression</c>: <c>none</c>, <c>gzip</c> or <c>zip</c>; without it a file name that ends in
+    /// <c>.gz</c> or <c>.zip</c> compresses the tape;</item>
+    /// <item><c>time</c>: <c>long</c> or <c>text</c> (the times go to a <c>.time</c> file next to the tape);</item>
+    /// <item><c>saveAs</c>: <c>ticker_data</c>, <c>stream_data</c>, <c>history_data</c> or another message type of
+    /// QD;</item>
+    /// <item><c>format</c>: <c>csv</c> or <c>blob:&lt;record&gt;:&lt;symbol&gt;</c>;</item>
+    /// <item><c>split</c>, with the <c>~</c> marker in the name of the file, <c>storageTime</c>, <c>storageSize</c>
+    /// (these two delete the oldest files of the split tape) and <c>tmpDir</c>;</item>
+    /// <item><c>dxscheme.bat</c>: <c>seconds</c> or <c>millis</c>; with <c>millis</c> the fields <c>BidTime</c> and
+    /// <c>AskTime</c> are set with <see cref="SetLong"/>, whatever <see cref="TapeRecord.Fields"/> says.</item>
+    /// </list>
+    /// <para>
+    /// Another option or value, and a file that cannot be created, are errors. A split tape creates its files later, so
+    /// such an error of a file comes from a later call or from <see cref="Close"/>.
     /// </para>
     /// </summary>
     /// <param name="address">The address of the tape.</param>

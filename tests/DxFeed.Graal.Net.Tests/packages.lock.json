@@ -79,8 +79,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -385,7 +385,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -472,8 +472,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -778,7 +778,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -839,8 +839,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -1045,7 +1045,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -1113,8 +1113,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -1249,7 +1249,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -1312,8 +1312,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -1524,7 +1524,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -1580,8 +1580,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -1792,7 +1792,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",
@@ -1848,8 +1848,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.0",
+        "contentHash": "9fK6eiUnOxJmy6LG10O35bwnZXAftopmx/85UNkqcSApWFp5uMFGaGEv2XpyMbfNT32kJaFwZETnzWf9iC5HLg=="
       },
       "Microsoft.ApplicationInsights": {
         "type": "Transitive",
@@ -2060,7 +2060,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.0, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",

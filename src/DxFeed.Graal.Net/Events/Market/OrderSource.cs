@@ -446,6 +446,34 @@ public class OrderSource : IndexedEventSource
     public static readonly OrderSource neo = new("neo", PubOrder);
 
     /// <summary>
+    /// TMX Toronto Stock Exchange (TSX) book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource TSX = new("TSX", PubOrder | FullOrderBook);
+
+    /// <summary>
+    /// TMX Toronto Stock Exchange (TSX) book. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource tsx = new("tsx", PubOrder);
+
+    /// <summary>
+    /// TMX TSX Venture Exchange (TSXV) book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource TSXV = new("TSXV", PubOrder | FullOrderBook);
+
+    /// <summary>
+    /// TMX TSX Venture Exchange (TSXV) book. Record for price level book.
+    /// <see cref="Order"/> events are <see cref="IsPublishable"/> on this
+    /// source and the corresponding subscription can be observed via <see cref="DXPublisher"/>.
+    /// </summary>
+    public static readonly OrderSource tsxv = new("tsxv", PubOrder);
+
+    /// <summary>
     /// The binary flags representing <see cref="Order"/>.
     /// </summary>
     private const int PubOrder = 0x0001;

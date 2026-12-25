@@ -12,7 +12,7 @@ and [dxFeed Java API](https://docs.dxfeed.com/dxfeed/api/overview-summary.html) 
 :information_source: If you already use [dxFeed .NET API](https://github.com/dxFeed/dxfeed-net-api), please see
 the [Overview](#overview) section.<br>
 
-[![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.20.0-yellow)](https://www.nuget.org/packages/DxFeed.Graal.Native/3.20.0)
+[![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.21.0-yellow)](https://www.nuget.org/packages/DxFeed.Graal.Native/3.21.0)
 ![Build](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/build.yml/badge.svg)
 ![CodeQL](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/codeql.yml/badge.svg)
 ![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20osx--x64%20%7C%20osx--arm64-lightgrey)
