@@ -1,4 +1,4 @@
-* **\[MDAPI-824]\[.NET]** The API is built on Graal Native SDK 3.21.0 with QDS 3.360.
+* **\[MDAPI-824]\[.NET]** The API is built on Graal Native SDK 3.21.1 with QDS 3.360.
     * New order sources `OrderSource.TSX`, `tsx`, `TSXV` and `tsxv` of the Toronto Stock Exchange and the TSX Venture
       Exchange. `Order` events are publishable on all four; `TSX` and `TSXV` have a full order book.
     * **Behavior change:** endpoints with the roles `StreamFeed`, `StreamPublisher` and `LocalHub` now take the
