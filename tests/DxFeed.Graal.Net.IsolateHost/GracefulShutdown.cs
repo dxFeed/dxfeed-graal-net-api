@@ -8,6 +8,7 @@ using System.Diagnostics;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Market;
+using DxFeed.Graal.Net.Native.ErrorHandling;
 
 namespace DxFeed.Graal.Net.IsolateHost;
 
@@ -21,7 +22,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// (before and after),
 /// <c>endpointState</c>, <c>closedNotifications</c> (the listener calls for the closing of the endpoint, which the
 /// shutdown closes after it has stopped the listeners),
-/// <c>pollEnded</c> and <c>pollResult</c>, <c>secondCallMs</c>, <c>pollAfterShutdown</c> of a queue created afterwards
+/// <c>pollEnded</c> and <c>pollResult</c>, <c>pendingRequest</c> and <c>laterRequest</c> (the exceptions of the requests
+/// made before and after the shutdown), <c>secondCallMs</c>, <c>pollAfterShutdown</c> of a queue created afterwards
 /// and <c>closeAll</c>. The exit code is 0 when everything is as expected, 7 otherwise.
 /// </summary>
 internal static class GracefulShutdown
@@ -87,15 +89,22 @@ internal static class GracefulShutdown
         };
         poller.Start();
 
+        var pendingRequest = endpoint.GetFeed().GetLastEventAsync<Quote>("PENDING");
         endpoint.Connect("127.0.0.1:1");
         var listenerCalledInTime = listenerCalled.Wait(Timeout);
         var isShutdownBefore = SdkShutdown.IsShutdown;
 
         Volatile.Write(ref shutdownStarted, 1);
         var heldShutdownInTime = SdkShutdown.Shutdown(TimeSpan.FromSeconds(1));
+
+        // The listener is still in the call: it could be waiting for the task.
+        var pendingRequestResult = pendingRequest.IsCompleted ? Outcome(pendingRequest) : "pending";
         listenerReleased.Set();
         var shutdownInTime = SdkShutdown.Shutdown(Timeout);
         var pollEnded = poller.Join(Timeout);
+
+        using var laterEndpoint = DXEndpoint.Create(DXEndpoint.Role.Feed);
+        var laterRequestResult = Outcome(laterEndpoint.GetFeed().GetLastEventAsync<Quote>("LATER"));
 
         var stopwatch = Stopwatch.StartNew();
         SdkShutdown.Shutdown();
@@ -117,6 +126,8 @@ internal static class GracefulShutdown
         Console.WriteLine($"closedNotifications={Volatile.Read(ref closedNotifications)}");
         Console.WriteLine($"pollEnded={pollEnded}");
         Console.WriteLine($"pollResult={(pollResult == null ? "null" : "events")}");
+        Console.WriteLine($"pendingRequest={pendingRequestResult}");
+        Console.WriteLine($"laterRequest={laterRequestResult}");
         Console.WriteLine($"secondCallMs={secondCallMs}");
         Console.WriteLine($"pollAfterShutdown={pollAfterShutdown}");
         Console.WriteLine("closeAll=returned");
@@ -131,8 +142,22 @@ internal static class GracefulShutdown
                        && Volatile.Read(ref closedNotifications) == 0
                        && pollEnded
                        && pollResult == null
+                       && pendingRequestResult == nameof(JavaException)
+                       && laterRequestResult == nameof(JavaException)
                        && secondCallMs < SecondCallLimitMs
                        && pollAfterShutdown == "null";
         return expected ? 0 : Unexpected;
+    }
+
+    private static string Outcome(Task task)
+    {
+        try
+        {
+            return task.Wait(Timeout) ? "completed" : "pending";
+        }
+        catch (AggregateException e)
+        {
+            return e.InnerException!.GetType().Name;
+        }
     }
 }

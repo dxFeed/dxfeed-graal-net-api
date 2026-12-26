@@ -549,7 +549,7 @@ if (!SdkShutdown.Shutdown(TimeSpan.FromSeconds(30)))
 ```
 
 - After `Shutdown()` returns, no listener is called and no call of a listener is in progress, and every poll of an
-  `EventQueue` returns `null` at once, so the polling threads end. The tasks of `DXFeed` requests still complete.
+  `EventQueue` returns `null` at once, so the polling threads end.
 - The shutdown cannot be undone: listeners added afterwards are never called, event queues created afterwards are
   closed from the start, endpoints created afterwards are not closed by it. A second call closes what was created since
   the first one.
@@ -559,8 +559,25 @@ if (!SdkShutdown.Shutdown(TimeSpan.FromSeconds(30)))
   and do not call it from a handler of `AppDomain.ProcessExit`.
 - When the timeout expires, the shutdown keeps running on its own thread: a listener may still be in a call, so keep the
   state it uses; the process may exit.
+- At the start of the shutdown the tasks of `DXFeed` requests that are not complete fail with a `JavaException`; so do
+  the requests made after the shutdown, unless their result is available at once.
 - `SdkShutdown.CloseAllAndAwaitTermination()` closes all the endpoints and connections and waits for them without
   stopping the listeners.
+
+#### Application domains of .NET Framework
+
+An application domain that uses the API can be unloaded while the process lives on, as IIS and test runners do. Each
+domain has its own instance of the native library state, with its own endpoints, listeners and logging listener, so the
+domains do not affect each other, and a new domain can use the API after another one is unloaded.
+
+- When a domain other than the default one is unloaded, the library calls `SdkShutdown.Shutdown()` for that domain: its
+  listeners stop and its endpoints and connections are closed. Nothing calls into the unloaded domain.
+- The unload waits for the listener calls in progress and for the endpoints without a limit. Do not unload a domain from
+  a listener, and do not block in a listener. To bound the wait, call `SdkShutdown.Shutdown(timeout)` first and unload
+  the domain only if it returns `true`.
+- The memory of that state is not freed until the process exits, so an application that unloads domains often grows.
+- `DxFeed.Graal.Native.Oracle.G1` allows one domain per process: it ends the process when a second one starts to use
+  the API.
 
 ## Tools
 

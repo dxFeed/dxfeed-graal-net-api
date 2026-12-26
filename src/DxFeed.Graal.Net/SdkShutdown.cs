@@ -12,6 +12,8 @@ using System.Threading;
 using DxFeed.Graal.Net.Native;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 using DxFeed.Graal.Net.Native.Graal;
+using DxFeed.Graal.Net.Native.Promise;
+using DxFeed.Graal.Net.Utils;
 
 namespace DxFeed.Graal.Net;
 
@@ -32,9 +34,20 @@ namespace DxFeed.Graal.Net;
 /// Dispose the remaining objects (endpoints, subscriptions, models, event queues) as usual: they stay valid.
 /// </description></item>
 /// <item><description>
-/// Exit the process. The isolate of the native library is never torn down: it is a singleton of the process.
+/// Exit the process. The isolate of the native library is never torn down: it is a singleton of the process (on
+/// .NET Framework, of the application domain).
 /// </description></item>
 /// </list>
+/// <para>
+/// On .NET Framework an application domain that uses the API may be unloaded while the process lives on. Every domain
+/// has an isolate of its own, with its own endpoints, listeners and logging listener. When a domain other than the
+/// default one is unloaded, the library calls <see cref="Shutdown()"/> for the isolate of that domain, so that no
+/// callback runs into the unloaded domain; the other domains are not affected, and a new domain can use the API. The
+/// unload waits for the shutdown without a limit, so do not unload a domain from a listener, and do not block in one.
+/// The isolate itself stays in the memory until the process exits. To bound the wait, call
+/// <see cref="Shutdown(TimeSpan)"/> first and unload the domain only if it returns <c>true</c>: after <c>false</c> the
+/// unload waits for the shutdown that is still running.
+/// </para>
 /// <para>
 /// Call the methods of this class in a normal context of the application: not from a listener or another callback of
 /// the library (the call may wait for that callback forever), not while holding a lock that a listener may take, and
@@ -91,8 +104,9 @@ public static class SdkShutdown
     /// returns at once when there is nothing to close.
     /// </para>
     /// <para>
-    /// The handlers of promises (such as the tasks of <see cref="Api.DXFeed"/> requests) are not listeners: a promise
-    /// that completes after the call still completes its task.
+    /// The requests that are not complete yet (the tasks of <see cref="Api.DXFeed"/> requests) are cancelled first:
+    /// their tasks fail with a <see cref="JavaException"/>, so a listener that waits for such a task does not hold the
+    /// shutdown. So do the requests made afterwards, unless their result is available at once.
     /// </para>
     /// </remarks>
     /// <exception cref="InvalidOperationException">If the call is made from a thread of the native library, where that
@@ -226,9 +240,44 @@ public static class SdkShutdown
         }
     }
 
+    /// <summary>
+    /// Shuts the native library down when the current application domain is unloaded: a callback into an unloaded
+    /// domain fails the process. The isolate belongs to this domain, so the others are not affected.
+    /// Does nothing for the default domain, which is never unloaded: the only one of .NET Core and .NET.
+    /// </summary>
+    internal static void ShutdownOnDomainUnload()
+    {
+        var domain = AppDomain.CurrentDomain;
+        if (!domain.IsDefaultAppDomain())
+        {
+            domain.DomainUnload += OnDomainUnload;
+        }
+    }
+
+    private static void OnDomainUnload(object? sender, EventArgs args)
+    {
+        try
+        {
+            NativeCall.Wait();
+            try
+            {
+                CallShutdown();
+            }
+            finally
+            {
+                NativeCall.Release();
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error("Exception when the native library is shut down on the unload of the application domain", e);
+        }
+    }
+
     private static void CallShutdown()
     {
         _isShutdown = true;
+        PromiseNative.StopAndCompletePending(Isolate.CurrentThread);
         try
         {
             Call(Import.Shutdown);

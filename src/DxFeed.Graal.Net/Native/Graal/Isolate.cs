@@ -191,6 +191,7 @@ internal sealed class Isolate
             try
             {
                 _instance = CreateIsolate(_arguments);
+                SdkShutdown.ShutdownOnDomainUnload();
                 return _instance;
             }
             catch (Exception e)

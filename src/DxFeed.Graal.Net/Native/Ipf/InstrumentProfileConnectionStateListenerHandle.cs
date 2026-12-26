@@ -21,7 +21,7 @@ namespace DxFeed.Graal.Net.Native.Ipf;
 /// listener: it is not called afterwards, and the release waits for its calls in progress on other threads.
 /// </summary>
 [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by marshaler")]
-internal sealed class InstrumentProfileConnectionStateListenerHandle : JavaHandle
+internal sealed class InstrumentProfileConnectionStateListenerHandle : ListenerHandle
 {
     private static readonly OnStateChangesDelegateType OnStateChangesDelegate = OnStateChanges;
 
@@ -29,7 +29,7 @@ internal sealed class InstrumentProfileConnectionStateListenerHandle : JavaHandl
     private delegate void OnStateChangesDelegateType(nint thread, State oldState, State newState, GCHandle netHandle);
 
     public static InstrumentProfileConnectionStateListenerHandle Create(StateChangeListener listener) =>
-        CreateAndRegisterFinalize(
+        Create(
             listener,
             handle => SafeCall(Import.New(CurrentThread, OnStateChangesDelegate, handle, out var result), result));
 

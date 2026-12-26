@@ -15,7 +15,7 @@ using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 namespace DxFeed.Graal.Net.Native.Endpoint;
 
 [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by marshaler")]
-internal sealed class StateChangeListenerHandle : JavaHandle
+internal sealed class StateChangeListenerHandle : ListenerHandle
 {
     private static readonly Delegate OnStateChangesDelegate = new OnStateChangesDelegateType(OnStateChanges);
 
@@ -23,7 +23,7 @@ internal sealed class StateChangeListenerHandle : JavaHandle
     private delegate void OnStateChangesDelegateType(IntPtr thread, State oldState, State newState, GCHandle handle);
 
     public static StateChangeListenerHandle Create(StateChangeListener listener) =>
-        CreateAndRegisterFinalize(listener, handle =>
+        Create(listener, handle =>
             SafeCall(Import.New(CurrentThread, OnStateChangesDelegate, handle, out var javaListener), javaListener));
 
     private static void OnStateChanges(IntPtr thread, State oldState, State newState, GCHandle handle)

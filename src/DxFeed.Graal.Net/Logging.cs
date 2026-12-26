@@ -73,8 +73,8 @@ public static class Logging
     /// then on the native library writes nothing to the console or to the log files, and the library writes nothing
     /// to <see cref="Console.Error"/>.
     /// <para>
-    /// The listener is set once per process and cannot be removed or replaced: the native library allows one
-    /// listener. Set it before the first use of the API, so that the messages of the start reach it too. The level of
+    /// The listener is set once per process (on .NET Framework, per application domain) and cannot be removed or
+    /// replaced: the native library allows one listener. Set it before the first use of the API, so that the messages of the start reach it too. The level of
     /// the messages is that of the system property <c>log.level</c> (<c>INFO</c> by default) until
     /// <see cref="SetLevel"/> is called.
     /// </para>

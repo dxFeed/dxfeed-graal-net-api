@@ -18,8 +18,8 @@ using DxFeed.Graal.Net.Utils;
 namespace DxFeed.Graal.Net.Native.Promise;
 
 /// <summary>
-/// Turns native promises of the feed requests into tasks, completed by <c>dxfg_v4_Promise_whenDone</c> handlers
-/// instead of polling.
+/// Turns native promises of the feed requests into tasks, completed by promise handlers
+/// (<see cref="PromiseNative.WhenDone"/>) instead of polling.
 /// <br/>
 /// The awaiter owns the native promises it is given: a single promise handle, or a list of promises
 /// (<c>dxfg_promise_list</c>) whose release also releases every promise in it. The SDK requires a promise pointer to

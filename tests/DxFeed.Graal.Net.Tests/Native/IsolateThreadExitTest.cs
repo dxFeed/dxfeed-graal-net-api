@@ -12,8 +12,9 @@ namespace DxFeed.Graal.Net.Tests.Native;
 
 /// <summary>
 /// The detach of threads on exit in scenarios that need a process of their own: the thread that creates the isolate,
-/// and a thread that exits after the application domain of the API is unloaded (.NET Framework). They run in
-/// DxFeed.Graal.Net.IsolateHost, built for the same framework as the tests.
+/// and a thread that exits after the application domain of the API is unloaded (.NET Framework). The unload of a domain
+/// whose endpoints, listeners and requests are still active is here too. They run in DxFeed.Graal.Net.IsolateHost, built
+/// for the same framework as the tests.
 /// </summary>
 [TestFixture]
 public class IsolateThreadExitTest
@@ -50,6 +51,32 @@ public class IsolateThreadExitTest
         Assert.Multiple(() =>
         {
             Assert.That(stdout, Does.Contain("threadExitedAfterUnload=True"), output);
+            Assert.That(exitCode, Is.EqualTo(0), output);
+            Assert.That(stderr, Does.Not.Contain("AppDomainUnloadedException"), output);
+        });
+    }
+
+    [Test]
+    public void TheUnloadOfADomainWithActiveCallbacksStopsThemAndLeavesTheOtherDomainsAlone()
+    {
+        if (!IsNetFramework)
+        {
+            Assert.Ignore("Only .NET Framework has application domains to unload.");
+        }
+
+        var (exitCode, stdout, stderr) = RunHost("--appdomain-unload-callbacks");
+        var output = $"exit code {exitCode}\nstdout:\n{stdout}\nstderr:\n{stderr}";
+        Assert.Multiple(() =>
+        {
+            foreach (var key in new[]
+                     {
+                         "otherDomainReceivesBefore", "callbacksBeforeUnload", "unloaded", "survived",
+                         "otherDomainReceives", "newDomainReceives", "callbacksOfNewDomain", "secondUnloaded",
+                     })
+            {
+                Assert.That(stdout, Does.Contain(key + "=True"), output);
+            }
+
             Assert.That(exitCode, Is.EqualTo(0), output);
             Assert.That(stderr, Does.Not.Contain("AppDomainUnloadedException"), output);
         });
