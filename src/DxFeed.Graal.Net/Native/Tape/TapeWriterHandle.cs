@@ -9,7 +9,7 @@ using DxFeed.Graal.Net.Native.Interop;
 namespace DxFeed.Graal.Net.Native.Tape;
 
 /// <summary>
-/// The handle of a tape writer (<c>dxfg_v4_tape_writer_t</c>), released with <c>dxfg_v4_tape_writer_release</c> when
+/// The handle of a tape writer (<c>dxfg_v4_qtp_writer_t</c>), released with <c>dxfg_v4_qtp_writer_release</c> when
 /// it is disposed or collected. The release closes a writer that is still open and loses the error of that close.
 /// The release takes no isolate thread, so a finalizer may run it.
 /// </summary>

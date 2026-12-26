@@ -8,7 +8,7 @@ namespace DxFeed.Graal.Net.Tape;
 
 /// <summary>
 /// The kind of an error of the tape writer (<see cref="TapeException.Code"/>). The values from 1 are the codes of the
-/// Graal Native SDK (<c>DXFG_V4_TAPE_ERROR_</c>); another code that the library reports is cast to this type as it is.
+/// Graal Native SDK (<c>DXFG_V4_QTP_ERROR_</c>); another code that the library reports is cast to this type as it is.
 /// </summary>
 public enum TapeErrorCode
 {
