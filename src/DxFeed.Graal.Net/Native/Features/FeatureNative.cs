@@ -65,8 +65,8 @@ internal sealed class FeatureNative
     public const string EventQueueReadySignal = "event_queue_ready_signal";
 
     /// <summary>
-    /// The tape writer (<c>dxfg_v4_tape_writer_open</c> and the other functions of <c>dxfg_v4_tape.h</c>), since SDK
-    /// 3.20.0. The functions of this feature are experimental.
+    /// The tape writer (<c>dxfg_v4_qtp_writer_open</c> and the other functions of <c>dxfg_v4_qtp_writer.h</c>). SDK
+    /// 3.20.0 reports this feature too, but these functions are there only since 3.21.0. They are experimental.
     /// </summary>
     public const string TapeWriter = "tape_writer";
 
@@ -178,9 +178,7 @@ internal sealed class FeatureNative
     {
         if (!IsSupported(name))
         {
-            throw new NotSupportedException(
-                $"The Graal Native SDK library does not support the feature \"{name}\": " +
-                $"version {sinceVersion} or later is needed.");
+            throw NotSupported(name, sinceVersion);
         }
     }
 
@@ -213,6 +211,16 @@ internal sealed class FeatureNative
                 $"the API needs revision {AdvancedRevision}.");
         }
     }
+
+    /// <summary>
+    /// Creates the exception of a library that does not support the feature.
+    /// </summary>
+    /// <param name="name">The name of the feature, such as <see cref="RuntimeStatistics"/>.</param>
+    /// <param name="sinceVersion">The first version of the Graal Native SDK that supports the feature.</param>
+    /// <returns>The exception.</returns>
+    internal static NotSupportedException NotSupported(string name, string sinceVersion) =>
+        new($"The Graal Native SDK library does not support the feature \"{name}\": " +
+            $"version {sinceVersion} or later is needed.");
 
     private static int GetAdvancedRevisionOfLibrary()
     {

@@ -44,7 +44,7 @@ namespace DxFeed.Graal.Net.Tape;
 /// <see cref="Dispose"/> closes an open writer too, but loses the error of that close.
 /// </para>
 /// <para>
-/// The tape writer of the Graal Native SDK is experimental: it needs the version 3.20.0 or later of the library with
+/// The tape writer of the Graal Native SDK is experimental: it needs the version 3.21.0 or later of the library with
 /// the advanced revision of this API, and it may change in a later version.
 /// </para>
 /// </summary>
@@ -80,7 +80,7 @@ public sealed class TapeWriter : IDisposable
         _handle = handle;
 
     /// <summary>
-    /// Gets a value indicating whether the native library has the tape writer for this API: the Graal Native SDK 3.20.0
+    /// Gets a value indicating whether the native library has the tape writer for this API: the Graal Native SDK 3.21.0
     /// or later with the advanced revision of this API.
     /// <para>
     /// The check creates the isolate if the API has not created it yet.
@@ -133,7 +133,7 @@ public sealed class TapeWriter : IDisposable
     /// <item><c>opt</c>: <c>hs</c> (the default: the event flags are written) or empty.</item>
     /// </list>
     /// <para>
-    /// Since the Graal Native SDK 3.21.0 the writer also takes these options of QD:
+    /// It also takes these options of QD:
     /// </para>
     /// <list type="bullet">
     /// <item><c>compression</c>: <c>none</c>, <c>gzip</c> or <c>zip</c>; without it a file name that ends in
@@ -150,6 +150,12 @@ public sealed class TapeWriter : IDisposable
     /// <para>
     /// Another option or value, and a file that cannot be created, are errors. A split tape creates its files later, so
     /// such an error of a file comes from a later call or from <see cref="Close"/>.
+    /// </para>
+    /// <para>
+    /// Open files only. The native library also takes the network addresses <c>host:port</c> and <c>:port</c>, but
+    /// this class does not support them: it does not tell the state of the connection, and the records that the
+    /// connection drops are lost without an error. A file whose name looks like such an address, as
+    /// <c>quotes:2026</c>, needs the prefix: <c>tape:quotes:2026</c>.
     /// </para>
     /// </summary>
     /// <param name="address">The address of the tape.</param>

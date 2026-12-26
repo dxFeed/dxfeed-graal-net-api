@@ -43,29 +43,29 @@ public class SdkContractTest
         "dxfg_v4_MessageConnectorListener_new",
         "dxfg_v4_MessageConnector_getLastError",
         // Tape writer.
-        "dxfg_v4_tape_find_record",
-        "dxfg_v4_tape_get_field_count",
-        "dxfg_v4_tape_get_field_name",
-        "dxfg_v4_tape_get_field_serial_type",
-        "dxfg_v4_tape_get_qd_version",
-        "dxfg_v4_tape_get_record_count",
-        "dxfg_v4_tape_get_record_name",
-        "dxfg_v4_tape_is_available",
-        "dxfg_v4_tape_writer_begin_record",
-        "dxfg_v4_tape_writer_close",
-        "dxfg_v4_tape_writer_end_batch",
-        "dxfg_v4_tape_writer_end_record",
-        "dxfg_v4_tape_writer_find_field",
-        "dxfg_v4_tape_writer_find_fields",
-        "dxfg_v4_tape_writer_get_error",
-        "dxfg_v4_tape_writer_open",
-        "dxfg_v4_tape_writer_release",
-        "dxfg_v4_tape_writer_set_double",
-        "dxfg_v4_tape_writer_set_int",
-        "dxfg_v4_tape_writer_set_long",
-        "dxfg_v4_tape_writer_set_string",
-        "dxfg_v4_tape_writer_set_wide_decimal",
-        "dxfg_v4_tape_writer_write_batch",
+        "dxfg_v4_qtp_find_record",
+        "dxfg_v4_qtp_get_field_count",
+        "dxfg_v4_qtp_get_field_name",
+        "dxfg_v4_qtp_get_field_serial_type",
+        "dxfg_v4_qtp_get_qd_version",
+        "dxfg_v4_qtp_get_record_count",
+        "dxfg_v4_qtp_get_record_name",
+        "dxfg_v4_qtp_is_available",
+        "dxfg_v4_qtp_writer_begin_record",
+        "dxfg_v4_qtp_writer_close",
+        "dxfg_v4_qtp_writer_end_batch",
+        "dxfg_v4_qtp_writer_end_record",
+        "dxfg_v4_qtp_writer_find_field",
+        "dxfg_v4_qtp_writer_find_fields",
+        "dxfg_v4_qtp_writer_get_error",
+        "dxfg_v4_qtp_writer_open",
+        "dxfg_v4_qtp_writer_release",
+        "dxfg_v4_qtp_writer_set_double",
+        "dxfg_v4_qtp_writer_set_int",
+        "dxfg_v4_qtp_writer_set_long",
+        "dxfg_v4_qtp_writer_set_string",
+        "dxfg_v4_qtp_writer_set_wide_decimal",
+        "dxfg_v4_qtp_writer_write_batch",
     };
 
     /// <summary>
@@ -234,6 +234,17 @@ public class SdkContractTest
 
         Assert.That(imported, Is.EqualTo(ImportedExperimental.OrderBy(entryPoint => entryPoint, StringComparer.Ordinal)),
             "An import of the experimental tier needs a decision on its gate (FeatureNative.RequireExperimental)");
+    }
+
+    [Test]
+    public void NoImportIsADeprecatedTapeFunction()
+    {
+        var tape = NativeImports.FromSdk
+            .Select(NativeImports.EntryPoint)
+            .Where(entryPoint => entryPoint.StartsWith("dxfg_v4_tape_", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.That(tape, Is.Empty, "The SDK removes the dxfg_v4_tape_ functions: use their dxfg_v4_qtp_ twins");
     }
 
     [Test]
