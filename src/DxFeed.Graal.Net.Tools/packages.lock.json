@@ -16,8 +16,8 @@
       },
       "DxFeed.Graal.Native": {
         "type": "Transitive",
-        "resolved": "3.20.0",
-        "contentHash": "WVJ9DVhfoDfWBmNT5hdEwWIyWwA44CzOvIJ/YmrLQHBR6wqjCEjTiP6r9o3adwiO43MyAfsCbw0KD539w3zWPA=="
+        "resolved": "3.21.1",
+        "contentHash": "g89k/SBHqLJqjJq27j+venrA9DUKH6DdBT7cD4ts1z8rw4nNOQN4fYtsI4iF/jkITEGNAYNvDmvYFmmXnoHGZA=="
       },
       "Microsoft.Extensions.Caching.Abstractions": {
         "type": "Transitive",
@@ -141,7 +141,7 @@
       "dxfeed.graal.net": {
         "type": "Project",
         "dependencies": {
-          "DxFeed.Graal.Native": "[3.20.0, )",
+          "DxFeed.Graal.Native": "[3.21.1, )",
           "Microsoft.Extensions.Caching.Memory": "[10.0.16, )",
           "Microsoft.Extensions.Configuration": "[10.0.16, )",
           "Microsoft.Extensions.Configuration.EnvironmentVariables": "[10.0.16, )",

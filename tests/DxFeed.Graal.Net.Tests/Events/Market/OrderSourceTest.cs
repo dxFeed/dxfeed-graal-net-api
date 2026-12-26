@@ -13,7 +13,7 @@ namespace DxFeed.Graal.Net.Tests.Events.Market;
 [TestFixture]
 public class OrderSourceTest
 {
-    // The built-in sources of the Java OrderSource (QDS 3.359): name, the id of a special source (null when the id is
+    // The built-in sources of the Java OrderSource (QDS 3.360): name, the id of a special source (null when the id is
     // composed from the name), and whether Order, AnalyticOrder, OtcMarketsOrder and SpreadOrder are publishable on it
     // and whether it has a full order book.
     private static readonly object?[][] JavaSources =
@@ -82,6 +82,10 @@ public class OrderSourceTest
         new object?[] { "boss", null, true, false, false, false, false },
         new object?[] { "NEO", null, true, false, false, false, false },
         new object?[] { "neo", null, true, false, false, false, false },
+        new object?[] { "TSX", null, true, false, false, false, true },
+        new object?[] { "tsx", null, true, false, false, false, false },
+        new object?[] { "TSXV", null, true, false, false, false, true },
+        new object?[] { "tsxv", null, true, false, false, false, false },
     };
 
     private static readonly int[] SpecialIds = Enumerable.Range(1, 9).ToArray();
@@ -120,6 +124,10 @@ public class OrderSourceTest
     [TestCase("ARCA", 0x41)]
     [TestCase("NUAM", 0x71)]
     [TestCase("nuam", 0x21)]
+    [TestCase("TSX", 0x11)]
+    [TestCase("tsx", 0x01)]
+    [TestCase("TSXV", 0x11)]
+    [TestCase("tsxv", 0x01)]
     public void PublishFlags_WithoutDotNetEventTypes_MatchJava(string name, int pubFlags)
     {
         var source = OrderSource.ValueOf(name);

@@ -72,4 +72,10 @@ public enum TapeSerialType
     /// <c>TIME_MILLIS</c>: milliseconds since the epoch, set with <see cref="TapeWriter.SetLong"/>.
     /// </summary>
     TimeMillis = 152,
+
+    /// <summary>
+    /// <c>SERIAL_OBJECT</c>: a serialized Java object, the field of the records <c>Message</c> and
+    /// <c>Configuration</c>. This API has no setter for it: the field stays the null object.
+    /// </summary>
+    SerialObject = 249,
 }

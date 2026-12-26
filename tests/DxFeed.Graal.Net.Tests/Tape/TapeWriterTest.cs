@@ -53,8 +53,10 @@ public class TapeWriterTest
             Assert.That(quote.Fields.Select(field => field.Index), Is.EqualTo(Enumerable.Range(0, fields.Count)));
             Assert.That(TapeRecord.TryFind("Quote&Q", out _), Is.True);
 
-            // Message and Configuration carry serialized Java objects: the writer does not write them.
-            Assert.That(TapeRecord.TryFind("Message", out _), Is.False);
+            // The field of Message is a serialized Java object.
+            Assert.That(
+                TapeRecord.Find("Message").Fields.Select(field => (field.Name, field.SerialType)),
+                Is.EqualTo(new[] { ("Message", TapeSerialType.SerialObject) }));
             Assert.That(TapeRecord.TryFind("NoSuchRecord", out _), Is.False);
             Assert.That(TapeRecord.TryFind("Qu\0ote", out _), Is.False);
 
@@ -158,12 +160,32 @@ public class TapeWriterTest
         CheckReadBack("[format=binary]", "read-back.qds");
 
     [Test]
+    public void ACompressedTapeReadsBackWithTheSameEvents() =>
+        CheckReadBack(string.Empty, "read-back.qds.gz");
+
+    [Test]
+    public void ATextTapeRejectsTheRecordsWithSerializedObjects()
+    {
+        var message = TapeRecord.Find("Message");
+        var configuration = TapeRecord.Find("Configuration");
+        Assert.Multiple(() =>
+        {
+            foreach (var format in new[] { "text", "csv" })
+            {
+                using var writer = TapeWriter.Open(TempFile(format + ".txt") + $"[format={format}]");
+                Assert.Throws<TapeException>(() => writer.BeginRecord(message, "AAPL"), format);
+                Assert.Throws<TapeException>(() => writer.BeginRecord(configuration, "AAPL"), format);
+            }
+        });
+    }
+
+    [Test]
     public void AnAddressThatTheWriterDoesNotSupportFailsToOpen()
     {
         var file = TempFile("bad.qds");
         Assert.Multiple(() =>
         {
-            foreach (var options in new[] { "[format=foo]", "[unknown=1]", ".gz" })
+            foreach (var options in new[] { "[format=foo]", "[unknown=1]", "[compression=foo]" })
             {
                 var e = Assert.Throws<TapeException>(() => TapeWriter.Open(file + options), options);
                 Assert.That(e!.Code, Is.EqualTo(TapeErrorCode.Open), options);

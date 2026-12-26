@@ -36,8 +36,8 @@ namespace DxFeed.Graal.Net.Api;
 /// <item>The time range is sent as the local time of the process without the time zone, and the service reads it
 /// in its own time zone, so the events returned are shifted by the difference between the two zones.
 /// Widen the range or filter the events by their time when the zones differ.</item>
-/// <item>The symbol is sent as is, without URL encoding, so a symbol with <c>&amp;</c>, <c>#</c> or spaces
-/// is not passed correctly.</item>
+/// <item>Before the Graal Native SDK 3.21.0 the symbol is sent as is, without URL encoding, so a symbol with
+/// <c>&amp;</c>, <c>#</c> or spaces is not passed correctly.</item>
 /// </list>
 /// </p>
 ///
@@ -287,7 +287,7 @@ public sealed class HistoryEndpoint : IDisposable
 #endif
     }
 
-    // A native endpoint per request: the SDK endpoint formats the time range with a date format
+    // A native endpoint per request: before SDK 3.21.0 the SDK endpoint formats the time range with a date format
     // that is not safe for concurrent use, so the requests of this endpoint do not share one.
     private HistoryEndpointHandle NewNativeEndpoint() =>
         builder.Build();

@@ -15,10 +15,13 @@ namespace DxFeed.Graal.Net.Tape;
 /// <summary>
 /// A record of the scheme of the tape writer, such as <c>Quote</c>, <c>Quote&amp;Q</c> or <c>Trade.1min</c>: a QD
 /// record, not an event type. The scheme is the default dxFeed scheme of the QD version of the library
-/// (<see cref="TapeWriter.QdVersion"/>) without the records <c>Message</c> and <c>Configuration</c>, whose fields are
-/// serialized Java objects.
+/// (<see cref="TapeWriter.QdVersion"/>). Since the Graal Native SDK 3.21.0 it includes the records <c>Message</c> and
+/// <c>Configuration</c>, whose fields of the type <see cref="TapeSerialType.SerialObject"/> are serialized Java
+/// objects: this API has no setter for them, and a text or csv tape rejects these two records with a
+/// <see cref="TapeException"/>, so a loop over <see cref="All"/> that writes such a tape must leave them out.
 /// <para>
-/// Its number does not depend on the writer. The default value is the first record of the scheme.
+/// Its number does not depend on the writer, but may differ in another version of the library: find a record by name.
+/// The default value is the first record of the scheme.
 /// </para>
 /// </summary>
 public readonly struct TapeRecord : IEquatable<TapeRecord>

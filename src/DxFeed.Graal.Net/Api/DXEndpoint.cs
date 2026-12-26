@@ -356,6 +356,9 @@ public sealed class DXEndpoint : IDisposable
         /// <see cref="GetFeed"/> method returns feed object that subscribes
         /// to the data from the opened files and receives events from them.
         /// Events from the files are not conflated, are not skipped, and are processed as fast as possible.
+        /// <br/>
+        /// Since the Graal Native SDK 3.21.0 (QDS 3.360) the properties that the <see cref="Builder"/> does not set take
+        /// their defaults from the system properties (<see cref="SystemProperty"/>), as for the other roles.
         /// </summary>
         StreamFeed,
 
@@ -373,6 +376,9 @@ public sealed class DXEndpoint : IDisposable
         /// <see cref="GetPublisher"/> method returns a publisher object that publishes events
         /// to all connected feeds.
         /// Published events are not conflated, are not skipped, and are processed as fast as possible.
+        /// <br/>
+        /// Since the Graal Native SDK 3.21.0 (QDS 3.360) the properties that the <see cref="Builder"/> does not set take
+        /// their defaults from the system properties (<see cref="SystemProperty"/>), as for the other roles.
         /// </summary>
         StreamPublisher,
 
@@ -380,6 +386,9 @@ public sealed class DXEndpoint : IDisposable
         /// <c>LocalHub</c> endpoint is a local hub without ability to establish network connections.
         /// Events that are published via <see cref="GetPublisher"/> are delivered to local
         /// <see cref="GetFeed"/> only.
+        /// <br/>
+        /// Since the Graal Native SDK 3.21.0 (QDS 3.360) the properties that the <see cref="Builder"/> does not set take
+        /// their defaults from the system properties (<see cref="SystemProperty"/>), as for the other roles.
         /// </summary>
         LocalHub,
     }
@@ -967,6 +976,12 @@ public sealed class DXEndpoint : IDisposable
     /// and the file exists and is readable.
     /// <br/>
     /// This file must be in the <a href="https://en.wikipedia.org/wiki/.properties">Java properties file format</a>.
+    ///
+    /// <h3>System properties</h3>
+    ///
+    /// A property that is set neither with <see cref="WithProperty(string,string)"/> nor in the properties file takes
+    /// its default from the system property (<see cref="SystemProperty"/>) with the same key, for every role. The
+    /// name of the endpoint (<see cref="NameProperty"/>) is an exception: it never comes from the system properties.
     ///
     /// <h3>Endpoint name</h3>
     ///

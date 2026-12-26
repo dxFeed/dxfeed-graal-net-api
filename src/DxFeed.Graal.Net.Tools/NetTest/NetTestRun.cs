@@ -450,7 +450,7 @@ public sealed class NetTestRun
             .WithProperty(NanoTimeProperty, _s.NanoTime);
         if (role is NetTestRole.StreamPublisher or NetTestRole.StreamFeed)
         {
-            // These endpoints do not read the system properties: the builder gets what it supports.
+            // Before SDK 3.21.0 these endpoints do not read the system properties: the builder gets what it supports.
             foreach (var property in _s.Properties)
             {
                 if (property.Key != "name" && builder.SupportsProperty(property.Key))

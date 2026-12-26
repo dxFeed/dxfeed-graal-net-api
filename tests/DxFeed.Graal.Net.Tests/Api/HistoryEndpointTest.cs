@@ -183,8 +183,19 @@ public class HistoryEndpointTest
         Assert.That(endpoint.GetTimeSeries<Candle>(CandleSymbolOfTest, From, To), Is.Empty);
     }
 
+    [TestCase("A&B")]
+    [TestCase("A#B")]
+    [TestCase("A B")]
+    public void ASymbolWithSpecialCharactersIsSentEncoded(string symbol)
+    {
+        using var service = new ServiceStub(_ => (200, Array.Empty<byte>()));
+        using var endpoint = Build(service, HistoryEndpointFormat.Text, HistoryEndpointCompression.None);
+        endpoint.GetTimeSeries<TimeAndSale>(symbol, From, To);
+        Assert.That(service.Requests.Single().Query["symbols"], Is.EqualTo(symbol));
+    }
+
     /// <summary>
-    /// Pins the time zone of the range: the SDK 3.20.0 formats it in the local time zone of the process and does not
+    /// Pins the time zone of the range: the SDK formats it in the local time zone of the process and does not
     /// name the zone, so the service reads it in its own zone. When the SDK sends the zone, this test shows it.
     /// </summary>
     [Test]
@@ -627,7 +638,7 @@ public class HistoryEndpointTest
                 foreach (var pair in target.Substring(at + 1).Split('&'))
                 {
                     var eq = pair.IndexOf('=');
-                    query[Uri.UnescapeDataString(pair.Substring(0, eq))] = Uri.UnescapeDataString(pair.Substring(eq + 1));
+                    query[Uri.UnescapeDataString(pair.Substring(0, eq))] = Uri.UnescapeDataString(pair.Substring(eq + 1).Replace('+', ' '));
                 }
             }
 
