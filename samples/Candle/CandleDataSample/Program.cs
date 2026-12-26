@@ -74,7 +74,7 @@ internal abstract class Program
             var candles = endpoint.GetTimeSeries<Candle>(candleSymbol, from, to);
             Print("candles", candles);
 
-            // A request that does not block the thread; the token stops waiting for it after a minute.
+            // A request that does not block the thread; the token aborts it after a minute.
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
             var timeAndSales = await endpoint.GetTimeSeriesAsync<TimeAndSale>(baseSymbol, from, to, timeout.Token);
             Print("time and sales", timeAndSales);

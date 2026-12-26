@@ -5,7 +5,10 @@
     the format (`HistoryEndpointFormat`).
   * `GetTimeSeries<TE>` blocks until the response is parsed; `GetTimeSeriesAsync<TE>` returns a `Task` and
     takes a `CancellationToken`. Both accept the time range in milliseconds or as `DateTimeOffset`.
-  * A cancellation completes the task at once, but the request itself runs on its thread until the service answers.
+  * A cancellation of the token completes the task at once, aborts the request and closes its connection. The
+    asynchronous requests share a pool of at most 16 threads in the process; further requests wait for a free thread.
+  * `WithConnectTimeout` and `WithReadTimeout` of the builder set the timeouts of a request. Without them it waits
+    30 seconds for the connection and 60 seconds while the service sends nothing.
   * The credentials never reach `ToString` or the texts of the exceptions.
   * Known limitation of the native SDK: the time range is sent in the local time zone of the process without
     naming the zone, and the service reads it in its own zone, so the events may be shifted.

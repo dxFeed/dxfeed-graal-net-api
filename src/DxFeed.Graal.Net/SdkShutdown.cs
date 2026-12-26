@@ -104,7 +104,8 @@ public static class SdkShutdown
     /// returns at once when there is nothing to close.
     /// </para>
     /// <para>
-    /// The requests that are not complete yet (the tasks of <see cref="Api.DXFeed"/> requests) are cancelled first:
+    /// The requests that are not complete yet (the tasks of <see cref="Api.DXFeed"/> and
+    /// <see cref="Api.HistoryEndpoint"/> requests) are cancelled first:
     /// their tasks fail with a <see cref="JavaException"/>, so a listener that waits for such a task does not hold the
     /// shutdown. So do the requests made afterwards, unless their result is available at once.
     /// </para>

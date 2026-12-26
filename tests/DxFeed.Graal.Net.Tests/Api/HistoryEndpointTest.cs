@@ -22,6 +22,7 @@ using DxFeed.Graal.Net.Auth;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Events.Market;
+using DxFeed.Graal.Net.Native.CandleWebService;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
 namespace DxFeed.Graal.Net.Tests.Api;
@@ -43,6 +44,9 @@ public class HistoryEndpointTest
     // The service answers with the record Candle. A publisher writes a plain daily candle as the record Trade.Day,
     // but a candle of a period without a record of its own as the record Candle, so the stub uses such a symbol.
     private static readonly CandleSymbol CandleSymbolOfTest = CandleSymbol.ValueOf("AAPL{=13m}");
+
+    // The limit of a wait for something that comes at once on a machine that is not loaded.
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(30);
 
     private string tempDir = null!;
 
@@ -392,23 +396,130 @@ public class HistoryEndpointTest
         });
     }
 
-    [Test]
-    public void ACancellationEndsTheTaskWhileTheServiceHoldsTheRequest()
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ACancellationEndsTheTaskAndClosesTheConnection(bool isResponseStarted)
     {
-        using var service = new ServiceStub(_ => null);
+        var body = WriteTape(HistoryEndpointFormat.Text, Candles());
+        using var service = new ServiceStub(_ => isResponseStarted ? (200, body) : null) { NeverEnds = true };
         using var endpoint = Builder(service).Build();
         using var cancellation = new CancellationTokenSource();
         var task = endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To, cancellation.Token);
+        Assert.That(service.WaitForHeld(1, Wait), Is.True, "no request reached the service");
+        if (isResponseStarted)
+        {
+            // Lets the request read the part of the response that has come; it then waits for the rest.
+            Thread.Sleep(200);
+        }
+
         Assert.Multiple(() =>
         {
-            Assert.That(service.WaitForRequests(1, TimeSpan.FromSeconds(30)), Is.True, "no request reached the service");
-            Assert.That(task.IsCompleted, Is.False, "the task completed before the service answered");
+            Assert.That(task.IsCompleted, Is.False, "the task completed before the response ended");
+            Assert.That(service.ClosedByClient, Is.Zero, "the request ended before the cancellation");
         });
 
         var stopwatch = Stopwatch.StartNew();
         cancellation.Cancel();
         Assert.That(() => task.IsCanceled, Is.True.After(5000, 10));
-        Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
+        Assert.That(service.WaitForClosedByClient(1, TimeSpan.FromSeconds(10)), Is.True, "the connection stays open");
+        Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(15)));
+        var e = Assert.CatchAsync<OperationCanceledException>(() => task)!;
+        Assert.That(e.CancellationToken, Is.EqualTo(cancellation.Token));
+    }
+
+    [Test]
+    public async Task CancelledRequestsFreeTheirPlacesForOthers()
+    {
+        // More requests than the SDK runs at once: the ones that wait for a thread are cancelled too.
+        const int count = 40;
+        var isHeld = true;
+        using var service = new ServiceStub(_ => Volatile.Read(ref isHeld) ? null : (200, Array.Empty<byte>()));
+        using var endpoint = Builder(service).Build();
+        using var cancellation = new CancellationTokenSource();
+        var held = Enumerable.Range(0, count)
+            .Select(_ => endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To, cancellation.Token))
+            .ToList();
+        Assert.That(service.WaitForHeld(1, Wait), Is.True, "no request reached the service");
+        cancellation.Cancel();
+        Assert.That(() => held.All(task => task.IsCanceled), Is.True.After(5000, 10));
+
+        Volatile.Write(ref isHeld, false);
+        var others = Task.WhenAll(Enumerable.Range(0, count)
+            .Select(_ => endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To)));
+        Assert.That(await Task.WhenAny(others, Task.Delay(Wait)), Is.SameAs(others), "the requests do not complete");
+        Assert.That(await others, Has.Length.EqualTo(count).And.All.Empty);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void TheReadTimeoutFailsARequestWithoutAnAnswer(bool isAsync)
+    {
+        using var service = new ServiceStub(_ => null);
+        using var endpoint = Builder(service)
+            .WithUserName("user")
+            .WithPassword(Password)
+            .WithReadTimeout(TimeSpan.FromMilliseconds(300))
+            .Build();
+        var stopwatch = Stopwatch.StartNew();
+        var e = isAsync
+            ? Assert.ThrowsAsync<JavaException>(() =>
+                endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To))!
+            : Assert.Throws<JavaException>(() => endpoint.GetTimeSeries<Candle>(CandleSymbolOfTest, From, To))!;
+        Assert.That(stopwatch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(30)), "the default timeout is 60 seconds");
+        AssertNoSecret(e);
+    }
+
+    [Test]
+    public async Task ARequestWithinTheTimeoutsReturnsTheEvents()
+    {
+        var body = WriteTape(HistoryEndpointFormat.Text, Candles());
+        using var service = new ServiceStub(_ => (200, body));
+        var timeouts = new[]
+        {
+            TimeSpan.FromSeconds(30), TimeSpan.FromMilliseconds(int.MaxValue), Timeout.InfiniteTimeSpan,
+        };
+        foreach (var timeout in timeouts)
+        {
+            using var endpoint = Builder(service).WithConnectTimeout(timeout).WithReadTimeout(timeout).Build();
+            var candles = await endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To);
+            Assert.Multiple(() =>
+            {
+                Assert.That(candles, Has.Count.EqualTo(2));
+                Assert.That(endpoint.GetTimeSeries<Candle>(CandleSymbolOfTest, From, To), Has.Count.EqualTo(2));
+            });
+        }
+    }
+
+    [Test]
+    public void AWrongTimeoutIsRejected()
+    {
+        var builder = HistoryEndpoint.NewBuilder();
+        var timeouts = new[]
+        {
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(-2), TimeSpan.FromTicks(-1), TimeSpan.MinValue,
+            TimeSpan.FromTicks((int.MaxValue * TimeSpan.TicksPerMillisecond) + 1), TimeSpan.MaxValue,
+        };
+        Assert.Multiple(() =>
+        {
+            foreach (var timeout in timeouts)
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithConnectTimeout(timeout), $"{timeout}");
+                Assert.Throws<ArgumentOutOfRangeException>(() => builder.WithReadTimeout(timeout), $"{timeout}");
+            }
+        });
+    }
+
+    [Test]
+    public void ALibraryWithoutTheFunctionsIsTold()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(
+                HistoryEndpointBuilderHandle.HasRequestControl(() => throw new EntryPointNotFoundException()),
+                Is.False);
+            Assert.That(HistoryEndpointBuilderHandle.HasRequestControl(() => { }), Is.True);
+            Assert.That(HistoryEndpointBuilderHandle.RequestControlNotSupported().Message, Does.Contain("3.21.0"));
+        });
     }
 
     [Test]
@@ -530,8 +641,8 @@ public class HistoryEndpointTest
 
     /// <summary>
     /// A loopback HTTP server that plays the candle web service: it records each request and answers it with
-    /// the status and the body its handler returns, or holds it until the server is disposed when the handler
-    /// returns <c>null</c>.
+    /// the status and the body its handler returns, or holds it when the handler returns <c>null</c>. A held
+    /// connection stays open until the client closes it or the server is disposed.
     /// </summary>
     private sealed class ServiceStub : IDisposable
     {
@@ -540,6 +651,8 @@ public class HistoryEndpointTest
         private readonly ConcurrentQueue<Request> requests = new();
         private readonly ConcurrentBag<TcpClient> clients = new();
         private readonly CancellationTokenSource stop = new();
+        private int held;
+        private int closedByClient;
 
         public ServiceStub(Func<Request, (int Status, byte[] Body)?> handler)
         {
@@ -551,10 +664,26 @@ public class HistoryEndpointTest
 
         public string Address { get; }
 
+        /// <summary>
+        /// Gets a value indicating whether an answer promises more bytes than its body has, and is then held.
+        /// </summary>
+        public bool NeverEnds { get; init; }
+
+        /// <summary>
+        /// Gets the number of the held connections that the client has closed.
+        /// </summary>
+        public int ClosedByClient => Volatile.Read(ref closedByClient);
+
         public List<Request> Requests => requests.ToList();
 
         public bool WaitForRequests(int count, TimeSpan timeout) =>
             SpinWait.SpinUntil(() => requests.Count >= count, timeout);
+
+        public bool WaitForHeld(int count, TimeSpan timeout) =>
+            SpinWait.SpinUntil(() => Volatile.Read(ref held) >= count, timeout);
+
+        public bool WaitForClosedByClient(int count, TimeSpan timeout) =>
+            SpinWait.SpinUntil(() => ClosedByClient >= count, timeout);
 
         public void Dispose()
         {
@@ -597,21 +726,47 @@ public class HistoryEndpointTest
                 var answer = handler(request);
                 if (answer == null)
                 {
-                    return; // Holds the request: the client waits until the server is disposed.
+                    Hold(stream);
+                    return;
                 }
 
                 var (status, body) = answer.Value;
                 var head = Encoding.ASCII.GetBytes(
-                    $"HTTP/1.1 {status} Status\r\nContent-Length: {body.Length}\r\n" +
+                    $"HTTP/1.1 {status} Status\r\nContent-Length: {body.Length + (NeverEnds ? 1 : 0)}\r\n" +
                     "Content-Type: application/octet-stream\r\nConnection: close\r\n\r\n");
                 stream.Write(head, 0, head.Length);
                 stream.Write(body, 0, body.Length);
                 stream.Flush();
+                if (NeverEnds)
+                {
+                    Hold(stream);
+                    return;
+                }
+
                 client.Client.Shutdown(SocketShutdown.Send);
             }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
             {
                 // The client went away.
+            }
+        }
+
+        // The client sends nothing after the request, so a read ends only when the connection is closed.
+        private void Hold(Stream stream)
+        {
+            Interlocked.Increment(ref held);
+            try
+            {
+                _ = stream.ReadByte();
+            }
+            catch (Exception e) when (e is IOException or ObjectDisposedException)
+            {
+                // The connection was reset.
+            }
+
+            if (!stop.IsCancellationRequested)
+            {
+                Interlocked.Increment(ref closedByClient);
             }
         }
 

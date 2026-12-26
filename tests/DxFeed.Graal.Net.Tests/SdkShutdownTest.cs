@@ -54,6 +54,14 @@ public class SdkShutdownTest
                 Is.EqualTo("JavaException"),
                 "The task of a request made after the shutdown does not wait forever" + "\n" + output);
             Assert.That(
+                Value(stdout, "pendingHistoryRequest"),
+                Is.EqualTo("JavaException"),
+                "The shutdown ends a history request that the service does not answer" + "\n" + output);
+            Assert.That(
+                Value(stdout, "laterHistoryRequest"),
+                Is.EqualTo("JavaException"),
+                "A history request made after the shutdown does not wait forever" + "\n" + output);
+            Assert.That(
                 Value(stdout, "pollAfterShutdown"),
                 Is.EqualTo("null"),
                 "A queue created after the shutdown is closed from the start" + "\n" + output);

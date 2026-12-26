@@ -5,8 +5,11 @@
 // </copyright>
 
 using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Events;
+using DxFeed.Graal.Net.Events.Candles;
 using DxFeed.Graal.Net.Events.Market;
 using DxFeed.Graal.Net.Native.ErrorHandling;
 
@@ -23,7 +26,8 @@ namespace DxFeed.Graal.Net.IsolateHost;
 /// <c>endpointState</c>, <c>closedNotifications</c> (the listener calls for the closing of the endpoint, which the
 /// shutdown closes after it has stopped the listeners),
 /// <c>pollEnded</c> and <c>pollResult</c>, <c>pendingRequest</c> and <c>laterRequest</c> (the exceptions of the requests
-/// made before and after the shutdown), <c>secondCallMs</c>, <c>pollAfterShutdown</c> of a queue created afterwards
+/// made before and after the shutdown), <c>pendingHistoryRequest</c> and <c>laterHistoryRequest</c> (the same for the
+/// requests of a <see cref="HistoryEndpoint"/> to a service that does not answer), <c>secondCallMs</c>, <c>pollAfterShutdown</c> of a queue created afterwards
 /// and <c>closeAll</c>. The exit code is 0 when everything is as expected, 7 otherwise.
 /// </summary>
 internal static class GracefulShutdown
@@ -90,6 +94,14 @@ internal static class GracefulShutdown
         poller.Start();
 
         var pendingRequest = endpoint.GetFeed().GetLastEventAsync<Quote>("PENDING");
+
+        // The system accepts the connection, and nobody answers the request.
+        var silentService = new TcpListener(IPAddress.Loopback, 0);
+        silentService.Start();
+        using var history = HistoryEndpoint.NewBuilder()
+            .WithAddress($"http://127.0.0.1:{((IPEndPoint)silentService.LocalEndpoint).Port}/candledata")
+            .Build();
+        var pendingHistoryRequest = history.GetTimeSeriesAsync<Candle>("PENDING", 0, 1);
         endpoint.Connect("127.0.0.1:1");
         var listenerCalledInTime = listenerCalled.Wait(Timeout);
         var isShutdownBefore = SdkShutdown.IsShutdown;
@@ -99,12 +111,14 @@ internal static class GracefulShutdown
 
         // The listener is still in the call: it could be waiting for the task.
         var pendingRequestResult = pendingRequest.IsCompleted ? Outcome(pendingRequest) : "pending";
+        var pendingHistoryResult = pendingHistoryRequest.IsCompleted ? Outcome(pendingHistoryRequest) : "pending";
         listenerReleased.Set();
         var shutdownInTime = SdkShutdown.Shutdown(Timeout);
         var pollEnded = poller.Join(Timeout);
 
         using var laterEndpoint = DXEndpoint.Create(DXEndpoint.Role.Feed);
         var laterRequestResult = Outcome(laterEndpoint.GetFeed().GetLastEventAsync<Quote>("LATER"));
+        var laterHistoryResult = Outcome(history.GetTimeSeriesAsync<Candle>("LATER", 0, 1));
 
         var stopwatch = Stopwatch.StartNew();
         SdkShutdown.Shutdown();
@@ -115,6 +129,7 @@ internal static class GracefulShutdown
         var pollAfterShutdown = laterQueue.Poll(TimeSpan.FromSeconds(5), 0) == null ? "null" : "events";
 
         SdkShutdown.CloseAllAndAwaitTermination();
+        silentService.Stop();
 
         Console.WriteLine($"listenerCalled={listenerCalledInTime}");
         Console.WriteLine($"callFromListener={callFromListener}");
@@ -128,6 +143,8 @@ internal static class GracefulShutdown
         Console.WriteLine($"pollResult={(pollResult == null ? "null" : "events")}");
         Console.WriteLine($"pendingRequest={pendingRequestResult}");
         Console.WriteLine($"laterRequest={laterRequestResult}");
+        Console.WriteLine($"pendingHistoryRequest={pendingHistoryResult}");
+        Console.WriteLine($"laterHistoryRequest={laterHistoryResult}");
         Console.WriteLine($"secondCallMs={secondCallMs}");
         Console.WriteLine($"pollAfterShutdown={pollAfterShutdown}");
         Console.WriteLine("closeAll=returned");
@@ -144,6 +161,8 @@ internal static class GracefulShutdown
                        && pollResult == null
                        && pendingRequestResult == nameof(JavaException)
                        && laterRequestResult == nameof(JavaException)
+                       && pendingHistoryResult == nameof(JavaException)
+                       && laterHistoryResult == nameof(JavaException)
                        && secondCallMs < SecondCallLimitMs
                        && pollAfterShutdown == "null";
         return expected ? 0 : Unexpected;
