@@ -113,7 +113,6 @@ public class SdkContractTest
     /// </summary>
     private static readonly Dictionary<string, Type> UntypedCallbacks = new(StringComparer.Ordinal)
     {
-        ["dxfg_v4_Object_finalize"] = NestedType(typeof(JavaHandle), "OnFinalizeDelegateType"),
         ["dxfg_v4_PropertyChangeListener_new"] =
             NestedType(typeof(StateChangeListenerHandle), "OnStateChangesDelegateType"),
         ["dxfg_v4_InstrumentProfileUpdateListener_new"] =

@@ -27,8 +27,6 @@ namespace DxFeed.Graal.Net.Native.Interop;
 /// </remarks>
 internal abstract class JavaHandle : SafeHandle
 {
-    private static readonly Delegate OnFinalizeDelegate = new OnFinalizeDelegateType(OnFinalize);
-
     /// <summary>
     /// Initializes a new instance of the <see cref="JavaHandle"/> class.
     /// By default, this class assumes ownership of the handle.
@@ -52,9 +50,6 @@ internal abstract class JavaHandle : SafeHandle
     protected JavaHandle(IntPtr handle, bool isOwnHandle = true)
         : base(IntPtr.Zero, isOwnHandle) =>
         SetHandle(handle);
-
-    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    private delegate void OnFinalizeDelegateType(IntPtr thread, GCHandle netHandle);
 
     /// <summary>
     /// Gets a value indicating whether the handle is invalid.
@@ -94,38 +89,6 @@ internal abstract class JavaHandle : SafeHandle
         (ErrorCheck.TryCall(Import.ToString(CurrentThread, this, out var text)) ? text : null)!;
 
     /// <summary>
-    /// Creates a Java handle and registers it for finalization, along with a .NET object's GCHandle.
-    /// </summary>
-    /// <typeparam name="T">The type of Java handle to create, inheriting from <see cref="JavaHandle"/>.</typeparam>
-    /// <param name="obj">The .NET object to associate with the Java handle for finalization purposes.</param>
-    /// <param name="create">A function that takes a <see cref="GCHandle"/> and returns an instance of the Java handle.</param>
-    /// <returns>An instance of the Java handle of type <typeparamref name="T"/>.</returns>
-    /// <remarks>
-    /// This method allocates a <see cref="GCHandle"/> for the provided .NET object and uses the <paramref name="create"/>
-    /// function to create an instance of the Java handle. It then registers the handle for finalization in the native layer.
-    /// If an exception occurs during the process, any allocated resources are properly disposed of.
-    /// </remarks>
-    /// <exception cref="Exception">Throws an exception if the handle creation or registration process fails.</exception>
-    protected static T CreateAndRegisterFinalize<T>(object obj, Func<GCHandle, T> create)
-        where T : JavaHandle
-    {
-        var netHandle = GCHandle.Alloc(obj, GCHandleType.Normal);
-        T? javaHandle = null;
-        try
-        {
-            javaHandle = create(netHandle);
-            ErrorCheck.SafeCall(Import.RegisterFinalize(CurrentThread, javaHandle, OnFinalizeDelegate, netHandle));
-            return javaHandle;
-        }
-        catch (Exception)
-        {
-            javaHandle?.Dispose();
-            netHandle.Free();
-            throw;
-        }
-    }
-
-    /// <summary>
     /// Releases the handle ensuring associated Java resources are properly disposed of.
     /// </summary>
     /// <returns><c>true</c> if the handle was successfully released; otherwise, <c>false</c>.</returns>
@@ -153,35 +116,6 @@ internal abstract class JavaHandle : SafeHandle
     protected virtual void Release() =>
         ErrorCheck.SafeCall(Import.Release(CurrentThread, handle));
 
-    /// <summary>
-    /// Registers the provided .NET <see cref="GCHandle"/> object for finalization
-    /// in tandem with the underlying Java object.
-    /// </summary>
-    /// <param name="netHandle">The .NET <see cref="GCHandle"/> object to register for finalization.</param>
-    /// <remarks>
-    /// This method uses the provided <see cref="GCHandle"/> (which wraps a .NET object)
-    /// and links it with the Java object for coordinated cleanup. As the Java object undergoes finalization,
-    /// the associated .NET object will be deregistered, and its handle will be released.
-    /// </remarks>
-    /// <seealso cref="OnFinalize"/>
-    protected void RegisterFinalize(GCHandle netHandle) =>
-        ErrorCheck.SafeCall(Import.RegisterFinalize(CurrentThread, this, OnFinalizeDelegate, netHandle));
-
-    /// <summary>
-    /// Handles the finalization callback from the native side.
-    /// </summary>
-    /// <param name="thread">The native thread context.</param>
-    /// <param name="netHandle">
-    /// The .NET <see cref="GCHandle"/> object associated with the Java object being finalized.
-    /// </param>
-    private static void OnFinalize(nint thread, GCHandle netHandle)
-    {
-        if (netHandle.IsAllocated)
-        {
-            netHandle.Free();
-        }
-    }
-
     private static class Import
     {
         [DllImport(
@@ -193,18 +127,6 @@ internal abstract class JavaHandle : SafeHandle
         public static extern int Release(
             nint thread,
             nint handle);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            EntryPoint = "dxfg_v4_Object_finalize")]
-        public static extern int RegisterFinalize(
-            nint thread,
-            JavaHandle javaHandle,
-            Delegate listener,
-            GCHandle netHandle);
 
         [DllImport(
             ImportInfo.DllName,

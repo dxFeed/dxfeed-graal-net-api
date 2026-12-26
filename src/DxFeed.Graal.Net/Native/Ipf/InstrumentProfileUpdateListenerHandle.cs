@@ -15,7 +15,7 @@ using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 namespace DxFeed.Graal.Net.Native.Ipf;
 
 [SuppressMessage("ReSharper", "ClassNeverInstantiated.Global", Justification = "Created by marshaler")]
-internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
+internal sealed class InstrumentProfileUpdateListenerHandle : ListenerHandle
 {
     private static readonly Delegate OnUpdateDelegate = new OnUpdateDelegateType(OnUpdate);
 
@@ -23,7 +23,7 @@ internal sealed class InstrumentProfileUpdateListenerHandle : JavaHandle
     private delegate void OnUpdateDelegateType(nint thread, nint iterator, GCHandle netHandle);
 
     public static InstrumentProfileUpdateListenerHandle Create(InstrumentProfileUpdateListener listener) =>
-        CreateAndRegisterFinalize(
+        Create(
             listener,
             handle => SafeCall(Import.New(CurrentThread, OnUpdateDelegate, handle, out var result), result));
 

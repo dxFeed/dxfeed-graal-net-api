@@ -46,6 +46,14 @@ public class SdkShutdownTest
             Assert.That(Value(stdout, "pollEnded"), Is.EqualTo("True"), output);
             Assert.That(Value(stdout, "pollResult"), Is.EqualTo("null"), output);
             Assert.That(
+                Value(stdout, "pendingRequest"),
+                Is.EqualTo("JavaException"),
+                "The task of a pending request completes while the shutdown waits for a listener" + "\n" + output);
+            Assert.That(
+                Value(stdout, "laterRequest"),
+                Is.EqualTo("JavaException"),
+                "The task of a request made after the shutdown does not wait forever" + "\n" + output);
+            Assert.That(
                 Value(stdout, "pollAfterShutdown"),
                 Is.EqualTo("null"),
                 "A queue created after the shutdown is closed from the start" + "\n" + output);
