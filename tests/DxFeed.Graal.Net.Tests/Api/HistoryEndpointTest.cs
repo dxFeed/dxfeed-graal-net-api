@@ -299,6 +299,21 @@ public class HistoryEndpointTest
         AssertNoSecret(e);
     }
 
+    [TestCase("\n")]
+    [TestCase("\r\n")]
+    [TestCase("\0")]
+    public void ATokenWithAControlCharacterIsRejectedWithoutShowingIt(string end)
+    {
+        // The Java HTTP client rejects such a header with a message that has the token in clear text.
+        var builder = HistoryEndpoint.NewBuilder().WithAddress("http://127.0.0.1:1/candledata");
+        Assert.Multiple(() =>
+        {
+            AssertNoSecret(Assert.Throws<ArgumentException>(() => builder.WithAuthToken(Token + end))!.ToString());
+            AssertNoSecret(Assert.Throws<ArgumentException>(
+                () => builder.WithAuthToken(AuthToken.CreateBearerToken(Token + end)))!.ToString());
+        });
+    }
+
     [Test]
     public void AnUnreachableServiceThrowsWithoutTheCredentials()
     {
@@ -430,7 +445,8 @@ public class HistoryEndpointTest
     [Test]
     public async Task CancelledRequestsFreeTheirPlacesForOthers()
     {
-        // More requests than the SDK runs at once: the ones that wait for a thread are cancelled too.
+        // The SDK runs at most 16 requests at once; the others wait for a thread, and are cancelled too.
+        const int threads = 16;
         const int count = 40;
         var isHeld = true;
         using var service = new ServiceStub(_ => Volatile.Read(ref isHeld) ? null : (200, Array.Empty<byte>()));
@@ -439,7 +455,7 @@ public class HistoryEndpointTest
         var held = Enumerable.Range(0, count)
             .Select(_ => endpoint.GetTimeSeriesAsync<Candle>(CandleSymbolOfTest, From, To, cancellation.Token))
             .ToList();
-        Assert.That(service.WaitForHeld(1, Wait), Is.True, "no request reached the service");
+        Assert.That(service.WaitForHeld(threads, Wait), Is.True, "the requests do not take all the threads");
         cancellation.Cancel();
         Assert.That(() => held.All(task => task.IsCanceled), Is.True.After(5000, 10));
 
@@ -665,9 +681,9 @@ public class HistoryEndpointTest
         public string Address { get; }
 
         /// <summary>
-        /// Gets a value indicating whether an answer promises more bytes than its body has, and is then held.
+        /// Gets or sets a value indicating whether an answer promises more bytes than its body has, and is then held.
         /// </summary>
-        public bool NeverEnds { get; init; }
+        public bool NeverEnds { get; set; }
 
         /// <summary>
         /// Gets the number of the held connections that the client has closed.

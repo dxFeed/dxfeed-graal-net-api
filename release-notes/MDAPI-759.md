@@ -9,7 +9,8 @@
     asynchronous requests share a pool of at most 16 threads in the process; further requests wait for a free thread.
   * `WithConnectTimeout` and `WithReadTimeout` of the builder set the timeouts of a request. Without them it waits
     30 seconds for the connection and 60 seconds while the service sends nothing.
-  * The credentials never reach `ToString` or the texts of the exceptions.
+  * The credentials never reach `ToString` or the texts of the exceptions. A token with a control character, such as a
+    line break at its end, is rejected.
   * Known limitation of the native SDK: the time range is sent in the local time zone of the process without
     naming the zone, and the service reads it in its own zone, so the events may be shifted.
   * `CandleDataSample` downloads the candles and the time and sales with `HistoryEndpoint` instead of parsing

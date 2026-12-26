@@ -144,8 +144,8 @@ public sealed class HistoryEndpoint : IDisposable
     ///
     /// <p>A cancellation of the <paramref name="token"/> ends the task as cancelled at once, aborts the request and
     /// closes its connection, also while the service does not answer or stops in the middle of the response. A request
-    /// that resolves the host name or connects at that moment ends after this step, by the connect timeout at the
-    /// latest.</p>
+    /// that resolves the host name or connects at that moment, or sets up a tunnel through a proxy, keeps its thread
+    /// until this step ends or its timeout expires; so do not turn the timeouts off without a need.</p>
     /// </summary>
     /// <param name="symbol">
     /// The symbol, such as <c>"AAPL"</c> for time and sales or a <see cref="Events.Candles.CandleSymbol"/> for
@@ -334,9 +334,11 @@ public sealed class HistoryEndpoint : IDisposable
         /// </summary>
         /// <param name="authToken">The token, or <c>null</c> to clear it.</param>
         /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentException">If the token has a control character, such as the line break at the end
+        /// of a file it was read from: an HTTP header cannot carry it.</exception>
         public Builder WithAuthToken(string? authToken)
         {
-            this.authToken = authToken;
+            this.authToken = CheckHeaderValue(authToken);
             return this;
         }
 
@@ -347,7 +349,8 @@ public sealed class HistoryEndpoint : IDisposable
         /// </summary>
         /// <param name="authToken">The token, or <c>null</c> to clear the authentication token.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException">If the token has another scheme, which the service does not take.</exception>
+        /// <exception cref="ArgumentException">If the token has another scheme, which the service does not take, or
+        /// the value of a <see cref="AuthToken.BearerScheme"/> token has a control character.</exception>
         public Builder WithAuthToken(AuthToken? authToken)
         {
             if (authToken == null)
@@ -367,7 +370,7 @@ public sealed class HistoryEndpoint : IDisposable
 
             if (string.Equals(scheme, AuthToken.BearerScheme, StringComparison.OrdinalIgnoreCase))
             {
-                this.authToken = authToken.Value;
+                this.authToken = CheckHeaderValue(authToken.Value);
                 userName = null;
                 password = null;
                 return this;
@@ -500,6 +503,22 @@ public sealed class HistoryEndpoint : IDisposable
                 handle.Dispose();
                 throw;
             }
+        }
+
+        // The HTTP client of the SDK would reject such a token with a message that shows it.
+        private static string? CheckHeaderValue(string? authToken)
+        {
+            foreach (var c in authToken ?? string.Empty)
+            {
+                if (char.IsControl(c))
+                {
+                    throw new ArgumentException(
+                        "The authentication token has a control character, such as a line break.",
+                        nameof(authToken));
+                }
+            }
+
+            return authToken;
         }
 
         // The SDK takes 0 for no timeout.
