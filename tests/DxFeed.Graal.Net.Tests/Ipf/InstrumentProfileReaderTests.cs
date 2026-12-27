@@ -107,6 +107,8 @@ public class InstrumentProfileReaderTests
     [TestCase("http", "Bearer", PasswordMarker + "\r\n")]
     [TestCase("http", "Bearer", "\n" + PasswordMarker)]
     [TestCase("http", "Bearer", PasswordMarker + "\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + "\r\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + "\n" + PasswordMarker + "\r\n" + PasswordMarker)]
     [TestCase("http", "Bearer", PasswordMarker + " " + PasswordMarker + "\n")]
     [TestCase("http", "Custom", "a=" + PasswordMarker + ", b=" + PasswordMarker + "\n")]
     [TestCase("https", "Bearer", PasswordMarker + "\n")]

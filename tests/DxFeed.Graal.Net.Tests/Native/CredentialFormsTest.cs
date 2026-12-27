@@ -187,6 +187,36 @@ public class CredentialFormsTest
         });
     }
 
+    // The native library cuts the first line of the stack trace, up to the line separator of the system. A message
+    // with a line break is cut in the middle: the trace starts with the rest of the message.
+    [TestCase("header value: Bearer S3CR3T\nS3CR3T", "S3CR3T\n\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("header value: Bearer \nS3CR3T\nS3CR3T", "S3CR3T\nS3CR3T\n\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("header value: Bearer S3CR3T\r\nS3CR3T", "S3CR3T\r\n\tat A.b(A.java:1)\r\n", "\tat A.b(A.java:1)\r\n")]
+    [TestCase("header value: Bearer S3CR3T\nS3CR3T", "S3CR3T\n", "header value: ****")]
+
+    // The first line does not end with the line separator, so it is not cut.
+    [TestCase(
+        "header value: Bearer S3CR3T\nS3CR3T",
+        "a.B: header value: Bearer S3CR3T\nS3CR3T\r\n\tat A.b(A.java:1)\r\n",
+        "\tat A.b(A.java:1)\r\n")]
+
+    // The trace of any other message stays.
+    [TestCase("failed\ntwice", "twice\n\tat A.b(A.java:1)\n", "twice\n\tat A.b(A.java:1)\n")]
+    [TestCase("failed\ntwice", "a.B: failed\ntwice\r\n\tat A.b(A.java:1)", "a.B: failed\ntwice\r\n\tat A.b(A.java:1)")]
+    [TestCase("failed\n", "\n\tat A.b(A.java:1)\n", "\n\tat A.b(A.java:1)\n")]
+    [TestCase("failed", "\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase(null, "\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("failed\ntwice", null, null)]
+    public void TheStackTraceDoesNotShowTheRestOfAHeaderValue(string? message, string? stackTrace, string? expected)
+    {
+        var exception = new JavaException(message, "a.B", stackTrace);
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception.JavaStackTrace, Is.EqualTo(expected));
+            Assert.That(exception.ToString(), Does.Not.Contain("S3CR3T"));
+        });
+    }
+
     [TestCase("127.0.0.1:1\0[login=S3CR3T]")]
     [TestCase("AAPL\0,IBM")]
     [TestCase("Bearer S3\0CR3T")]

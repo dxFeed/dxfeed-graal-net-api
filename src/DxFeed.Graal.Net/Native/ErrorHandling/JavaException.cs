@@ -32,7 +32,7 @@ public sealed class JavaException : Exception
         : base(CreateErrorMessage(Credentials.Hide(message), Credentials.Hide(className)))
     {
         JavaClassName = Credentials.Hide(className);
-        JavaStackTrace = Credentials.Hide(stackTrace);
+        JavaStackTrace = HideStackTrace(message, stackTrace);
     }
 
 #if NET8_0_OR_GREATER
@@ -68,6 +68,27 @@ public sealed class JavaException : Exception
         base.GetObjectData(info, context);
         info.AddValue(nameof(JavaClassName), JavaClassName);
         info.AddValue(nameof(JavaStackTrace), JavaStackTrace);
+    }
+
+    /// <summary>
+    /// Hides the credentials in a stack trace, which the native library gives without its first line.
+    /// </summary>
+    /// <remarks>
+    /// A message with a line break is cut in the middle: the trace starts with the rest of the message, where a
+    /// credential of several lines has lost the text that tells it is one. The first line of the message is put back
+    /// for the masking.
+    /// </remarks>
+    private static string? HideStackTrace(string? message, string? stackTrace)
+    {
+        var lineEnd = message?.IndexOf('\n') ?? -1;
+        if (lineEnd < 0 || stackTrace == null)
+        {
+            return Credentials.Hide(stackTrace);
+        }
+
+        // The masked value has no line breaks, so the first line may now end where the first stack frame starts.
+        var masked = Credentials.Hide(message!.Substring(0, lineEnd + 1) + stackTrace)!;
+        return masked.Substring(masked.IndexOf('\n') + 1);
     }
 
     private static string CreateErrorMessage(string? message, string? className) =>
