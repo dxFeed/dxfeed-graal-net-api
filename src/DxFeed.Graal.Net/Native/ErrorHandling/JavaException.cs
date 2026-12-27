@@ -15,9 +15,9 @@ namespace DxFeed.Graal.Net.Native.ErrorHandling;
 /// <remarks>
 /// This class encapsulates detailed information about Java exceptions,
 /// including the class name, message, and stack trace from the originating Java exception.
-/// Credentials in the message, the class name and the Java stack trace, such as the user info of a URL
-/// or the values of the <c>user</c>, <c>password</c>, <c>login</c> and <c>token</c> properties,
-/// are replaced by <c>****</c>.
+/// Credentials in the message, the class name and the Java stack trace, such as the user info of a URL,
+/// the values of the <c>user</c>, <c>password</c>, <c>login</c> and <c>token</c> properties
+/// or the value of an HTTP header with a token, are replaced by <c>****</c>.
 /// </remarks>
 [Serializable]
 public sealed class JavaException : Exception
