@@ -18,7 +18,7 @@ using DxFeed.Graal.Net.Utils;
 namespace DxFeed.Graal.Net.Native.Promise;
 
 /// <summary>
-/// Turns native promises of the feed requests into tasks, completed by promise handlers
+/// Turns native promises of the feed and history requests into tasks, completed by promise handlers
 /// (<see cref="PromiseNative.WhenDone"/>) instead of polling.
 /// <br/>
 /// The awaiter owns the native promises it is given: a single promise handle, or a list of promises
@@ -34,6 +34,7 @@ namespace DxFeed.Graal.Net.Native.Promise;
 /// has not run keeps the promise and its user data until the executor runs it. The close of the endpoint cancels the
 /// promises of the time series requests, but not the others (as in the C++ API), and the handlers of the promises
 /// cancelled after the close may never run: then the promise handle and the user data stay allocated.
+/// The handlers of the history promises run on the pool thread of the request, or on the thread that cancels it.
 /// <br/>
 /// The SDK also skips a handler called from a task of a closed event queue (<c>EventQueue</c> runs those tasks in
 /// <c>NativeListener.runMuted</c>); then the promise handle and the user data stay allocated too. This API does not

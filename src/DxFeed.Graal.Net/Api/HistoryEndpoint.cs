@@ -28,8 +28,11 @@ namespace DxFeed.Graal.Net.Api;
 /// </code>
 ///
 /// <p>Each request sends the event type, the symbol, the time range, the format and the compression to the service,
-/// then reads and parses the whole response. The request has no timeout of its own: use
-/// <see cref="GetTimeSeriesAsync{TE}(object, long, long, CancellationToken)"/> with a token to stop waiting for it.</p>
+/// then reads and parses the whole response. It fails when the connection is not established in 30 seconds or when the
+/// service sends nothing for 60 seconds, unless the builder sets other timeouts
+/// (<see cref="Builder.WithConnectTimeout"/>, <see cref="Builder.WithReadTimeout"/>). Nothing limits the time of the
+/// whole request: use <see cref="GetTimeSeriesAsync{TE}(object, long, long, CancellationToken)"/> with a token to
+/// abort it.</p>
 ///
 /// <p>Known limitations of the native SDK that this class wraps:
 /// <list type="bullet">
@@ -41,7 +44,8 @@ namespace DxFeed.Graal.Net.Api;
 /// </list>
 /// </p>
 ///
-/// <p>The endpoint may be used from several threads at once; the requests run in parallel.
+/// <p>The endpoint may be used from several threads at once; the requests run in parallel. The asynchronous requests of
+/// all the endpoints of the process share a pool of at most 16 threads, and further ones wait for a free thread.
 /// The credentials are never shown: <see cref="ToString"/> hides the user info of the address, and the texts of the
 /// exceptions hide the credentials that the service or the network layer mention.</p>
 /// </summary>
@@ -135,9 +139,13 @@ public sealed class HistoryEndpoint : IDisposable
     /// Requests the events of the type <typeparamref name="TE"/> and the symbol within a time range from the service
     /// without blocking the calling thread.
     ///
-    /// <p>The request runs on a thread of its own. A cancellation of the <paramref name="token"/> ends the task as
-    /// cancelled at once; the request itself is not aborted: it runs to its end on that thread, and its result is
-    /// dropped.</p>
+    /// <p>The request runs on a pool of the native SDK with at most 16 threads for the whole process; further requests
+    /// wait for a free thread.</p>
+    ///
+    /// <p>A cancellation of the <paramref name="token"/> ends the task as cancelled at once, aborts the request and
+    /// closes its connection, also while the service does not answer or stops in the middle of the response. A request
+    /// that resolves the host name or connects at that moment, or sets up a tunnel through a proxy, keeps its thread
+    /// until this step ends or its timeout expires; so do not turn the timeouts off without a need.</p>
     /// </summary>
     /// <param name="symbol">
     /// The symbol, such as <c>"AAPL"</c> for time and sales or a <see cref="Events.Candles.CandleSymbol"/> for
@@ -159,7 +167,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// <see cref="EventCodeAttribute"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
-    /// <exception cref="JavaException">If the native endpoint for the request cannot be created.</exception>
+    /// <exception cref="JavaException">If the request cannot be made.</exception>
+    /// <exception cref="NotSupportedException">If the Graal Native SDK library is older than 3.21.0.</exception>
     public Task<IList<TE>> GetTimeSeriesAsync<TE>(
         object symbol,
         long fromTime,
@@ -174,43 +183,11 @@ public sealed class HistoryEndpoint : IDisposable
             return Task.FromCanceled<IList<TE>>(token);
         }
 
-        // The native endpoint is built here, so a Dispose of this endpoint after the call does not reach the request.
-        // The SDK call is synchronous: it runs on a thread of its own, and the token only ends the wait for it.
-        var endpoint = NewNativeEndpoint();
-        var completion = new TaskCompletionSource<IList<TE>>(TaskCreationOptions.RunContinuationsAsynchronously);
-        CancellationTokenRegistration registration = default;
-        try
-        {
-            registration = token.Register(() => completion.TrySetCanceled(token));
-            new Thread(() =>
-            {
-                try
-                {
-                    completion.TrySetResult(endpoint.GetTimeSeries<TE>(symbol, fromTime, toTime));
-                }
-                catch (Exception e)
-                {
-                    completion.TrySetException(e);
-                }
-                finally
-                {
-                    endpoint.Dispose();
-                    registration.Dispose();
-                }
-            })
-            {
-                IsBackground = true,
-                Name = nameof(HistoryEndpoint),
-            }.Start();
-        }
-        catch
-        {
-            registration.Dispose();
-            endpoint.Dispose();
-            throw;
-        }
+        HistoryEndpointBuilderHandle.RequireRequestControl();
 
-        return completion.Task;
+        // The SDK keeps the settings for the request, so neither this Dispose nor the one of this endpoint stops it.
+        using var endpoint = NewNativeEndpoint();
+        return AsIListAsync(endpoint.GetTimeSeriesAsync<TE>(symbol, fromTime, toTime, token));
     }
 
     /// <summary>
@@ -238,6 +215,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// <see cref="EventCodeAttribute"/>.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
+    /// <exception cref="JavaException">If the request cannot be made.</exception>
+    /// <exception cref="NotSupportedException">If the Graal Native SDK library is older than 3.21.0.</exception>
     public Task<IList<TE>> GetTimeSeriesAsync<TE>(
         object symbol,
         DateTimeOffset from,
@@ -262,6 +241,9 @@ public sealed class HistoryEndpoint : IDisposable
     /// <returns>The string representation of the endpoint.</returns>
     public override string ToString() =>
         $"HistoryEndpoint{{Address={address}, Compression={Compression}, Format={Format}}}";
+
+    private static async Task<IList<TE>> AsIListAsync<TE>(Task<List<TE>> events) =>
+        await events.ConfigureAwait(false);
 
     private void CheckRequest(object symbol, long fromTime, long toTime)
     {
@@ -305,6 +287,8 @@ public sealed class HistoryEndpoint : IDisposable
         private string? authToken;
         private HistoryEndpointCompression compression = HistoryEndpointCompression.Zip;
         private HistoryEndpointFormat format = HistoryEndpointFormat.Binary;
+        private int? connectTimeout;
+        private int? readTimeout;
 
         internal Builder()
         {
@@ -350,9 +334,11 @@ public sealed class HistoryEndpoint : IDisposable
         /// </summary>
         /// <param name="authToken">The token, or <c>null</c> to clear it.</param>
         /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentException">If the token has a control character, such as the line break at the end
+        /// of a file it was read from: an HTTP header cannot carry it.</exception>
         public Builder WithAuthToken(string? authToken)
         {
-            this.authToken = authToken;
+            this.authToken = CheckHeaderValue(authToken);
             return this;
         }
 
@@ -363,7 +349,8 @@ public sealed class HistoryEndpoint : IDisposable
         /// </summary>
         /// <param name="authToken">The token, or <c>null</c> to clear the authentication token.</param>
         /// <returns>This builder.</returns>
-        /// <exception cref="ArgumentException">If the token has another scheme, which the service does not take.</exception>
+        /// <exception cref="ArgumentException">If the token has another scheme, which the service does not take, or
+        /// the value of a <see cref="AuthToken.BearerScheme"/> token has a control character.</exception>
         public Builder WithAuthToken(AuthToken? authToken)
         {
             if (authToken == null)
@@ -383,7 +370,7 @@ public sealed class HistoryEndpoint : IDisposable
 
             if (string.Equals(scheme, AuthToken.BearerScheme, StringComparison.OrdinalIgnoreCase))
             {
-                this.authToken = authToken.Value;
+                this.authToken = CheckHeaderValue(authToken.Value);
                 userName = null;
                 password = null;
                 return this;
@@ -430,6 +417,41 @@ public sealed class HistoryEndpoint : IDisposable
         }
 
         /// <summary>
+        /// Sets how long a request waits for the connection to the service. Without it the timeout is 30 seconds.
+        /// </summary>
+        /// <param name="timeout">The timeout, which is rounded up to a whole millisecond;
+        /// <see cref="Timeout.InfiniteTimeSpan"/> for no timeout.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">If the timeout is zero, negative (except
+        /// <see cref="Timeout.InfiniteTimeSpan"/>) or longer than <see cref="int.MaxValue"/> milliseconds.</exception>
+        /// <exception cref="NotSupportedException">If the Graal Native SDK library is older than 3.21.0.</exception>
+        public Builder WithConnectTimeout(TimeSpan timeout)
+        {
+            var milliseconds = ToMilliseconds(timeout);
+            HistoryEndpointBuilderHandle.RequireRequestControl();
+            connectTimeout = milliseconds;
+            return this;
+        }
+
+        /// <summary>
+        /// Sets how long a request waits while the service sends nothing: for the start of the response and for each
+        /// next part of it. It does not limit the time of the whole request. Without it the timeout is 60 seconds.
+        /// </summary>
+        /// <param name="timeout">The timeout, which is rounded up to a whole millisecond;
+        /// <see cref="Timeout.InfiniteTimeSpan"/> for no timeout.</param>
+        /// <returns>This builder.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">If the timeout is zero, negative (except
+        /// <see cref="Timeout.InfiniteTimeSpan"/>) or longer than <see cref="int.MaxValue"/> milliseconds.</exception>
+        /// <exception cref="NotSupportedException">If the Graal Native SDK library is older than 3.21.0.</exception>
+        public Builder WithReadTimeout(TimeSpan timeout)
+        {
+            var milliseconds = ToMilliseconds(timeout);
+            HistoryEndpointBuilderHandle.RequireRequestControl();
+            readTimeout = milliseconds;
+            return this;
+        }
+
+        /// <summary>
         /// Creates an endpoint with the current settings; later changes of the builder do not affect it.
         /// Dispose the endpoint when it is no longer needed.
         /// </summary>
@@ -464,6 +486,16 @@ public sealed class HistoryEndpoint : IDisposable
 
                 handle.WithCompression((int)compression);
                 handle.WithFormat((int)format);
+                if (connectTimeout != null)
+                {
+                    handle.WithConnectTimeout(connectTimeout.Value);
+                }
+
+                if (readTimeout != null)
+                {
+                    handle.WithReadTimeout(readTimeout.Value);
+                }
+
                 return new HistoryEndpoint(handle, Credentials.Hide(address)!, compression, format);
             }
             catch
@@ -471,6 +503,41 @@ public sealed class HistoryEndpoint : IDisposable
                 handle.Dispose();
                 throw;
             }
+        }
+
+        // The HTTP client of the SDK would reject such a token with a message that shows it.
+        private static string? CheckHeaderValue(string? authToken)
+        {
+            foreach (var c in authToken ?? string.Empty)
+            {
+                if (char.IsControl(c))
+                {
+                    throw new ArgumentException(
+                        "The authentication token has a control character, such as a line break.",
+                        nameof(authToken));
+                }
+            }
+
+            return authToken;
+        }
+
+        // The SDK takes 0 for no timeout.
+        private static int ToMilliseconds(TimeSpan timeout)
+        {
+            if (timeout == Timeout.InfiniteTimeSpan)
+            {
+                return 0;
+            }
+
+            if (timeout <= TimeSpan.Zero || timeout > TimeSpan.FromMilliseconds(int.MaxValue))
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(timeout),
+                    timeout,
+                    "The timeout must be positive and at most int.MaxValue milliseconds, or Timeout.InfiniteTimeSpan.");
+            }
+
+            return (int)((timeout.Ticks + TimeSpan.TicksPerMillisecond - 1) / TimeSpan.TicksPerMillisecond);
         }
 
         private static bool IsDefined<T>(T value)

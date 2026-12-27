@@ -4,7 +4,9 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
+using System;
 using System.Runtime.InteropServices;
+using System.Threading;
 using DxFeed.Graal.Net.Native.Interop;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -17,6 +19,31 @@ namespace DxFeed.Graal.Net.Native.CandleWebService;
 /// </summary>
 internal sealed class HistoryEndpointBuilderHandle : JavaHandle
 {
+    /// <summary>
+    /// The first version of the Graal Native SDK with the timeouts of the endpoint and the request that can be
+    /// cancelled. The SDK has no feature name for them.
+    /// </summary>
+    public const string RequestControlSinceVersion = "3.21.0";
+
+    // The answer of the library, which does not change while the process runs.
+    private static readonly Lazy<bool> LibraryHasRequestControl =
+        new(() => HasRequestControl(AskLibrary), LazyThreadSafetyMode.PublicationOnly);
+
+    /// <summary>
+    /// Throws when the library has neither the timeouts of the endpoint nor the request that can be cancelled:
+    /// <see cref="WithConnectTimeout"/>, <see cref="WithReadTimeout"/> and
+    /// <see cref="HistoryEndpointHandle.GetTimeSeriesAsync{TE}"/>.
+    /// </summary>
+    /// <exception cref="NotSupportedException">If the library is older than
+    /// <see cref="RequestControlSinceVersion"/>.</exception>
+    public static void RequireRequestControl()
+    {
+        if (!LibraryHasRequestControl.Value)
+        {
+            throw RequestControlNotSupported();
+        }
+    }
+
     /// <summary>
     /// Creates a builder with the default settings of the SDK: the zip compression and the binary format.
     /// </summary>
@@ -43,11 +70,59 @@ internal sealed class HistoryEndpointBuilderHandle : JavaHandle
         SafeCall(Import.WithFormat(CurrentThread, this, format));
 
     /// <summary>
+    /// Sets the timeout of the connection to the service.
+    /// </summary>
+    /// <param name="milliseconds">The timeout; <c>0</c> for no timeout.</param>
+    public void WithConnectTimeout(int milliseconds) =>
+        SafeCall(Import.WithConnectTimeout(CurrentThread, this, milliseconds));
+
+    /// <summary>
+    /// Sets the timeout of each read of the response.
+    /// </summary>
+    /// <param name="milliseconds">The timeout; <c>0</c> for no timeout.</param>
+    public void WithReadTimeout(int milliseconds) =>
+        SafeCall(Import.WithReadTimeout(CurrentThread, this, milliseconds));
+
+    /// <summary>
     /// Creates an endpoint with the current settings of this builder.
     /// </summary>
     /// <returns>The endpoint.</returns>
     public HistoryEndpointHandle Build() =>
         SafeCall(Import.Build(CurrentThread, this, out var endpoint), endpoint);
+
+    /// <summary>
+    /// Returns whether the probe finds the functions of <see cref="RequireRequestControl()"/>.
+    /// </summary>
+    /// <param name="probe">Calls one of the functions; its <see cref="EntryPointNotFoundException"/> means a library
+    /// without them.</param>
+    /// <returns><c>true</c> if the functions may be called.</returns>
+    internal static bool HasRequestControl(Action probe)
+    {
+        try
+        {
+            probe();
+            return true;
+        }
+        catch (EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Creates the exception of <see cref="RequireRequestControl()"/>.
+    /// </summary>
+    /// <returns>The exception.</returns>
+    internal static NotSupportedException RequestControlNotSupported() =>
+        new("The Graal Native SDK library has no timeouts and no cancellation of the history requests: " +
+            $"version {RequestControlSinceVersion} or later is needed.");
+
+    // All the functions came in the same version, so one of them answers for the others.
+    private static void AskLibrary()
+    {
+        using var builder = Create();
+        builder.WithConnectTimeout(0);
+    }
 
     private static class Import
     {
@@ -133,6 +208,26 @@ internal sealed class HistoryEndpointBuilderHandle : JavaHandle
             ThrowOnUnmappableChar = true,
             EntryPoint = "dxfg_v4_HistoryEndpoint_Builder_withFormat")]
         public static extern int WithFormat(nint thread, HistoryEndpointBuilderHandle builder, int format);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_HistoryEndpoint_Builder_withConnectTimeout")]
+        public static extern int WithConnectTimeout(
+            nint thread,
+            HistoryEndpointBuilderHandle builder,
+            int timeoutInMilliseconds);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_HistoryEndpoint_Builder_withReadTimeout")]
+        public static extern int WithReadTimeout(
+            nint thread,
+            HistoryEndpointBuilderHandle builder,
+            int timeoutInMilliseconds);
 
         [DllImport(
             ImportInfo.DllName,

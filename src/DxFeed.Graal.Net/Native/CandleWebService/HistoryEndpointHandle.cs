@@ -6,10 +6,13 @@
 
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using DxFeed.Graal.Net.Events;
 using DxFeed.Graal.Net.Native.Events;
 using DxFeed.Graal.Net.Native.Graal;
 using DxFeed.Graal.Net.Native.Interop;
+using DxFeed.Graal.Net.Native.Promise;
 using DxFeed.Graal.Net.Native.SymbolMappers;
 using static DxFeed.Graal.Net.Native.ErrorHandling.ErrorCheck;
 
@@ -40,6 +43,34 @@ internal sealed class HistoryEndpointHandle : JavaHandle
         return EventMapper.TakeList<TE>(thread, events);
     }
 
+    /// <summary>
+    /// Requests the events as <see cref="GetTimeSeries{TE}"/> does, without blocking the calling thread
+    /// (<c>dxfg_v4_HistoryEndpoint_getTimeSeriesPromise</c>). The SDK runs the request on its shared pool of at most 16
+    /// threads and keeps what it needs of this endpoint, so the handle may be released after the call.
+    /// The library must have the function: see <see cref="HistoryEndpointBuilderHandle.RequireRequestControl()"/>.
+    /// </summary>
+    /// <param name="symbol">The symbol; its string form is sent to the service.</param>
+    /// <param name="fromTime">The start of the range, in milliseconds since the Unix epoch.</param>
+    /// <param name="toTime">The end of the range, in milliseconds since the Unix epoch.</param>
+    /// <param name="token">The token that cancels the task and aborts the request.</param>
+    /// <typeparam name="TE">The time series event type.</typeparam>
+    /// <returns>The task of the events; the list may be empty.</returns>
+    /// <exception cref="ErrorHandling.JavaException">If the request could not be made.</exception>
+    public Task<List<TE>> GetTimeSeriesAsync<TE>(object symbol, long fromTime, long toTime, CancellationToken token)
+        where TE : ITimeSeriesEvent
+    {
+        var eventCode = EventCodeAttribute.GetEventCode(typeof(TE));
+        SafeCall(Import.GetTimeSeriesPromise(
+            Isolate.CurrentThread,
+            this,
+            eventCode,
+            symbol,
+            fromTime,
+            toTime,
+            out var promise));
+        return PromiseAwaiter.AwaitEventListAsync<TE>(promise, token);
+    }
+
     private static class Import
     {
         [DllImport(
@@ -56,5 +87,20 @@ internal sealed class HistoryEndpointHandle : JavaHandle
             long fromTime,
             long toTime,
             out ListNative<EventTypeNative>* events);
+
+        [DllImport(
+            ImportInfo.DllName,
+            CallingConvention = CallingConvention.Cdecl,
+            ExactSpelling = true,
+            EntryPoint = "dxfg_v4_HistoryEndpoint_getTimeSeriesPromise")]
+        public static extern int GetTimeSeriesPromise(
+            nint thread,
+            HistoryEndpointHandle endpoint,
+            EventCodeNative eventClazz,
+            [MarshalAs(UnmanagedType.CustomMarshaler, MarshalTypeRef = typeof(SymbolMarshaler))]
+            object symbol,
+            long fromTime,
+            long toTime,
+            out nint promise);
     }
 }
