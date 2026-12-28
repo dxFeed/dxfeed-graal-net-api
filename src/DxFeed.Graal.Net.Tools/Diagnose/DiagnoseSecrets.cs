@@ -51,8 +51,9 @@ public sealed class DiagnoseSecrets
     /// texts: the value after <c>=</c> of a key <c>login</c>, <c>user</c>, <c>username</c>, <c>auth</c>,
     /// <c>authorization</c> or of a key that ends with <c>password</c>, <c>passwd</c>, <c>pwd</c>, <c>token</c>,
     /// <c>secret</c>, <c>credentials</c> or <c>apikey</c> (with any prefix before a dot or a <c>-D</c> prefix, any
-    /// case, blanks around <c>=</c>; a quoted value up to its closing quote) becomes <c>=***</c>, and the user
-    /// information before a host (<c>user:password@</c>, <c>scheme://user@</c>) becomes <c>***@</c>.
+    /// case, blanks around <c>=</c>; a quoted value up to its closing quote) becomes <c>=***</c>, the user
+    /// information before a host (<c>user:password@</c>, <c>scheme://user@</c>) becomes <c>***@</c>, and the value of
+    /// an HTTP header after <c>header value:</c> or <c>Authorization:</c> becomes <c>***</c>.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <returns>The text without the credentials.</returns>

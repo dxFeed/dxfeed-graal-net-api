@@ -102,6 +102,36 @@ public class InstrumentProfileReaderTests
         }
     }
 
+    // The HTTP client of Java rejects a header with a line break before it connects, and its error shows the header.
+    [TestCase("http", "Bearer", PasswordMarker + "\n")]
+    [TestCase("http", "Bearer", PasswordMarker + "\r\n")]
+    [TestCase("http", "Bearer", "\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + "\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + "\r\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + "\n" + PasswordMarker + "\r\n" + PasswordMarker)]
+    [TestCase("http", "Bearer", PasswordMarker + " " + PasswordMarker + "\n")]
+    [TestCase("http", "Custom", "a=" + PasswordMarker + ", b=" + PasswordMarker + "\n")]
+    [TestCase("https", "Bearer", PasswordMarker + "\n")]
+    public void FailedReadDoesNotShowATokenWithALineBreak(string protocol, string scheme, string value)
+    {
+        var token = AuthToken.CreateCustomToken(scheme, value);
+
+        var exception = Assert.Catch(() => new InstrumentProfileReader().ReadFromFile($"{protocol}://127.0.0.1:1/x.ipf", token));
+
+        // Boolean checks on purpose: a failed string constraint would print the exception text with the token.
+#pragma warning disable NUnit2011
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception, Is.TypeOf<JavaException>());
+            Assert.That(exception!.Message.Contains(PasswordMarker), Is.False);
+            Assert.That(exception.ToString().Contains(PasswordMarker), Is.False);
+            Assert.That(((JavaException)exception).JavaStackTrace!.Contains(PasswordMarker), Is.False);
+            Assert.That(exception.Message.Contains("header value: ****"), Is.True);
+            Assert.That(((JavaException)exception).JavaStackTrace!.Contains("\tat "), Is.True);
+        });
+#pragma warning restore NUnit2011
+    }
+
     [Test]
     public void ReadFromFileWithCredentialsOrATokenReadsTheSameFile()
     {

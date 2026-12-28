@@ -110,6 +110,40 @@ public class CredentialFormsTest
     public void TheMaskingKeepsItsPlace(string text, string expected) =>
         Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
 
+    // The error of a Java HTTP client that rejects a header shows its value. The value may have line breaks: it ends
+    // with the text, or at the first stack frame.
+    [TestCase("Bearer S3CR3T")]
+    [TestCase("Bearer S3CR3T\n")]
+    [TestCase("Bearer S3CR3T\r\n")]
+    [TestCase("Bearer \nS3CR3T")]
+    [TestCase("Bearer S3CR3T\nS3CR3T\r\nS3CR3T")]
+    [TestCase("Bearer S3CR3T S3CR3T\n\n")]
+    [TestCase("Digest a=S3CR3T, b=\"S3CR3T\"\n")]
+    [TestCase("Bearer S3CR3T\n\tat S3CR3T")]
+    [TestCase("S3CR3T\n")]
+    public void TheHeaderValueOfAnHttpErrorIsMasked(string value)
+    {
+        const string error = "java.lang.IllegalArgumentException: Illegal character(s) in message header value: ";
+        const string frames = "\r\n\tat java.base@25.0.5.1/a.B$C.<init>(B.java:1)\r\n\tat a.D.e(Native Method)\r\n";
+        const string cause = "java.io.IOException: failed\n\tat a.F.g(F.java:2)\nCaused by: ";
+        Assert.Multiple(() =>
+        {
+            Assert.That(Credentials.Hide(error + value), Is.EqualTo(error + "****"));
+            Assert.That(Credentials.Hide(error + value + frames), Is.EqualTo(error + "****" + frames));
+            Assert.That(
+                Credentials.Hide(cause + error + value + "\n\t... 7 more\n"),
+                Is.EqualTo(cause + error + "****\n\t... 7 more\n"));
+        });
+    }
+
+    [TestCase("Authorization: Bearer S3CR3T", "Authorization: ****")]
+    [TestCase("authorization:S3CR3T", "authorization:****")]
+    [TestCase("Proxy-Authorization: Basic UzNDUjNU==", "Proxy-Authorization: ****")]
+    [TestCase("GET /x\r\nAuthorization: Digest a=S3CR3T, b=S3CR3T\r\nHost: h", "GET /x\r\nAuthorization: ****\r\nHost: h")]
+    [TestCase("Authorization:\r\nHost: h", "Authorization:\r\nHost: h")]
+    public void TheValueOfAnAuthorizationHeaderIsMasked(string text, string expected) =>
+        Assert.That(Credentials.Hide(text), Is.EqualTo(expected));
+
     [Test]
     public void ALongTextIsMaskedInLinearTime()
     {
@@ -118,6 +152,10 @@ public class CredentialFormsTest
         Credentials.Hide("x://" + string.Concat(Enumerable.Repeat("a@", 100_000)));
         Credentials.Hide(string.Concat(Enumerable.Repeat("password=a ", 20_000)));
         Credentials.Hide("[" + string.Concat(Enumerable.Repeat("password=a,", 20_000)) + "]");
+        Credentials.Hide("header value: " + string.Concat(Enumerable.Repeat("a\n\tat b", 50_000)));
+        Credentials.Hide("header value: \n" + new string(' ', 200_000));
+        Credentials.Hide("Authorization:" + new string(' ', 200_000));
+        Credentials.Hide(string.Concat(Enumerable.Repeat("Authorization:\n", 20_000)));
         Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(5)));
     }
 
@@ -134,6 +172,7 @@ public class CredentialFormsTest
     [TestCase("com.devexperts.Foo@1a2b3c")]
     [TestCase("user")]
     [TestCase("Token is empty")]
+    [TestCase("Bearer authorization failed")]
     public void TextWithoutCredentialsStaysAsItIs(string text) =>
         Assert.That(Credentials.Hide(text), Is.EqualTo(text));
 
@@ -144,6 +183,36 @@ public class CredentialFormsTest
         Assert.Multiple(() =>
         {
             Assert.That(exception.JavaClassName, Is.EqualTo("a.B?token=****"));
+            Assert.That(exception.ToString(), Does.Not.Contain("S3CR3T"));
+        });
+    }
+
+    // The native library cuts the first line of the stack trace, up to the line separator of the system. A message
+    // with a line break is cut in the middle: the trace starts with the rest of the message.
+    [TestCase("header value: Bearer S3CR3T\nS3CR3T", "S3CR3T\n\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("header value: Bearer \nS3CR3T\nS3CR3T", "S3CR3T\nS3CR3T\n\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("header value: Bearer S3CR3T\r\nS3CR3T", "S3CR3T\r\n\tat A.b(A.java:1)\r\n", "\tat A.b(A.java:1)\r\n")]
+    [TestCase("header value: Bearer S3CR3T\nS3CR3T", "S3CR3T\n", "header value: ****")]
+
+    // The first line does not end with the line separator, so it is not cut.
+    [TestCase(
+        "header value: Bearer S3CR3T\nS3CR3T",
+        "a.B: header value: Bearer S3CR3T\nS3CR3T\r\n\tat A.b(A.java:1)\r\n",
+        "\tat A.b(A.java:1)\r\n")]
+
+    // The trace of any other message stays.
+    [TestCase("failed\ntwice", "twice\n\tat A.b(A.java:1)\n", "twice\n\tat A.b(A.java:1)\n")]
+    [TestCase("failed\ntwice", "a.B: failed\ntwice\r\n\tat A.b(A.java:1)", "a.B: failed\ntwice\r\n\tat A.b(A.java:1)")]
+    [TestCase("failed\n", "\n\tat A.b(A.java:1)\n", "\n\tat A.b(A.java:1)\n")]
+    [TestCase("failed", "\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase(null, "\tat A.b(A.java:1)\n", "\tat A.b(A.java:1)\n")]
+    [TestCase("failed\ntwice", null, null)]
+    public void TheStackTraceDoesNotShowTheRestOfAHeaderValue(string? message, string? stackTrace, string? expected)
+    {
+        var exception = new JavaException(message, "a.B", stackTrace);
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception.JavaStackTrace, Is.EqualTo(expected));
             Assert.That(exception.ToString(), Does.Not.Contain("S3CR3T"));
         });
     }

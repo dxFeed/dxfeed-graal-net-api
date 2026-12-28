@@ -41,6 +41,11 @@ namespace DxFeed.Graal.Net.Native.ErrorHandling;
 /// such as <c>tls+</c> or a key such as <c>address=</c> (the password may have <c>@ : / + =</c>).
 /// </para>
 /// <para>
+/// The value of an HTTP header is masked in two forms: after <c>header value:</c>, as in the error of a Java HTTP client
+/// that rejects a header, up to the first stack frame or the end of the text, since a rejected value may have line
+/// breaks; and after <c>Authorization:</c> or <c>Proxy-Authorization:</c>, any case, up to the end of the line.
+/// </para>
+/// <para>
 /// The rules include those of <c>com.devexperts.util.LogUtil.hideCredentials</c> and of the Diagnose tools of the
 /// other dxFeed APIs.
 /// </para>
@@ -74,6 +79,17 @@ internal static class Credentials
         @"(://)([^/\[\]\s]+)(@)",
         RegexOptions.CultureInvariant);
 
+    // "Illegal character(s) in message header value: Bearer ...": the value is masked with its line breaks, up to the
+    // first stack frame ("at a.b.C.d(C.java:1)" or "... 7 more") or the end of the text.
+    private static readonly Regex RejectedHeaderValue = new(
+        @"(header value:[ \t]*).*?(?=\r?\n[ \t]+(?:at [^\s()]+\([^()\r\n]*\)|\.\.\. [0-9]+ )|\z)",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase | RegexOptions.Singleline);
+
+    // "Authorization: Basic ...", and "Proxy-Authorization:" by its end.
+    private static readonly Regex AuthorizationHeader = new(
+        @"(Authorization:[ \t]*)[^\s][^\r\n]*",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
     private enum Place
     {
         Free,
@@ -103,7 +119,14 @@ internal static class Credentials
             return text;
         }
 
-        return HideByForm(SchemeUserInfo.Replace(text!, "$1" + placeholder + "$3"), placeholder);
+        text = HideHeaderValues(text!, placeholder);
+        return HideByForm(SchemeUserInfo.Replace(text, "$1" + placeholder + "$3"), placeholder);
+    }
+
+    private static string HideHeaderValues(string text, string placeholder)
+    {
+        text = RejectedHeaderValue.Replace(text, "$1" + placeholder);
+        return AuthorizationHeader.Replace(text, "$1" + placeholder);
     }
 
     private static string HideByForm(string text, string placeholder)
