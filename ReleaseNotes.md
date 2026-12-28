@@ -1,3 +1,252 @@
+## v3.4.0
+
+* **\[MDAPI-847]\[.NET]** The exception of `InstrumentProfileReader.ReadFromFile(address, token)` no longer shows the
+  token when it has a line break, for example at the end of a token read from a file. The HTTP client of Java rejects
+  such a token before it is sent and puts it into the text of the exception, which applications often log. If this
+  happened to a token of yours, replace the token.
+    * The value of an `Authorization:` or `Proxy-Authorization:` header is now masked too in the exceptions and the log
+      messages of the native library and in the output of the Diagnose tool.
+* **\[MDAPI-842]\[.NET]** `TapeWriter` calls the `dxfg_v4_qtp_*` functions of the Graal Native SDK instead of the
+  `dxfg_v4_tape_*` ones, which SDK 3.21.0 deprecates. The API and the bytes of the tapes are the same.
+    * An application that replaces the native library of the package needs version 3.21.0 or later of it for the tape
+      writer. With an older one `TapeWriter.IsAvailable` is `false`, and opening a tape throws a
+      `NotSupportedException`.
+* **\[MDAPI-824]\[.NET]** The API is built on Graal Native SDK 3.21.1 with QDS 3.360.
+    * New order sources `OrderSource.TSX`, `tsx`, `TSXV` and `tsxv` of the Toronto Stock Exchange and the TSX Venture
+      Exchange. `Order` events are publishable on all four; `TSX` and `TSXV` have a full order book.
+    * **Behavior change:** endpoints with the roles `StreamFeed`, `StreamPublisher` and `LocalHub` now take the
+      defaults of their properties from the system properties (`SystemProperty`), as the other roles do; before, they
+      ignored them. A property set in the builder takes precedence, so set there a property that must not follow the
+      system one, for example `WithProperty(DXEndpoint.DXEndpointEventTimeProperty, "false")`.
+    * `TapeWriter.Open` writes compressed (`.gz`, `.zip`) and split tapes and takes more options of QD.
+      `TapeRecord.All` includes the records `Message` and `Configuration` with a field of the new type
+      `TapeSerialType.SerialObject`, so the numbers of the records after them changed. A text or csv tape rejects these
+      two records with a `TapeException`: a loop over `TapeRecord.All` that writes such a tape must leave them out.
+    * `HistoryEndpoint` passes symbols with `&`, `#` or spaces correctly.
+    * **Deprecated:** macOS x64 (`osx-x64`). Graal Native SDK 3.22.0 removes its library, so a later version of the
+      API, on that SDK, will have neither the library nor the tools and samples for `osx-x64`. This version supports
+      it as before.
+* **\[MDAPI-812]\[.NET]** `CandleSymbol` of a `null` symbol no longer throws `NullReferenceException` from `Equals`
+  and `GetHashCode`, so it can be compared and put into a set or a dictionary; two such symbols are equal.
+  `Candle.EventSymbol` of a `null` candle symbol is now `null`, as for the other events, instead of the string
+  `"null"` (which a published candle sent as the symbol `"null"`).
+* **\[MDAPI-810]\[.NET]** On .NET Framework an application domain that uses the API can be unloaded without closing its
+  endpoints. Before, the first callback of the native library into the unloaded domain ended the process with an
+  `AppDomainUnloadedException`. Now the library calls `SdkShutdown.Shutdown()` for the domain when it is unloaded: its
+  listeners stop, and its endpoints and connections are closed. The other domains are not affected, and a new domain
+  can use the API. See "Application domains of .NET Framework" in the README.
+    * `SdkShutdown.Shutdown()` first cancels the `DXFeed` requests that are not complete: their tasks fail with a
+      `JavaException`, and so do the requests made afterwards, unless their result is available at once. Before, such a
+      task could stay incomplete forever, and a request to an endpoint created after the shutdown still worked.
+    * The state change listeners of `DXEndpoint` and `InstrumentProfileConnection` and the update listeners of
+      `InstrumentProfileCollector` can be collected as soon as they are removed. Before, they waited for the garbage
+      collector of the native library.
+    * An application that replaces the native library of the package needs version 3.21.0 or later of it for the
+      requests of `DXFeed` that return a task.
+* **\[MDAPI-808]\[.NET]** A received `Candle` no longer parses its candle symbol again for every event: the symbols
+  of received candles are parsed once and shared by the events of each symbol. Receiving a candle allocates
+  144 bytes instead of about 1 KB and runs about 20 times faster on .NET 8 and on .NET Framework; with more
+  candle symbols than the library keeps parsed (4 096), the symbols beyond them are parsed as before.
+* **\[MDAPI-806]\[.NET]** `Underlying.Expiration` is marked obsolete and will be removed in the next major version.
+  The underlying has no expiration of its own, so neither the native event nor the Java API carries it: the library
+  never set the property and did not publish it. The expiration of an option series is `Series.Expiration`.
+* **\[MDAPI-802]\[.NET]** `DXFeedSubscription.GetSymbols` called while another thread adds, removes, sets or clears
+  the symbols of the same subscription no longer crashes the process. These calls on one subscription now run one at
+  a time, together with `Close`, the aggregation period and events batch limit setters and adding or removing a change
+  handler, so that a change handler may read or change the symbols while another thread changes them.
+* **\[MDAPI-801]\[.NET]** After a failed creation of the isolate (for example, an unknown isolate argument), every
+  later call of the API throws `InvalidOperationException` that says the creation is not retried, with the exception
+  of the failure as its inner exception; before, the same exception object was thrown again by every call.
+  * A failure to set a system property of `dxfeed.system.properties` or of a `DXFEED_` environment variable while
+    the isolate is created now throws that `JavaException`, not an `InvalidOperationException` of a recursive
+    creation.
+  * When adding a state change listener to an endpoint fails, the listener is not kept: its native handle is released
+    and a later removal does nothing.
+  * Symbols and symbol lists whose conversion fails no longer leak the native memory converted before the failure.
+* **\[MDAPI-799]\[.NET]** Each target framework of the NuGet package has its own XML documentation; before, all three
+  had the same file, that of the framework built last.
+  * The NuGet package has a symbol package (`.snupkg`) on nuget.org and on the GitHub release: a debugger steps into
+    the library, with its sources fetched from GitHub by Source Link.
+* **\[MDAPI-798]\[.NET]** The package depends on Microsoft.Extensions 10.0 (was 8.0, out of support since November
+  2026) and no longer on `Microsoft.Extensions.Configuration.Binder`, which the library did not use.
+    * An application on .NET 6 or .NET 7, which gets the `netstandard2.0` build, sees a build warning of
+      Microsoft.Extensions that it does not support the framework; `<SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>`
+      in the project file hides it. .NET Framework 4.6.2 and later, and .NET 8 and later, are supported as before.
+    * An application that references a Microsoft.Extensions package or `System.Collections.Immutable` of an older
+      version directly gets the package downgrade error NU1605 on restore; it raises that reference to 10.0.x.
+    * The Tools use System.CommandLine 3.0 (was a 2022 beta); their options and output are the same.
+    * The UI samples use Avalonia 12 and ScottPlot 5.1. `MarketDepthModelSample` and `PriceLevelBookSample` show
+      their tables with the DataGrid of Avalonia instead of TreeDataGrid, whose versions for Avalonia 12 need a
+      commercial license.
+* **\[MDAPI-797]\[.NET]** `IndexedEventModel` and `TimeSeriesEventModel` apply a large snapshot or transaction in
+  O(n log n) instead of O(n²): a snapshot of a long time series, which comes in decreasing order of the index, no
+  longer slows down quadratically with its size, and a snapshot far larger than `SizeLimit` drops the extra events at
+  once instead of one at a time. The order of the events, the snapshot and transaction flags, the size limit and the
+  `EventsChanged` calls are unchanged.
+    * `IndexedTxModel` and `TimeSeriesTxModel` with `WithSnapshotProcessing(true)` reduce a snapshot with a typed map
+      instead of an untyped `OrderedDictionary`, without boxing the index of each event.
+* **\[MDAPI-796]\[.NET]** The strings of the events are decoded from the native UTF-8 with one allocation instead
+  of two and without a call into the runtime for every byte, so receiving events allocates less and takes less time:
+  mapping a `TimeAndSale` with its four strings allocates about a third less memory and runs about 1.3 times faster
+  on .NET 8 and about 3 times faster on .NET Framework. Strings sent to the native code are encoded straight into
+  the native memory, without an intermediate array.
+* **\[MDAPI-792]\[.NET]** A shared `EventQueue` serves several subscriptions on one polling thread.
+    * `EventQueue.CreateShared()` creates a queue with no subscription; `Attach(subscription, tag)` attaches
+      subscriptions to it, and `PollTagged` returns each event with the tag of its subscription (`TaggedEvent`).
+      `Poll` returns the events of all the subscriptions without their tags.
+    * A subscription leaves a shared queue only by being closed; the queue stays open then. As for a bound queue,
+      attach a subscription before its symbols are added if it is attached to a feed.
+    * Experimental (`DXFEED0001`): `EventQueue.SetReadySignal(EventWaitHandle)` on Windows and
+      `SetReadySignal(int fileDescriptor)` on Linux and macOS give the queue an OS object that the native library
+      makes ready whenever the queue has work, so an event loop of the host (a UI toolkit, a game engine) waits for it
+      with its other sources and polls with a zero timeout; `ClearReadySignal()` removes it. The object stays owned
+      by the caller; the queue keeps the handle of a Windows event open until it no longer writes to it.
+* **\[MDAPI-791]\[.NET]** `DXFeedSubscription` has its own executor and returns its decorated symbols, as in the
+  Java API.
+  * `SetExecutor(InPlaceExecutor)` makes the listeners of one subscription run inside
+    `InPlaceExecutor.ProcessAllPendingTasks()`, on the calling thread, without changing the executor of the endpoint;
+    `null` resets it, and `GetExecutor()` returns the executor that was set. A subscription that has an `EventQueue`
+    cannot take an executor, and a subscription with an executor cannot get a queue.
+  * `GetDecoratedSymbols()` returns the symbols as the change events report them: the symbols of a
+    `DXFeedTimeSeriesSubscription` are wrapped in a `TimeSeriesSubscriptionSymbol` with its from-time.
+* **\[MDAPI-790]\[.NET]** `SdkShutdown` shuts the native library down gracefully at the end of the application:
+  `SdkShutdown.Shutdown()` stops the calls of all the listeners, closes all the endpoints (the default ones too),
+  event queues and instrument profile connections, and waits for the endpoints; `Shutdown(TimeSpan)` bounds the wait.
+  After it, the objects are disposed as usual and the process exits without a callback running into them. See
+  [Shutdown](README.md#shutdown).
+  * `SdkShutdown.CloseAllAndAwaitTermination()` closes all the endpoints and connections and waits for them, without
+    stopping the listeners.
+  * A call from a listener or another callback of the native library throws `InvalidOperationException` where the
+    library can detect it.
+  * The shutdown cannot be undone: listeners added afterwards are never called, event queues created afterwards are
+    closed from the start.
+* **\[MDAPI-789]\[.NET]** Instrument profiles: the state of an `InstrumentProfileConnection`, reading profiles
+  from a stream, and generations of the `InstrumentProfileCollector`, as in the Java API.
+    * `InstrumentProfileConnection.GetState`, `AddStateChangeListener`, `RemoveStateChangeListener` and
+      `WaitUntilCompleted`. A listener that throws does not stop the connection or the other listeners: the
+      exception is logged by its type and stack trace. `Close` removes the listeners.
+    * `InstrumentProfileReader.Read(Stream)` and `Read(Stream, address)` read profiles from a stream, plain, zip or
+      gzip, detected by the content; the address names the origin of the data in messages about it.
+    * `InstrumentProfileGeneration`, `InstrumentProfileCollector.UpdateInstrumentProfiles(profiles, generation)`
+      and `RemoveGenerations` remove all profiles of a feed at once; `InstrumentProfileCollector.SetExecutor`
+      takes an `InPlaceExecutor` to notify the update listeners on a thread of the application.
+    * `InstrumentProfileCollector.UpdateInstrumentProfile` keeps the custom fields of the profile (before, they were
+      dropped) and throws `ArgumentNullException` for a `null` profile.
+    * `InstrumentProfileCollector.RemoveUpdateListener` no longer deadlocks when it runs while the listener is
+      being notified on another thread and the listener calls into the collector.
+    * New sample `IpfWriteSample` writes profiles to a file and to a stream and reads them back. `IpfLiveSample`
+      waits until the profiles are loaded, prints the profile type instead of the .NET class name, and keeps the
+      latest version of a profile that is updated again.
+    * `IpfSample` and `OptionChainSample` hide the user and password of the IPF address they print.
+* **\[MDAPI-788]\[.NET]** `Logging` brings the log of the native library and the failures of the library itself to
+  one .NET callback, and sets the level of the log at run time.
+    * `Logging.SetListener(Action<LogEntry>)` sets the listener once per process; from then on the native library
+      writes nothing to the console or the log files, and the library writes nothing to `Console.Error`.
+      `Logging.SetLevel` and `Logging.SetErrLevel` set the levels at any time. Without these calls nothing changes.
+    * A `LogEntry` has the level, the time, the thread, the logger, the message, and the class name and the frames of
+      the exception, never the message of an exception; the texts of the native library pass the credential masker.
+    * The library writes its own failures through one internal log that never prints the message of an exception.
+    * New sample `LoggingSample` and the README section "Logging".
+* **\[MDAPI-787]\[.NET]** A slow consumer can detect lost events and ask the server for a lower data rate:
+  * `DXFeedSubscription.TotalDroppedEvents` (`GetTotalDroppedEvents()`) counts the events the subscription lost
+    because its listeners were slower than the feed; `GetAggregationPeriodInfo()` tells the aggregation period
+    applied to its events, as the new `TimePeriodInfo`.
+  * `DXEndpoint.GetRequestedAggregationPeriod()` and `SetRequestedAggregationPeriod(TimeSpan?)` request an
+    aggregation period from the server, and `GetAggregationPeriodInfo()` tells the periods the server applies.
+  * New property constants `DXEndpoint.DXFeedRequestedAggregationPeriodProperty`, `DXFeedStripeProperty` and
+    `DXFeedStickySubscriptionProperty`.
+  * `EventQueue.DroppedEvents` (`GetDroppedEvents()`) counts the events the queue lost, and `EventQueue.WakeUp()`
+    makes the poll in progress, or the next one, return an empty list at once, so a thread that polls with an
+    infinite timeout can be stopped without closing the queue.
+* **\[MDAPI-770]\[.NET]** An exception thrown by an `InstrumentProfileUpdateListener` no longer ends the process.
+    * The exception is caught and printed to the standard error (its type and stack trace); later updates still
+      notify the listener.
+    * The update listeners are registered per `InstrumentProfileCollector`: a listener added to two collectors is
+      notified by both, and removing it from one leaves the other one notifying it. As in Java, a listener added
+      twice to one collector is notified twice until it is removed twice (before, the second addition was
+      ignored).
+    * The library no longer holds every listener ever added for the life of the process.
+* **\[MDAPI-769]\[.NET]** The native libraries are looked for only where they are installed: the native assets of
+  the package, the directory of `DxFeed.Graal.Net.dll` and the safe directories of Windows. On Windows they are no
+  longer looked for in the current directory or `PATH`, where a planted `DxFeedGraalNativeSdk.dll` would load into
+  the process. An application that relied on the current directory or `PATH` to find the native library (for
+  example, a shadow-copied ASP.NET site with its `bin` on `PATH`) has to put the library next to
+  `DxFeed.Graal.Net.dll` or the executable.
+  * The release workflow fails for a release or a pre-release without the strong-name key and checks the public
+    key token of the package, and the package is checked against `SHA256SUMS` of the GitHub release before it is
+    pushed to nuget.org.
+* **\[MDAPI-767]\[.NET]** `AuthToken.ToString()` returns the scheme and a mask, such as `Basic ****`, instead of the
+  credential, so a token written to a log, a message or an exception text no longer leaks; the debugger shows the
+  same text and does not expand `Value`, `Password`, `HttpAuthorization` or the native handle.
+    * This deliberately differs from the Java API, whose `AuthToken.toString()` returns the credential. Use
+      `HttpAuthorization` for the value of the HTTP `Authorization` header, or `Scheme` and `Value`.
+* **\[MDAPI-766]\[.NET]** Credentials are masked in more error texts, and a string with a NUL character is rejected
+  before it reaches the native code.
+    * One masker hides credentials in the message, class name and Java stack trace of `JavaException`, in the
+      messages of `TapeException` that come from the native code, and in the output of the Tools. It also masks keys
+      that end with `password`, `token`, `secret` or `apikey` (`keyStorePassword=`, `access_token=`), `username=`,
+      `auth=` and `authorization=`, a key at the start of the text, a password with `,` or `)` inside a property
+      block, and `user:password@host` without a scheme or with `/` in the password.
+    * A string with a NUL character passed to the native code (an address, a symbol, a token, a system property)
+      throws `ArgumentException`. Before, the native code used only the part before the NUL.
+* **\[MDAPI-765]\[.NET]** `IndexedEventModel`, `TimeSeriesEventModel` and `MarketDepthModel` call their handlers
+  after the lock of the model is released. A handler may wait for another thread that reads or changes the model
+  (`GetEvents()`, `Count`, `GetDepthLimit()`, `SizeLimit`, `SetDepthLimit`) without a deadlock, and a slow handler no
+  longer blocks the readers of the model. The handlers of one model are still never called concurrently and see the
+  changes in order; changes made while a handler runs are reported together by its next call, and a handler that
+  changes the model gets that call after it returns, not inside the change.
+  * `MultipleMarketDepthSample`: `MultipleMarketDepthModel` disposes a removed model and calls its own listener outside
+    its lock, which the listeners of the models take too; before, `RemoveSymbol` could wait forever for a model whose
+    listener waited for that lock.
+* **\[MDAPI-764]\[.NET]** The thread that makes the first call of the API, and so creates the isolate, detaches from
+  the isolate when it exits, like every other thread the API attaches; before, a short-lived first thread stayed
+  in the thread list of the isolate.
+  * On .NET Framework the thread exit callback is the native `graal_detach_thread` too, so no managed code runs
+    when a thread exits: a thread that exited after the application domain of the library was unloaded (as a test
+    host does at the end of a run) failed the process with `AppDomainUnloadedException`.
+* **\[MDAPI-763]\[.NET]** The symbol, aggregation period and batch limit members of `DXFeedSubscription` throw
+  `ObjectDisposedException` after `Dispose()`, as its other members do, instead of calling the released native
+  subscription, and a concurrent `Dispose()` no longer releases it during such a call.
+  * `AddSymbols`, `RemoveSymbols`, `GetSymbols`, `SetSymbols`, `Clear`, `GetAggregationPeriod`,
+    `SetAggregationPeriod`, `GetEventsBatchLimit`, `SetEventsBatchLimit` and the properties `AggregationPeriod` and
+    `EventsBatchLimit`; on a closed subscription they work as before.
+  * `IndexedTxModel.SetSources` and `TimeSeriesTxModel.SetFromTime` on a disposed model throw
+    `ObjectDisposedException` too.
+* **\[MDAPI-762]\[.NET]** `MarketDepthModel` with an aggregation period calls the listener once per aggregation period.
+  A snapshot, `SetDepthLimit` or `SetAggregationPeriod` that cancelled a pending timer no longer adds a call from
+  the thread pool, and the next changes are not notified twice. `Dispose()` cancels the pending timer: the listener
+  is not called after it returns. `SetAggregationPeriod(0)` notifies the pending changes at once.
+* **\[MDAPI-761]\[.NET]** A listener that throws or an event that cannot be mapped no longer loses a batch of events
+  for the other listeners, and a `TxModelListener` that throws no longer breaks the transactions of `IndexedTxModel`
+  and `TimeSeriesTxModel`.
+  * `DXFeedSubscription` delivers each batch to every listener even when one of them throws; the exception is
+    written to `Console.Error` by its type and stack frames, without its message.
+  * An event that the library cannot map, such as an event type of a newer native SDK, is skipped and the other
+    events of its batch are delivered; the first such event of each event code and exception type is written to
+    `Console.Error`.
+  * When a `TxModelListener` throws, the next transaction of that source holds only its own events and is not
+    taken for a snapshot, and the other events and sources of the batch are still delivered.
+* **\[MDAPI-759]\[.NET]** Added `HistoryEndpoint` to download the history of time series events, such as `Candle`
+  and `TimeAndSale`, from the candle web service without a feed connection.
+  * `HistoryEndpoint.NewBuilder()` sets the address, the user name and the password or an auth token
+    (`WithAuthToken(string)` or `WithAuthToken(AuthToken)`), the compression (`HistoryEndpointCompression`) and
+    the format (`HistoryEndpointFormat`).
+  * `GetTimeSeries<TE>` blocks until the response is parsed; `GetTimeSeriesAsync<TE>` returns a `Task` and
+    takes a `CancellationToken`. Both accept the time range in milliseconds or as `DateTimeOffset`.
+  * A cancellation of the token completes the task at once, aborts the request and closes its connection. The
+    asynchronous requests share a pool of at most 16 threads in the process; further requests wait for a free thread.
+  * `WithConnectTimeout` and `WithReadTimeout` of the builder set the timeouts of a request. Without them it waits
+    30 seconds for the connection and 60 seconds while the service sends nothing.
+  * The credentials never reach `ToString` or the texts of the exceptions. A token with a control character, such as a
+    line break at its end, is rejected.
+  * Known limitation of the native SDK: the time range is sent in the local time zone of the process without
+    naming the zone, and the service reads it in its own zone, so the events may be shifted.
+  * `CandleDataSample` downloads the candles and the time and sales with `HistoryEndpoint` instead of parsing
+    the CSV response itself.
+* **\[MDAPI-757]\[.NET]** On macOS the thread exit callback that detaches native threads declares the pthread TLS
+  key with its real size (`pthread_key_t` is 8 bytes there, not 4), so registering the key no longer writes past
+  a 4-byte variable.
+
 ## v3.3.0
 
 * **\[MDAPI-751]\[.NET]** `OtcMarketsOrder.ToString()` prints the flags of the order (`open`, `unsolicited`,

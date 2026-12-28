@@ -45,11 +45,11 @@
 
     <!-- Versioning -->
     <!-- Assembly version (System.Reflection.Assembly.GetExecutingAssembly()) -->
-    <AssemblyVersion>3.3.0</AssemblyVersion>
+    <AssemblyVersion>3.4.0</AssemblyVersion>
     <!-- File (dll) version -->
-    <FileVersion>3.3.0.0</FileVersion>
+    <FileVersion>3.4.0.0</FileVersion>
     <!-- NuGet (product) version -->
-    <Version>3.3.0</Version>
+    <Version>3.4.0</Version>
 
     <!-- Strong name signing -->
     <SignAssemblyKeyPath>$(MSBuildThisFileDirectory)/DxFeed.snk</SignAssemblyKeyPath>
