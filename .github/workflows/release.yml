@@ -113,6 +113,27 @@ jobs:
           dotnet tool install -g dotnet-script --version 2.0.1
           dotnet script publish.csx
 
+      # publish.csx asks for no symbols, and Directory.Build.targets removes those of the native libraries of the packages.
+      # A .pdb that gets into an archive another way fails here: the Windows samples of v3.4.0 had 100 MB of them (unpacked).
+      - name: Check that the archives have no debug symbols
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archives = @(Get-ChildItem "$env:GITHUB_WORKSPACE/artifacts/Publish" -Recurse -Filter '*.zip')
+          if ($archives.Count -eq 0) { Write-Output '::error::No archives of the tools and the samples'; exit 1 }
+          $failed = $false
+          foreach ($archive in $archives) {
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive.FullName)
+            try { $symbols = @($zip.Entries.FullName | Where-Object { $_ -like '*.pdb' }) } finally { $zip.Dispose() }
+            Write-Output "$($archive.Name): $($symbols.Count) .pdb files"
+            if ($symbols.Count -gt 0) {
+              Write-Output "::error::$($archive.Name) contains debug symbols: $($symbols -join ', ')"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
+
       - name: Pack NuGet
         run: dotnet pack src/DxFeed.Graal.Net -c Release --property:PackageOutputPath="$GITHUB_WORKSPACE/artifacts/Packages"
 

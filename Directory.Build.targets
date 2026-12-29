@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- A package may ship the debug symbols of its native library next to it (SkiaSharp.NativeAssets.Win32 has a .pdb of
+       80 MB), and publish copies them as any other native file: DebugType, DebugSymbols and
+       AllowedReferenceRelatedFileExtensions apply to managed assemblies only. Nobody needs them to run the published
+       application. The symbols of the projects themselves are not native assets of a package and stay. -->
+  <Target Name="RemoveNativeSymbolsFromPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.AssetType)' == 'native' and '%(Extension)' == '.pdb'"/>
+    </ItemGroup>
+  </Target>
+
+</Project>
