@@ -289,18 +289,6 @@ public abstract class AbstractTxModel<TE> : IDisposable
         }
 
         /// <summary>
-        /// Sets the listener for transaction notifications.
-        /// The listener cannot be changed or added once the model has been built.
-        /// </summary>
-        /// <param name="listener">The transaction listener.</param>
-        /// <returns>The builder instance.</returns>
-        public TB WithListener(TxModelListener<TE> listener)
-        {
-            Listener = listener;
-            return (TB)this;
-        }
-
-        /// <summary>
         /// Builds an instance of the model based on the provided parameters.
         /// </summary>
         /// <returns>The created model.</returns>

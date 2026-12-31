@@ -4,9 +4,7 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
 // </copyright>
 
-using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using DxFeed.Graal.Net.Api;
 using DxFeed.Graal.Net.Api.Osub;
 using DxFeed.Graal.Net.Events;
@@ -145,22 +143,6 @@ public sealed class TimeSeriesTxModel<TE> : AbstractTxModel<TE>
             Listener = listener is null ? null : (_, events, isSnapshot) => listener(events, isSnapshot);
             return this;
         }
-
-        /// <summary>
-        /// Sets the listener for transaction notifications.
-        /// The listener cannot be changed or added once the model has been built.
-        ///
-        /// <p>Time series events have no sources, so the listener always receives
-        /// <see cref="IndexedEventSource.DEFAULT"/>. Use <see cref="WithListener(TimeSeriesTxModelListener{TE})"/>,
-        /// which has no source parameter.</p>
-        /// </summary>
-        /// <param name="listener">The transaction listener.</param>
-        /// <returns><c>this</c> builder.</returns>
-        [Obsolete("Use WithListener(TimeSeriesTxModelListener<TE>) instead: time series events have no sources. " +
-                  "This method will be removed in the next major version.")]
-        [EditorBrowsable(EditorBrowsableState.Never)]
-        public new Builder WithListener(TxModelListener<TE> listener) =>
-            base.WithListener(listener);
 
         /// <summary>
         /// Builds an instance of <see cref="TimeSeriesTxModel{TE}"/> based on the provided parameters.

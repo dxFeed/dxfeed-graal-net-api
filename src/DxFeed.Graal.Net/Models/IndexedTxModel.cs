@@ -175,6 +175,18 @@ public sealed class IndexedTxModel<TE> : AbstractTxModel<TE>
         }
 
         /// <summary>
+        /// Sets the listener for transaction notifications.
+        /// The listener cannot be changed or added once the model has been built.
+        /// </summary>
+        /// <param name="listener">The transaction listener.</param>
+        /// <returns><c>this</c> builder.</returns>
+        public Builder WithListener(TxModelListener<TE> listener)
+        {
+            Listener = listener;
+            return this;
+        }
+
+        /// <summary>
         /// Builds an instance of <see cref="IndexedTxModel{TE}"/> based on the provided parameters.
         /// </summary>
         /// <returns>The created <see cref="IndexedTxModel{TE}"/>.</returns>
