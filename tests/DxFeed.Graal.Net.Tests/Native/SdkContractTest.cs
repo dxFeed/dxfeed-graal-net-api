@@ -24,7 +24,7 @@ namespace DxFeed.Graal.Net.Tests.Native;
 /// bump of the <c>DxFeed.Graal.Native</c> package.
 /// </summary>
 [TestFixture]
-public class SdkContractTest
+internal sealed class SdkContractTest
 {
     /// <summary>
     /// The imported functions of the <c>experimental</c> tier. A new one needs a decision on its gate

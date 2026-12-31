@@ -11,7 +11,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <br/>
 /// Porting Java class <c>com.dxfeed.event.impl.TimeNanosUtil</c>.
 /// </summary>
-public static class TimeNanosUtil
+internal static class TimeNanosUtil
 {
     /// <summary>
     /// Number of nanoseconds in millisecond.

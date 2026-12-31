@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <summary>
 /// Utility class for parsing symbols.
 /// </summary>
-public static class SymbolParser
+internal static class SymbolParser
 {
     /// <summary>
     /// Parses an input string and returns a set of symbols.

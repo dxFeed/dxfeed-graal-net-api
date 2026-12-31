@@ -69,12 +69,11 @@ public class DXFeed
     /// Creates new subscription for a list of event types that is <i>attached</i> to this feed.
     /// </summary>
     /// <param name="eventTypes">
-    /// The list of event types.
-    /// Events types must be implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// The list of event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/>.
     /// </param>
     /// <returns>The created <see cref="DXFeedSubscription"/>.</returns>
     /// <exception cref="ArgumentException">
-    /// If one on the specified <see cref="Type"/> has no <see cref="EventCodeAttribute"/>.
+    /// If one of the specified types is not an event type of this library.
     /// </exception>
     public DXFeedSubscription CreateSubscription(params Type[] eventTypes)
     {
@@ -88,12 +87,11 @@ public class DXFeed
     /// Creates new subscription for a list of event types that is <i>attached</i> to this feed.
     /// </summary>
     /// <param name="eventTypes">
-    /// The list of event types.
-    /// Events types must be implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// The list of event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/>.
     /// </param>
     /// <returns>The created subscription.</returns>
     /// <exception cref="ArgumentException">
-    /// If one on the specified <see cref="Type"/> has no <see cref="EventCodeAttribute"/>.
+    /// If one of the specified types is not an event type of this library.
     /// </exception>
     public DXFeedSubscription CreateSubscription(IEnumerable<Type> eventTypes) =>
         CreateSubscription(eventTypes.ToArray());
@@ -104,7 +102,8 @@ public class DXFeed
     /// <see cref="long.MaxValue"/>: it receives no events until the time is set.
     /// </summary>
     /// <param name="eventTypes">
-    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// The event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/> and implement
+    /// <see cref="ITimeSeriesEvent"/>.
     /// </param>
     /// <returns>The created subscription.</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
@@ -119,7 +118,8 @@ public class DXFeed
     /// <see cref="CreateTimeSeriesSubscription(Type[])"/>.
     /// </summary>
     /// <param name="eventTypes">
-    /// The event types; each must implement <see cref="ITimeSeriesEvent"/> and have <see cref="EventCodeAttribute"/>.
+    /// The event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/> and implement
+    /// <see cref="ITimeSeriesEvent"/>.
     /// </param>
     /// <returns>The created subscription.</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
@@ -253,7 +253,7 @@ public class DXFeed
     /// <returns>A new list of the events; empty if there is no subscription or no data.</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="source"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <typeparamref name="TE"/> has no <see cref="EventCodeAttribute"/>.
+    /// If <typeparamref name="TE"/> is not an event type of this library.
     /// </exception>
     /// <exception cref="JavaException">
     /// If the request fails, for example when <paramref name="symbol"/> is <c>null</c>.
@@ -304,7 +304,7 @@ public class DXFeed
     /// <typeparam name="TE">The event type.</typeparam>
     /// <returns>A new list of the events; empty if there is no subscription or no data.</returns>
     /// <exception cref="ArgumentException">
-    /// If <typeparamref name="TE"/> has no <see cref="EventCodeAttribute"/>.
+    /// If <typeparamref name="TE"/> is not an event type of this library.
     /// </exception>
     /// <exception cref="JavaException">
     /// If the request fails, for example when <paramref name="symbol"/> is <c>null</c>.

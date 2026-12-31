@@ -13,7 +13,7 @@ using System.Text;
 /// <summary>
 /// Provides methods for marshaling strings to and from unmanaged UTF-8 null-terminated strings.
 /// </summary>
-public static class Utf8StringMarshaler
+internal static class Utf8StringMarshaler
 {
     /// <summary>
     /// Converts the given string to an unmanaged UTF-8 null-terminated string.

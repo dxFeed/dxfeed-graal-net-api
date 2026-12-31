@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Native.Events;
 /// A list of all events, that can be passed to/from native code, represented as a numeric code.
 /// In a particular case, these are implementations <see cref="IEventType"/>.
 /// </summary>
-public enum EventCodeNative
+internal enum EventCodeNative
 {
     /// <summary>
     /// <see cref="Quote"/>.

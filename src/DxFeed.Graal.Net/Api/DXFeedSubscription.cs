@@ -133,13 +133,13 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <see cref="DXFeed.AttachSubscription"/>. Its event types cannot be changed later.
     /// </summary>
     /// <param name="eventTypes">
-    /// The event types; each must implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// The event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/>.
     /// Repeated types count once.
     /// </param>
     /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type without
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is
+    /// not an event type of this library.
     /// </exception>
     public DXFeedSubscription(params Type[] eventTypes)
         : this((IEnumerable<Type>)eventTypes)
@@ -152,13 +152,13 @@ public class DXFeedSubscription : IObservableSubscription, IDisposable
     /// <see cref="DXFeed.AttachSubscription"/>. Its event types cannot be changed later.
     /// </summary>
     /// <param name="eventTypes">
-    /// The event types; each must implement <see cref="IEventType"/> and have <see cref="EventCodeAttribute"/>.
+    /// The event types; each must be one of <see cref="DXEndpoint.GetEventTypes"/>.
     /// Repeated types count once.
     /// </param>
     /// <exception cref="ArgumentNullException">If <paramref name="eventTypes"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type without
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="eventTypes"/> is empty or holds <c>null</c> or a type that is
+    /// not an event type of this library.
     /// </exception>
     public DXFeedSubscription(IEnumerable<Type> eventTypes)
         : this(CreateDetachedNative(eventTypes, out var eventTypeSet), eventTypeSet)

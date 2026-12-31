@@ -11,7 +11,7 @@ namespace DxFeed.Graal.Net.Native.Interop;
 /// <summary>
 /// A wrapper enum for the dxfg_indexed_event_source_type_t Graal Native SDK enum.
 /// </summary>
-public enum IndexedEventSourceTypeNative
+internal enum IndexedEventSourceTypeNative
 {
     /// <summary>
     /// Represent <see cref="Net.Events.IndexedEventSource"/> type.

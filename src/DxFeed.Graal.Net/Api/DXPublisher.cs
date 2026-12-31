@@ -15,7 +15,6 @@ namespace DxFeed.Graal.Net.Api;
 
 /// <summary>
 /// Provides API for publishing of events to local or remote <see cref="DXFeed"/>.
-/// This class is a wrapper for <see cref="DXPublisherHandle"/>.
 /// <br/>
 /// For more details see <a href="https://docs.dxfeed.com/dxfeed/api/com/dxfeed/api/DXPublisher.html">Javadoc</a>.
 /// </summary>

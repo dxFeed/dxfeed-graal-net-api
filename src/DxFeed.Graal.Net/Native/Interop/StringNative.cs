@@ -14,7 +14,7 @@ namespace DxFeed.Graal.Net.Native.Interop;
 /// </summary>
 /// <param name="NativeStringPtr">The unsafe pointer to null-terminated UTF-8 string.</param>
 [StructLayout(LayoutKind.Sequential)]
-public record struct StringNative(nint NativeStringPtr)
+internal record struct StringNative(nint NativeStringPtr)
 {
     /// <summary>
     /// An implicit type converter (string? -> StringNative)

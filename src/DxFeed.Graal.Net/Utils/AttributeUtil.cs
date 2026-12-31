@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <summary>
 /// Provides utility methods for retrieving custom <see cref="Attribute"/>.
 /// </summary>
-public static class AttributeUtil
+internal static class AttributeUtil
 {
     /// <summary>
     /// A generic version of <see cref="Attribute.GetCustomAttribute(MemberInfo,Type,bool)"/> for <see cref="Type"/>.
