@@ -76,7 +76,7 @@ namespace DxFeed.Graal.Net.Auth;
 /// always selects a handler: it no longer means the basic login of a user named <c>callback</c>; use
 /// <see cref="Api.DXEndpoint.User"/> and <see cref="Api.DXEndpoint.Password"/> for such a user.
 /// <br/>
-/// The login handlers need the Graal Native SDK 3.20.0 or later. This class is thread-safe.
+/// The login handlers need the Graal Native SDK 4.0.0 or later. This class is thread-safe.
 /// </summary>
 /// <example>
 /// <code>
@@ -124,7 +124,7 @@ public sealed class LoginHandler : IDisposable
     /// </param>
     /// <exception cref="ArgumentNullException">If <paramref name="callback"/> is <c>null</c>.</exception>
     /// <exception cref="NotSupportedException">If the native library has no login handlers (Graal Native SDK
-    /// 3.20.0 is needed).</exception>
+    /// 4.0.0 is needed).</exception>
     /// <exception cref="JavaException">If the native call failed.</exception>
     public LoginHandler(Action<LoginRequest, string> callback, AuthToken? initialToken = null)
         : this(callback, initialToken, LoginNative.Default)
@@ -146,7 +146,7 @@ public sealed class LoginHandler : IDisposable
     /// </param>
     /// <exception cref="ArgumentNullException">If <paramref name="provider"/> is <c>null</c>.</exception>
     /// <exception cref="NotSupportedException">If the native library has no login handlers (Graal Native SDK
-    /// 3.20.0 is needed).</exception>
+    /// 4.0.0 is needed).</exception>
     /// <exception cref="JavaException">If the native call failed.</exception>
     public LoginHandler(Func<string, CancellationToken, Task<AuthToken>> provider, AuthToken? initialToken = null)
         : this(provider, initialToken, LoginNative.Default)

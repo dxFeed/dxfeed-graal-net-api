@@ -112,17 +112,17 @@ public class FeatureNativeTest
     [Test]
     public void AnotherAdvancedRevisionDisablesTheExperimentalFunctions()
     {
-        var features = new FeatureNative(_ => true, () => 2);
+        var features = new FeatureNative(_ => true, () => FeatureNative.AdvancedRevision + 1);
         Assert.That(features.IsExperimentalSupported("connection_errors"), Is.False);
         var e = Assert.Throws<NotSupportedException>(() => features.RequireExperimental("connection_errors", "3.14.0"));
-        Assert.That(e!.Message, Does.Contain("connection_errors").And.Contain("revision 2"));
+        Assert.That(e!.Message, Does.Contain("connection_errors").And.Contain($"advanced revision {FeatureNative.AdvancedRevision + 1}"));
         Assert.DoesNotThrow(() => features.Require("connection_errors", "3.14.0"));
     }
 
     [Test]
     public void AnUnsupportedExperimentalFeatureThrowsTheFeatureMessage()
     {
-        var features = new FeatureNative(_ => false, () => 1);
+        var features = new FeatureNative(_ => false, () => FeatureNative.AdvancedRevision);
         var e = Assert.Throws<NotSupportedException>(() => features.RequireExperimental("connection_errors", "3.14.0"));
         Assert.Multiple(() =>
         {
@@ -138,7 +138,7 @@ public class FeatureNativeTest
         var features = new FeatureNative(_ => true, () =>
         {
             ++calls;
-            return 1;
+            return FeatureNative.AdvancedRevision;
         });
 
         for (var i = 0; i < 10; ++i)

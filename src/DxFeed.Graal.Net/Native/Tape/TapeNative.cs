@@ -21,10 +21,10 @@ namespace DxFeed.Graal.Net.Native.Tape;
 internal static class TapeNative
 {
     /// <summary>
-    /// The first version of the Graal Native SDK with these functions. The version 3.20.0 has the same feature and
-    /// advanced revision, but only the <c>dxfg_v4_tape_</c> functions, which 3.21.0 deprecates.
+    /// The first version of the Graal Native SDK whose tape writer this API calls. The version 3.21.0 has these
+    /// functions too, but another advanced revision (<see cref="FeatureNative.AdvancedRevision"/>).
     /// </summary>
-    public const string SinceVersion = "3.21.0";
+    public const string SinceVersion = "4.0.0";
 
     /// <summary>
     /// The result of a function on success (<c>DXFG_EXECUTE_SUCCESSFULLY</c>).

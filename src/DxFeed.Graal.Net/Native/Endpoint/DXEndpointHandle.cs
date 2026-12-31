@@ -66,9 +66,6 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
     public DXPublisherHandle GetPublisher() =>
         SafeCall(Import.GetPublisher(CurrentThread, this, out var publisher), publisher);
 
-    public void Executor(InPlaceExecutor executor) =>
-        SafeCall(Import.Executor(CurrentThread, this, executor));
-
     /// <summary>
     /// Returns the aggregation period requested from the server
     /// (<c>dxfg_v4_DXEndpoint_getRequestedAggregationPeriodMillis</c>).
@@ -260,17 +257,6 @@ internal sealed unsafe class DXEndpointHandle : JavaHandle
             nint thread,
             DXEndpointHandle endpoint,
             out DXPublisherHandle publisher);
-
-        [DllImport(
-            ImportInfo.DllName,
-            CallingConvention = CallingConvention.Cdecl,
-            CharSet = CharSet.Ansi,
-            ExactSpelling = true,
-            EntryPoint = "dxfg_DXEndpoint_executor")]
-        public static extern int Executor(
-            nint thread,
-            DXEndpointHandle endpoint,
-            InPlaceExecutor executor);
 
         [DllImport(
             ImportInfo.DllName,

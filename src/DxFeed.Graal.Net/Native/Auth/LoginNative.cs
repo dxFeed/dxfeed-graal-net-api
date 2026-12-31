@@ -103,9 +103,10 @@ internal interface ILoginNative
 internal sealed class LoginNative : ILoginNative
 {
     /// <summary>
-    /// The first version of the Graal Native SDK with the login handlers.
+    /// The first version of the Graal Native SDK whose login handlers this API calls: the older ones have another
+    /// advanced revision (<see cref="FeatureNative.AdvancedRevision"/>).
     /// </summary>
-    public const string SinceVersion = "3.20.0";
+    public const string SinceVersion = "4.0.0";
 
     private LoginNative()
     {
@@ -117,10 +118,9 @@ internal sealed class LoginNative : ILoginNative
     public static LoginNative Default { get; } = new();
 
     /// <summary>
-    /// Throws when the experimental functions of the library do not match this API: the login handler functions are
-    /// among them in SDK 3.20.0, which this API still works with. The library defines no feature
-    /// name for the login handlers, so the gate checks the advanced revision; <see cref="NewHandler"/> turns a missing
-    /// function into the same exception.
+    /// Throws when the advanced revision of the library is not the one of this API. The library defines no feature name
+    /// for the login handlers, so the revision tells a library that is too old; <see cref="NewHandler"/> turns a
+    /// missing function into the same exception.
     /// </summary>
     /// <param name="features">The feature check of the library.</param>
     /// <exception cref="NotSupportedException">If the advanced revision of the library is not the one of this API.

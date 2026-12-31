@@ -87,7 +87,7 @@ public class TapeWriterTest
         Assert.Multiple(() =>
         {
             var e = Assert.Throws<NotSupportedException>(() => TapeWriter.Open(TempFile("old.qds"), old));
-            Assert.That(e!.Message, Does.Contain(FeatureNative.TapeWriter).And.Contain("3.21.0"));
+            Assert.That(e!.Message, Does.Contain(FeatureNative.TapeWriter).And.Contain("4.0.0"));
             Assert.Throws<NotSupportedException>(() => TapeRecord.TryFind("Quote", out _, old));
             Assert.Throws<NotSupportedException>(() => TapeRecord.GetAll(old));
             Assert.Throws<NotSupportedException>(() => TapeWriter.Open(TempFile("old.qds"), otherRevision));
@@ -99,13 +99,13 @@ public class TapeWriterTest
     [Test]
     public void ALibraryWithTheFeatureButWithoutTheFunctionsGivesNotSupported()
     {
-        // SDK 3.20.0: the same feature and advanced revision, but only the dxfg_v4_tape_ functions.
+        // A library may report the feature without these functions, as SDK 3.20.0 did.
         var features = new FeatureNative(_ => true);
         Func<bool> noFunctions = () => throw new EntryPointNotFoundException();
         Assert.Multiple(() =>
         {
             var e = Assert.Throws<NotSupportedException>(() => TapeNative.Require(features, noFunctions));
-            Assert.That(e!.Message, Does.Contain(FeatureNative.TapeWriter).And.Contain("3.21.0"));
+            Assert.That(e!.Message, Does.Contain(FeatureNative.TapeWriter).And.Contain("4.0.0"));
             Assert.Throws<NotSupportedException>(() => TapeNative.Require(features, () => false));
             Assert.DoesNotThrow(() => TapeNative.Require(features, () => true));
             Assert.That(TapeNative.IsAvailable(features, noFunctions), Is.False);

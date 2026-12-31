@@ -17,7 +17,7 @@ namespace DxFeed.Graal.Net;
 /// Native wrapper over the Java <c>java.lang.System</c> class, contains work with property getter/setter methods.
 /// In Java world, these properties can be set by passing the <c>"-Dprop=value"</c> argument in command line
 /// or calls <c>java.lang.System.setProperty(String key, String value)</c>.
-/// The location of the imported functions is in the header files <c>"dxfg_system.h"</c>.
+/// The location of the imported functions is in the header files <c>"dxfg_v4_system.h"</c>.
 /// </summary>
 /// <example><c>-Ddxfeed.address="demo.dxfeed.com:7400"</c>.</example>
 public static class SystemProperty

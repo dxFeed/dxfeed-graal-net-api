@@ -164,12 +164,4 @@ public class DXPublisher
             }
         }
     }
-
-    /// <summary>
-    /// Publishes events through the deprecated native entry point <c>dxfg_DXPublisher_publishEvents</c>.
-    /// For the tools that compare it with the current one.
-    /// </summary>
-    /// <param name="events">The events to publish.</param>
-    internal void PublishEventsLegacy(params IEventType[] events) =>
-        publisher.PublishEventsLegacy(events);
 }

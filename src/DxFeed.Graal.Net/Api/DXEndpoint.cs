@@ -855,20 +855,6 @@ public sealed class DXEndpoint : IDisposable
         Close();
 
     /// <summary>
-    /// Assigns an in-process executor (for example from <see cref="InPlaceExecutor.Create"/>)
-    /// so pending native work can be flushed deterministically, typically in unit tests with
-    /// <see cref="Role.LocalHub"/>.
-    /// <br/>
-    /// Deprecated: set the executor before the endpoint is built with <see cref="Builder.WithExecutor"/>.
-    /// The native library logs a deprecation warning on the first call.
-    /// This method will be removed in the next major version.
-    /// </summary>
-    /// <param name="executor">The executor.</param>
-    [Obsolete("Use DXEndpoint.Builder.WithExecutor instead. This method will be removed in the next major version.")]
-    public void Executor(InPlaceExecutor executor) =>
-        _endpointNative.Executor(executor);
-
-    /// <summary>
     /// Gets the <see cref="OnDemandService"/> of this endpoint; <see cref="OnDemandService.GetInstance(DXEndpoint)"/>
     /// checks the role.
     /// </summary>
@@ -1061,8 +1047,8 @@ public sealed class DXEndpoint : IDisposable
         /// <see cref="InPlaceExecutor.ProcessAllPendingTasks"/> is called, on the calling thread.
         /// This makes the processing deterministic, typically in unit tests with <see cref="Role.LocalHub"/>.
         /// <br/>
-        /// Keep a reference to the executor while the endpoint is used.
-        /// This method replaces the deprecated <see cref="DXEndpoint.Executor"/>.
+        /// The executor cannot be changed after the endpoint is built.
+        /// Keep a reference to it while the endpoint is used.
         /// </summary>
         /// <param name="executor">The executor.</param>
         /// <returns>Returns this <see cref="Builder"/>.</returns>

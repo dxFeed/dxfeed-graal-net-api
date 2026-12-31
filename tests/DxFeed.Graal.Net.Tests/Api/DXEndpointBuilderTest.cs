@@ -126,17 +126,6 @@ public class DXEndpointBuilderTest
     }
 
     [Test]
-    public void DeprecatedExecutorMethodStillWorks()
-    {
-        var executor = InPlaceExecutor.Create();
-        using var endpoint = NewBuilder().WithRole(LocalHub).Build();
-#pragma warning disable CS0618 // The deprecated method is kept until the next major version.
-        endpoint.Executor(executor);
-#pragma warning restore CS0618
-        AssertNotificationsWaitForExecutor(endpoint, executor);
-    }
-
-    [Test]
     public void CloseAndAwaitTermination_WithExecutor_RunsPendingTasksAndReturns()
     {
         var executor = InPlaceExecutor.Create();

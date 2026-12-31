@@ -46,7 +46,6 @@ public static class NetTestHelp
         "  --role <role>        PUBLISHER or STREAM_PUBLISHER on p, FEED or STREAM_FEED on c",
         "  --batch <n>          p: the events per publishing call, default 100",
         "  --reuse              p: republish the pre-built events in place instead of copying them",
-        "  --legacy             p: publish through the deprecated entry point of the API",
         "  --delivery <how>     c: listener (default) or poll: take the events from a listener or poll",
         "                       them from an event queue of the subscription",
         "  --duration <time>    end the run after the time (ms, s or m); Ctrl+C ends it at once",

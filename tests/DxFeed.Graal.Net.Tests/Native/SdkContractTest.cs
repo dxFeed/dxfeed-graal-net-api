@@ -78,6 +78,7 @@ public class SdkContractTest
         "ipf_symbol_filter",
         "message_connector_control",
         "orcs_request_timeouts",
+        "schedule_verification",
         "time_series_tx_model_event_peek",
     };
 
@@ -233,17 +234,6 @@ public class SdkContractTest
 
         Assert.That(imported, Is.EqualTo(ImportedExperimental.OrderBy(entryPoint => entryPoint, StringComparer.Ordinal)),
             "An import of the experimental tier needs a decision on its gate (FeatureNative.RequireExperimental)");
-    }
-
-    [Test]
-    public void NoImportIsADeprecatedTapeFunction()
-    {
-        var tape = NativeImports.FromSdk
-            .Select(NativeImports.EntryPoint)
-            .Where(entryPoint => entryPoint.StartsWith("dxfg_v4_tape_", StringComparison.Ordinal))
-            .ToList();
-
-        Assert.That(tape, Is.Empty, "The SDK removes the dxfg_v4_tape_ functions: use their dxfg_v4_qtp_ twins");
     }
 
     [Test]

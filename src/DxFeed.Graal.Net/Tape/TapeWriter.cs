@@ -44,7 +44,7 @@ namespace DxFeed.Graal.Net.Tape;
 /// <see cref="Dispose"/> closes an open writer too, but loses the error of that close.
 /// </para>
 /// <para>
-/// The tape writer of the Graal Native SDK is experimental: it needs the version 3.21.0 or later of the library with
+/// The tape writer of the Graal Native SDK is experimental: it needs the version 4.0.0 or later of the library with
 /// the advanced revision of this API, and it may change in a later version.
 /// </para>
 /// </summary>
@@ -80,7 +80,7 @@ public sealed class TapeWriter : IDisposable
         _handle = handle;
 
     /// <summary>
-    /// Gets a value indicating whether the native library has the tape writer for this API: the Graal Native SDK 3.21.0
+    /// Gets a value indicating whether the native library has the tape writer for this API: the Graal Native SDK 4.0.0
     /// or later with the advanced revision of this API.
     /// <para>
     /// The check creates the isolate if the API has not created it yet.

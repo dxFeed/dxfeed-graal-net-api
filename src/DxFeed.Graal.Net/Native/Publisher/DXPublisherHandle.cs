@@ -16,23 +16,6 @@ namespace DxFeed.Graal.Net.Native.Publisher;
 internal sealed unsafe class DXPublisherHandle : JavaHandle
 {
     /// <summary>
-    /// Publishes events through the deprecated <c>dxfg_DXPublisher_publishEvents</c>.
-    /// </summary>
-    /// <param name="events">The events to publish.</param>
-    public void PublishEventsLegacy(IEnumerable<IEventType> events)
-    {
-        var eventList = EventMapper.ToNative(events);
-        try
-        {
-            SafeCall(Import.PublishEventsLegacy(CurrentThread, this, eventList));
-        }
-        finally
-        {
-            EventMapper.Release(eventList);
-        }
-    }
-
-    /// <summary>
     /// Publishes events through <c>dxfg_v4_DXPublisher_publishEvents</c>.
     /// </summary>
     /// <param name="events">The events to publish.</param>
@@ -60,15 +43,6 @@ internal sealed unsafe class DXPublisherHandle : JavaHandle
 
     private static class Import
     {
-        [DllImport(
-            ImportInfo.DllName,
-            ExactSpelling = true,
-            EntryPoint = "dxfg_DXPublisher_publishEvents")]
-        public static extern int PublishEventsLegacy(
-            nint thread,
-            DXPublisherHandle publisherHandle,
-            ListNative<EventTypeNative>* events);
-
         [DllImport(
             ImportInfo.DllName,
             ExactSpelling = true,
