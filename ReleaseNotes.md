@@ -1,3 +1,37 @@
+## v4.0.0
+
+* **\[MDAPI-858]\[.NET]** **\[BREAKING]** Migrated to Graal Native SDK 4.0.0:
+    * `DXEndpoint.Executor()`, deprecated before, is removed: the SDK sets an executor only before an endpoint is built.
+      Use `DXEndpoint.Builder.WithExecutor()`.
+    * Intel Macs are no longer supported: the SDK has no library for macOS x64, so the package, the tools and the samples
+      have none either. An application for them stays on v3.4.0. On Apple silicon use the Arm64 version of .NET: an x64
+      process under Rosetta 2 does not work either.
+    * The tool `NetTest` has no option `--legacy`: it published through a function that the SDK removed.
+    * A native library of the SDK 3.x cannot be used with this version.
+* **\[MDAPI-800]\[.NET]** **\[BREAKING]** Types that were public only by an oversight are internal now:
+    * The interop types `StringNative`, `Utf8StringMarshaler`, `IndexedEventSourceNative`,
+      `IndexedEventSourceTypeNative`, `EventCodeNative` and `EventCodeAttribute`. They have no replacement: an
+      application works with the event types, which `DXEndpoint.GetEventTypes()` lists.
+    * `SymbolParser`: use `CmdArgsUtil.ParseSymbols()`.
+    * `ConcurrentSet<T>`, `AttributeUtil`, `EnumUtil`, `BitUtil` and `PlatformUtils`: use `ConcurrentDictionary`,
+      `Attribute.GetCustomAttribute()`, `Enum`, the bit operators, `RuntimeInformation` and `Environment` of .NET.
+    * `TimeNanosUtil`: use the properties `Time`, `TimeNanos` and `TimeNanoPart` of the events.
+    * `AbstractTxModel<TE>.ProcessEvents()`: publish the events through an endpoint with the role `LocalHub`. With an
+      `InPlaceExecutor` (`DXEndpoint.Builder.WithExecutor()`) the model gets them inside `ProcessAllPendingTasks()`.
+    * The constructor of `GraalException`: only the library throws it; `GraalException.ErrorCode` stays.
+    * The section "From v3 to v4" of the README lists all the removals of this version with their replacements.
+* **\[MDAPI-755]\[.NET]** **\[BREAKING]** Removed the members that were marked obsolete before:
+    * `DXFeed.GetLasEventIfSubscribed`, the misspelled name: use `DXFeed.GetLastEventIfSubscribed`.
+    * `TimeSeriesTxModel<TE>.Builder.WithListener(TxModelListener<TE>)`: use the overload with
+      `TimeSeriesTxModelListener<TE>`, whose listener has no source parameter. `WithListener(TxModelListener<TE>)` moved
+      from the common base `AbstractTxModel<TE>.Builder<TB, TM>` to `IndexedTxModel<TE>.Builder`: code that builds an
+      `IndexedTxModel<TE>` does not change, but has to be compiled again.
+    * `Underlying.Expiration`, which the library never set or published: use `Series.Expiration` for the expiration of
+      an option series.
+* **\[MDAPI-851]\[.NET]** The archive of the samples for Windows no longer contains the debug symbols of the native
+  libraries of SkiaSharp and HarfBuzzSharp (100 MB unpacked), which came with Avalonia 12 in v3.4.0. The samples work as
+  before.
+
 ## v3.4.0
 
 * **\[MDAPI-847]\[.NET]** The exception of `InstrumentProfileReader.ReadFromFile(address, token)` no longer shows the
