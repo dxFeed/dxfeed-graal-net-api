@@ -41,18 +41,6 @@ public class EventMapperRoundTripTest
         [EventCodeNative.OrderBase] = null,
     };
 
-    /// <summary>
-    /// The properties that the native event does not have, so that no mapper can keep them.
-    /// <c>Underlying.Expiration</c> is not in <c>dxfg_underlying_t</c> nor in the <c>Underlying</c> of the Java API;
-    /// it is obsolete, and its entry goes away with the property in the next major version.
-    /// </summary>
-    private static readonly (Type Type, string Property)[] NotInTheNativeEvent =
-    {
-#pragma warning disable CS0618 // Obsolete: the reason why it is listed here.
-        (typeof(Underlying), nameof(Underlying.Expiration)),
-#pragma warning restore CS0618
-    };
-
     /// <summary>The texts of the string properties: plain, empty, absent and with a non-BMP character.</summary>
     private static readonly string?[] Texts = { "text", string.Empty, null, "Saé😀" };
 
@@ -126,32 +114,6 @@ public class EventMapperRoundTripTest
         AssertRoundTrip(code, eventType);
     }
 
-    /// <summary>
-    /// What the obsolete <c>Underlying.Expiration</c> documents: the event does not carry it, so a new event has 0
-    /// and a filled one keeps its own value (as <c>DXFeed.GetLastEvent</c> fills the event it is given).
-    /// </summary>
-    [Test]
-    public unsafe void UnderlyingExpirationIsNotCarried()
-    {
-        var mapper = EventMapper.GetEventMapperByEventCode(EventCodeNative.Underlying);
-#pragma warning disable CS0618 // The obsolete property is what the test is about.
-        var native = mapper.ToNative(new Underlying("IBM") { Expiration = 14261 });
-        try
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(((Underlying)mapper.FromNative(native)).Expiration, Is.Zero);
-                var given = new Underlying { Expiration = 14262 };
-                Assert.That(((Underlying)mapper.FillFromNative(native, given)).Expiration, Is.EqualTo(14262));
-            });
-        }
-#pragma warning restore CS0618
-        finally
-        {
-            mapper.Release(native);
-        }
-    }
-
     [TestCaseSource(nameof(Codes))]
     public unsafe void ReleasingANullPointerDoesNothing(EventCodeNative code) =>
         Assert.DoesNotThrow(() => EventMapper.GetEventMapperByEventCode(code).Release((EventTypeNative*)0));
@@ -188,14 +150,10 @@ public class EventMapperRoundTripTest
         }
     }
 
-    /// <summary>
-    /// Gets the instance properties of an event, public and internal (the packed <c>Flags</c> are internal), but
-    /// those of <see cref="NotInTheNativeEvent"/>.
-    /// </summary>
+    /// <summary>Gets the instance properties of an event, public and internal (the packed <c>Flags</c> are internal).</summary>
     private static IEnumerable<PropertyInfo> Properties(Type type) =>
         type.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
             .Where(property => property.CanRead && property.GetIndexParameters().Length == 0)
-            .Where(property => !NotInTheNativeEvent.Contains((type, property.Name)))
             .OrderBy(property => property.Name, StringComparer.Ordinal);
 
     /// <summary>

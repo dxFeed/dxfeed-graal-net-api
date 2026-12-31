@@ -6,7 +6,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -225,19 +224,6 @@ public class DXFeed
     public TE? GetLastEventIfSubscribed<TE>(object symbol)
         where TE : ILastingEvent =>
         _feedNative.GetLastEventIfSubscribed<TE>(symbol);
-
-    /// <summary>
-    /// Returns the last event for the specified event type and symbol if there is a subscription for it.
-    /// This is the former, misspelled name of <see cref="GetLastEventIfSubscribed{TE}"/>; it behaves the same way.
-    /// </summary>
-    /// <param name="symbol">The symbol.</param>
-    /// <typeparam name="TE">The event type.</typeparam>
-    /// <returns>The event or null if there is no subscription for the specified event type and symbol.</returns>
-    [Obsolete("Use GetLastEventIfSubscribed instead. This method will be removed in the next major version.")]
-    [EditorBrowsable(EditorBrowsableState.Never)]
-    public TE? GetLasEventIfSubscribed<TE>(object symbol)
-        where TE : ILastingEvent =>
-        GetLastEventIfSubscribed<TE>(symbol);
 
     /// <summary>
     /// Returns the indexed events for the specified event type, symbol and source

@@ -62,32 +62,6 @@ public class DXFeedIfSubscribedTest
     }
 
     [Test]
-    public void TheObsoleteMisspelledNameReturnsTheSameEvent()
-    {
-        using var endpoint = DXEndpoint.Create(LocalHub);
-        var feed = endpoint.GetFeed();
-        using var sub = feed.CreateSubscription(typeof(Quote));
-        var received = new CountdownEvent(1);
-        sub.AddEventListener(events => received.Signal(events.Count()));
-        sub.AddSymbols("A");
-
-        endpoint.GetPublisher().PublishEvents(new Quote("A") { BidPrice = 12.5 });
-        WaitFor(received);
-
-#pragma warning disable CS0618 // The old name is kept for compatibility.
-        var quote = feed.GetLasEventIfSubscribed<Quote>("A");
-        var unsubscribed = feed.GetLasEventIfSubscribed<Profile>("A");
-#pragma warning restore CS0618
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(quote?.BidPrice, Is.EqualTo(feed.GetLastEventIfSubscribed<Quote>("A")?.BidPrice));
-            Assert.That(quote?.BidPrice, Is.EqualTo(12.5));
-            Assert.That(unsubscribed, Is.Null);
-        });
-    }
-
-    [Test]
     public void GetIndexedEventsIfSubscribedReturnsTheCachedEvents()
     {
         using var endpoint = DXEndpoint.Create(LocalHub);

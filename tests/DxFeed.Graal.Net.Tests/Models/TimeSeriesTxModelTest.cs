@@ -57,27 +57,18 @@ public class TimeSeriesTxModelTest
         Assert.That(_calls, Is.EqualTo(new[] { (new List<long> { 4_000 }, false) }));
     }
 
+    /// <summary>
+    /// A listener with a source is set only by the builder of <see cref="IndexedTxModel{TE}"/>: this builder must not
+    /// inherit such a method from the common base either.
+    /// </summary>
     [Test]
-    public void ListenerWithASourceStillWorksAndReceivesTheDefaultSource()
+    public void TheBuilderTakesOnlyAListenerWithoutASource()
     {
-        var sources = new HashSet<IndexedEventSource>();
-#pragma warning disable CS0618 // The obsolete overload is the subject of this test.
-        using var model = Builder()
-            .WithListener((source, events, isSnapshot) =>
-            {
-                sources.Add(source);
-                _calls.Add((Times(events), isSnapshot));
-            })
-            .Build();
-#pragma warning restore CS0618
-        _executor.ProcessAllPendingTasks();
+        var parameters = typeof(TimeSeriesTxModel<Candle>.Builder).GetMethods()
+            .Where(method => method.Name == nameof(TimeSeriesTxModel<Candle>.Builder.WithListener))
+            .Select(method => method.GetParameters().Single().ParameterType);
 
-        Publish(Candle(2_000), Candle(3_000));
-        Assert.Multiple(() =>
-        {
-            Assert.That(_calls.SelectMany(call => call.Times), Is.EquivalentTo(new long[] { 2_000, 3_000 }));
-            Assert.That(sources, Is.EqualTo(new[] { IndexedEventSource.DEFAULT }));
-        });
+        Assert.That(parameters, Is.EqualTo(new[] { typeof(TimeSeriesTxModelListener<Candle>) }));
     }
 
     private static Candle Candle(long time) =>
