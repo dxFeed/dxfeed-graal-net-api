@@ -15,7 +15,7 @@ namespace DxFeed.Graal.Net.Tests.Native;
 /// <see cref="EventCodeAttribute"/>, and the mapper is the one of that class.
 /// </summary>
 [TestFixture]
-public class EventMapperRegistryTest
+internal sealed class EventMapperRegistryTest
 {
     private static IEnumerable<EventCodeNative> MappedCodes =>
 #if NET5_0_OR_GREATER
@@ -41,6 +41,19 @@ public class EventMapperRegistryTest
     [Test]
     public void OrderBaseHasNoMapper() =>
         Assert.Throws<NotImplementedException>(() => EventMapper.GetEventMapperByEventCode(EventCodeNative.OrderBase));
+
+    [Test]
+    public void ATypeWithoutAnEventCodeIsRejectedWithoutInternalNames()
+    {
+        var exception = Assert.Throws<ArgumentException>(() => EventCodeAttribute.GetEventCode(typeof(string)))!;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(exception.ParamName, Is.EqualTo("type"));
+            Assert.That(exception.Message, Does.StartWith("String is not an event type of this library"));
+            Assert.That(exception.Message, Does.Not.Contain(nameof(EventCodeAttribute)));
+        });
+    }
 
     [Test]
     public void EveryEventClassHasAnEventCodeOfItsOwn()

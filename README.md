@@ -96,6 +96,29 @@ ready to answer any questions and help with the transition.
 | 7 | How to retrieve `Candle` data from the candle web service                                                                         | [dxf_candle_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_candle_data_retrieving_sample)   | [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)               |                                                                                         |
 | 8 | How to retrieve `TimeAndSale` data from the candle web service                                                                    | [dxf_tns_data_retrieving_sample](https://github.com/dxFeed/dxfeed-net-api/tree/master/samples/dxf_tns_data_retrieving_sample)         | [CandleDataSample](https://github.com/dxFeed/dxfeed-graal-net-api/tree/main/samples/Candle/CandleDataSample)               |                                                                                         |
 
+#### From v3 to v4
+
+Version 4 removes what was obsolete and hides the types that were public only by an oversight. An application has to be
+compiled again; most need no other change.
+
+| Removed from the public API                                                                                                   | Use instead                                                                    |
+|:------------------------------------------------------------------------------------------------------------------------------|:-------------------------------------------------------------------------------|
+| macOS x64                                                                                                                     | v3.4.0 on an Intel Mac, the Arm64 version of .NET on Apple silicon             |
+| `DXEndpoint.Executor()`                                                                                                       | `DXEndpoint.Builder.WithExecutor()`                                            |
+| `DXFeed.GetLasEventIfSubscribed()`                                                                                            | `DXFeed.GetLastEventIfSubscribed()`                                            |
+| `TimeSeriesTxModel<TE>.Builder.WithListener(TxModelListener<TE>)`                                                             | the overload with `TimeSeriesTxModelListener<TE>`                              |
+| `AbstractTxModel<TE>.Builder<TB, TM>.WithListener(TxModelListener<TE>)`                                                       | the same method of `IndexedTxModel<TE>.Builder`                                |
+| `Underlying.Expiration`                                                                                                       | `Series.Expiration` for an option series                                       |
+| `AbstractTxModel<TE>.ProcessEvents()`                                                                                         | publish to a `LocalHub` endpoint; with an `InPlaceExecutor` for determinism    |
+| The constructor of `GraalException`                                                                                           | none: only the library throws it                                               |
+| `EventCodeAttribute`, `EventCodeNative`                                                                                       | the event types themselves; `DXEndpoint.GetEventTypes()` lists them            |
+| `StringNative`, `Utf8StringMarshaler`, `IndexedEventSourceNative`, `IndexedEventSourceTypeNative`                             | none: the marshalling of the native library                                    |
+| `SymbolParser`                                                                                                                | `CmdArgsUtil.ParseSymbols()`                                                   |
+| `ConcurrentSet<T>`                                                                                                            | `ConcurrentDictionary<TKey, TValue>` of .NET                                   |
+| `AttributeUtil`, `EnumUtil`, `BitUtil`                                                                                        | `Attribute.GetCustomAttribute()`, `Enum` and the bit operators of .NET         |
+| `PlatformUtils`                                                                                                               | `RuntimeInformation` and `Environment` of .NET                                 |
+| `TimeNanosUtil`                                                                                                               | the properties `Time`, `TimeNanos` and `TimeNanoPart` of the events            |
+
 ### Implementation Details
 
 We use [GraalVM Native Image](https://www.graalvm.org/latest/reference-manual/native-image/) technology and specially

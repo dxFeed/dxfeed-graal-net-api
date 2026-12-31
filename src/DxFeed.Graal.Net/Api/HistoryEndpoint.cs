@@ -99,8 +99,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// <returns>A new list of the events in the order the service sent them; it may be empty.</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="symbol"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="toTime"/> is before <paramref name="fromTime"/>, or <typeparamref name="TE"/> has no
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="toTime"/> is before <paramref name="fromTime"/>, or <typeparamref name="TE"/> is not
+    /// an event type of this library.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
     /// <exception cref="JavaException">If the request, the reading or the parsing of the response fails.</exception>
@@ -126,8 +126,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// <returns>A new list of the events in the order the service sent them; it may be empty.</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="symbol"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="to"/> is before <paramref name="from"/>, or <typeparamref name="TE"/> has no
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="to"/> is before <paramref name="from"/>, or <typeparamref name="TE"/> is not
+    /// an event type of this library.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
     /// <exception cref="JavaException">If the request, the reading or the parsing of the response fails.</exception>
@@ -163,8 +163,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// </returns>
     /// <exception cref="ArgumentNullException">If <paramref name="symbol"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="toTime"/> is before <paramref name="fromTime"/>, or <typeparamref name="TE"/> has no
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="toTime"/> is before <paramref name="fromTime"/>, or <typeparamref name="TE"/> is not
+    /// an event type of this library.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
     /// <exception cref="JavaException">If the request cannot be made.</exception>
@@ -211,8 +211,8 @@ public sealed class HistoryEndpoint : IDisposable
     /// </returns>
     /// <exception cref="ArgumentNullException">If <paramref name="symbol"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException">
-    /// If <paramref name="to"/> is before <paramref name="from"/>, or <typeparamref name="TE"/> has no
-    /// <see cref="EventCodeAttribute"/>.
+    /// If <paramref name="to"/> is before <paramref name="from"/>, or <typeparamref name="TE"/> is not
+    /// an event type of this library.
     /// </exception>
     /// <exception cref="ObjectDisposedException">If the endpoint is disposed.</exception>
     /// <exception cref="JavaException">If the request cannot be made.</exception>

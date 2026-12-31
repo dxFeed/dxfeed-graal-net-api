@@ -665,7 +665,7 @@ public class HistoryEndpointTest
         private readonly TcpListener listener = new(IPAddress.Loopback, 0);
         private readonly Func<Request, (int Status, byte[] Body)?> handler;
         private readonly ConcurrentQueue<Request> requests = new();
-        private readonly ConcurrentBag<TcpClient> clients = new();
+        private readonly ConcurrentBag<Socket> clients = new();
         private readonly CancellationTokenSource stop = new();
         private int held;
         private int closedByClient;
@@ -722,10 +722,10 @@ public class HistoryEndpointTest
         {
             while (!stop.IsCancellationRequested)
             {
-                TcpClient client;
+                Socket client;
                 try
                 {
-                    client = listener.AcceptTcpClient();
+                    client = listener.AcceptSocket();
                 }
                 catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException)
                 {
@@ -738,11 +738,13 @@ public class HistoryEndpointTest
             }
         }
 
-        private void Serve(TcpClient client)
+        // A client can have the whole answer, and its test can dispose the server, before this method ends. A socket then
+        // throws ObjectDisposedException, while the Client of a TcpClient becomes null.
+        private void Serve(Socket client)
         {
             try
             {
-                var stream = client.GetStream();
+                using var stream = new NetworkStream(client);
                 var request = ReadRequest(stream);
                 requests.Enqueue(request);
                 var answer = handler(request);
@@ -765,7 +767,7 @@ public class HistoryEndpointTest
                     return;
                 }
 
-                client.Client.Shutdown(SocketShutdown.Send);
+                client.Shutdown(SocketShutdown.Send);
             }
             catch (Exception e) when (e is IOException or SocketException or ObjectDisposedException)
             {
@@ -800,7 +802,7 @@ public class HistoryEndpointTest
                 var b = stream.ReadByte();
                 if (b < 0)
                 {
-                    break;
+                    throw new EndOfStreamException();
                 }
 
                 bytes.Add((byte)b);

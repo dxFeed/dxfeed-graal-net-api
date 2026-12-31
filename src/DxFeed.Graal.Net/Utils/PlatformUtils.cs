@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <summary>
 /// Provides information to identify the current platform.
 /// </summary>
-public static class PlatformUtils
+internal static class PlatformUtils
 {
     /// <summary>
     /// Indicates whether the current application is running on Windows.

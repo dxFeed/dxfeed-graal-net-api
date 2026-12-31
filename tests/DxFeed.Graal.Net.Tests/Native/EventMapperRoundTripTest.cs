@@ -20,7 +20,7 @@ namespace DxFeed.Graal.Net.Tests.Native;
 /// part of a packed field, so that a field that a mapper drops, swaps with another or packs wrong is seen.
 /// </summary>
 [TestFixture]
-public class EventMapperRoundTripTest
+internal sealed class EventMapperRoundTripTest
 {
     /// <summary>
     /// The events whose mappers have a test class of their own, by event code. <see cref="OrderBase"/> is abstract

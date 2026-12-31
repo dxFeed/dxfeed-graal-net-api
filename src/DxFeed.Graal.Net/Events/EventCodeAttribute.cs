@@ -16,7 +16,7 @@ namespace DxFeed.Graal.Net.Events;
 /// Indicates that the attributed class contains event code native.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class)]
-public sealed class EventCodeAttribute : Attribute
+internal sealed class EventCodeAttribute : Attribute
 {
     private static readonly ConcurrentDictionary<Type, EventCodeNative> CacheEventCode = new();
 
@@ -61,7 +61,9 @@ public sealed class EventCodeAttribute : Attribute
         CacheEventCode.GetOrAdd(type, t =>
         {
             var attribute = AttributeUtil.GetCustomAttribute<EventCodeAttribute>(t)
-                            ?? throw new ArgumentException($"{t.Name} has no {typeof(EventCodeAttribute)}", nameof(t));
+                            ?? throw new ArgumentException(
+                                $"{t.Name} is not an event type of this library, see DXEndpoint.GetEventTypes().",
+                                nameof(type));
             return attribute.EventCode;
         });
 }

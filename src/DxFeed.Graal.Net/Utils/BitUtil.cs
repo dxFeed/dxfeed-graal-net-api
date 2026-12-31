@@ -11,7 +11,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <br/>
 /// Ports the Java class <c>com.dxfeed.event.market.Util</c>.
 /// </summary>
-public static class BitUtil
+internal static class BitUtil
 {
     /// <summary>
     /// Extracts bits from the specified value.

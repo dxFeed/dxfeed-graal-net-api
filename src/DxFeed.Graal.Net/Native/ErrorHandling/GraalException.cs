@@ -24,7 +24,7 @@ public sealed class GraalException : Exception
     /// Initializes a new instance of the <see cref="GraalException"/> class.
     /// </summary>
     /// <param name="errorCode">The error code associated with the GraalVM error.</param>
-    public GraalException(GraalErrorCode errorCode)
+    internal GraalException(GraalErrorCode errorCode)
         : base(CreateErrorMessage(errorCode)) =>
         ErrorCode = errorCode;
 

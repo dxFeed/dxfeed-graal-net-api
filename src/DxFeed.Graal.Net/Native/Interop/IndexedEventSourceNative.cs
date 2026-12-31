@@ -12,7 +12,7 @@ namespace DxFeed.Graal.Net.Native.Interop;
 /// A wrapper structure for the dxfg_indexed_event_source_t Graal Native SDK struct.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-public struct IndexedEventSourceNative
+internal struct IndexedEventSourceNative
 {
     /// <summary>
     /// The source's type (dxfg_indexed_event_source_type_t).

@@ -11,7 +11,7 @@ namespace DxFeed.Graal.Net.Utils;
 /// <summary>
 /// Provides utility methods for manipulating enumerations.
 /// </summary>
-public static class EnumUtil
+internal static class EnumUtil
 {
     /// <summary>
     /// Returns an enum constant of the specified enum type with the specified value,

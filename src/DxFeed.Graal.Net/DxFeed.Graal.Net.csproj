@@ -51,8 +51,9 @@
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Benchmarks" />
   </ItemGroup>
 
-  <!-- The Tools hide credentials with the masker of the library (Credentials). The unsigned build names the assembly; the
-       signed one needs the public key of DxFeed.snk (token 776250f069ec9557). -->
+  <!-- The Tools hide credentials with the masker of the library (Credentials) and use its helpers (PlatformUtils,
+       ConcurrentSet, AttributeUtil). The unsigned build names the assembly; the signed one needs the public key of
+       DxFeed.snk (token 776250f069ec9557). -->
   <ItemGroup Condition=" '$(SignAssembly)' != 'true' ">
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Tools" />
   </ItemGroup>

@@ -105,7 +105,7 @@ public abstract class AbstractTxModel<TE> : IDisposable
     /// sources are still processed, and the next transaction of the source holds only its own events.
     /// </remarks>
     /// <param name="events">The list of events to process.</param>
-    public void ProcessEvents(IEnumerable<IEventType> events)
+    internal void ProcessEvents(IEnumerable<IEventType> events)
     {
         try
         {
