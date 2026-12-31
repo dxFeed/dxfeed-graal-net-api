@@ -56,7 +56,7 @@ internal sealed class SdkApiDescription
     /// <summary>Gets the names of the features of the SDK.</summary>
     public IReadOnlyList<string> Features { get; }
 
-    /// <summary>Gets the <c>dxfg_v4_*</c> functions and the deprecated functions the package still imports.</summary>
+    /// <summary>Gets the functions of the SDK.</summary>
     public IReadOnlyDictionary<string, SdkFunction> Functions { get; }
 
     /// <summary>Gets the types: structs, enums, function pointers and aliases, as JSON.</summary>

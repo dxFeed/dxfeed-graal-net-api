@@ -81,7 +81,7 @@ public class LoginNativeTest
     {
         var e = Assert.Throws<NotSupportedException>(() =>
             LoginNative.RequireSupported(new FeatureNative(_ => true, () => revision)));
-        Assert.That(e!.Message, Does.Contain("3.20.0"));
+        Assert.That(e!.Message, Does.Contain("4.0.0"));
     }
 
     [TestCase("main", ExpectedResult = true)]

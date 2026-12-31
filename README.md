@@ -434,7 +434,7 @@ endpoint.Reconnect();
   hold a token.
 - Dispose the handler after the endpoints that use it are closed or connected to an address that does not select it.
 - A `dxlink:` address needs the properties shown in [How to connect to dxLink](#how-to-connect-to-dxlink).
-- The login handlers need the Graal Native SDK 3.20.0 or later; with an older native library the constructor throws
+- The login handlers need the Graal Native SDK 4.0.0 or later; with an older native library the constructor throws
   `NotSupportedException`.
 
 Since the Graal Native SDK 3.20.0, an address with `[login=callback:<name>]` always selects the login handler with that

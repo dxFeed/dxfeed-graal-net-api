@@ -134,6 +134,23 @@ jobs:
           }
           if ($failed) { exit 1 }
 
+      # The tools as a user on macOS gets them: the signature and the execute bits survive the archive. The CI workflow
+      # runs the same commands on every platform, but not from an archive.
+      - name: Run the osx-arm64 tools from the archive
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          zips=(artifacts/Publish/DxFeed.Graal.Net.Tools/DxFeed.Graal.Net.Tools-osx-arm64-*.zip)
+          if [ "${#zips[@]}" -ne 1 ]; then
+            echo "::error::Expected one osx-arm64 tools ZIP, found ${#zips[@]}"
+            exit 1
+          fi
+          mkdir "$RUNNER_TEMP/tools"
+          unzip -q "${zips[0]}" -d "$RUNNER_TEMP/tools"
+          cd "$RUNNER_TEMP"
+          ./tools/DxFeed.Graal.Net.Tools Qds help
+          ./tools/DxFeed.Graal.Net.Tools NetTest p :17011 -S 10 -Xmx256m --duration 2s
+
       - name: Pack NuGet
         run: dotnet pack src/DxFeed.Graal.Net -c Release --property:PackageOutputPath="$GITHUB_WORKSPACE/artifacts/Packages"
 

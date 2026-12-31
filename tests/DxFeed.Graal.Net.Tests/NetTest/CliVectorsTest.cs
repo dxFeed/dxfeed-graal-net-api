@@ -186,9 +186,10 @@ public class CliVectorsTest
             Assert.That(NetTestKit.Text("KIT_COMMIT").Trim(), Is.EqualTo("3869fdfa7fae9c881f42bf99e7ea836781ad8b60"));
             Assert.That(NetTestKit.Json("cli-vectors.json").GetProperty("spec_version").GetString(), Is.EqualTo("nettest/1"));
 
-            // Only the vectors of a tool without a declared feature are skipped; the four features are declared.
+            // Only the vectors of a tool without a declared feature are skipped, and those of the feature "legacy", the
+            // only one that is not declared.
             Assert.That(skipped.All(v => v.GetProperty("requires").EnumerateArray()
-                .Any(r => r.GetString()!.StartsWith('!'))));
+                .Any(r => r.GetString()!.StartsWith('!') || r.GetString() == "legacy")));
             Assert.That(applicable, Is.GreaterThan(80));
         });
     }

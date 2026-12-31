@@ -675,7 +675,7 @@ public class HistoryEndpointTest
             this.handler = handler;
             listener.Start();
             Address = $"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}/candledata";
-            _ = Task.Run(AcceptAsync);
+            StartThread(Accept);
         }
 
         public string Address { get; }
@@ -713,22 +713,28 @@ public class HistoryEndpointTest
             stop.Dispose();
         }
 
-        private async Task AcceptAsync()
+        // A held connection keeps its thread, and under a high CPU load the thread pool adds no threads: the threads of
+        // the server are its own.
+        private static void StartThread(Action action) =>
+            new Thread(() => action()) { IsBackground = true }.Start();
+
+        private void Accept()
         {
             while (!stop.IsCancellationRequested)
             {
                 TcpClient client;
                 try
                 {
-                    client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                    client = listener.AcceptTcpClient();
                 }
-                catch (Exception e) when (e is SocketException or ObjectDisposedException)
+                catch (Exception e) when (e is SocketException or ObjectDisposedException or InvalidOperationException)
                 {
+                    // The listener is stopped.
                     return;
                 }
 
                 clients.Add(client);
-                _ = Task.Run(() => Serve(client));
+                StartThread(() => Serve(client));
             }
         }
 

@@ -479,6 +479,12 @@ public sealed class NetTestParser
                 inlineValue = argument.Substring(equals + 1);
             }
 
+            // An optional option of the specification: the SDK has no deprecated publishing function since 4.0.0.
+            if (flag == "--legacy")
+            {
+                return $"unsupported option: {flag}";
+            }
+
             if (Find(flag) is not { } spec)
             {
                 return $"unknown flag {flag}";
