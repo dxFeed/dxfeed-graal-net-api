@@ -19,7 +19,7 @@ internal static class NetTestKit
     /// <summary>
     /// The optional features that the NetTest tool declares; the kit entries are gated by them.
     /// </summary>
-    public static readonly string[] Features = { "quote", "delivery", "isolate", "legacy" };
+    public static readonly string[] Features = { "quote", "delivery", "isolate" };
 
     public static string Directory =>
         Path.Combine(AppContext.BaseDirectory, "NetTest", "kit");

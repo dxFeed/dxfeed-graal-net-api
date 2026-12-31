@@ -7,7 +7,7 @@ The tag starts the `Release` workflow (`.github/workflows/release.yml`):
 
 1. the notes: the section of the version in `ReleaseNotes.md` (the workflow fails at the start if there is none);
 2. the build and the tests of the `CI` workflow on the tagged commit;
-3. the tools and the samples (self-contained zips of win-x64, linux-x64, osx-x64 and osx-arm64) and the NuGet package
+3. the tools and the samples (self-contained zips of win-x64, linux-x64 and osx-arm64) and the NuGet package
    `DxFeed.Graal.Net`, strong-named with the key of the secret `DXFEED_SNK_BASE64` of the environment `signing`
    (public key token `776250f069ec9557`; without the secret only a draft builds, unsigned), with its symbol package
    `DxFeed.Graal.Net.X.Y.Z.snupkg` (the PDBs, with Source Link to the sources of the tagged commit);

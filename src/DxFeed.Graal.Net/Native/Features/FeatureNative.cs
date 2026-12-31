@@ -74,7 +74,7 @@ internal sealed class FeatureNative
     /// The revision of the experimental functions this API is built for (<c>DXFG_V4_ADVANCED_REVISION</c>).
     /// The experimental functions are called only when the library reports the same revision.
     /// </summary>
-    public const int AdvancedRevision = 1;
+    public const int AdvancedRevision = 2;
 
     private readonly Func<string, bool> _probe;
     private readonly Func<int> _revisionProbe;

@@ -24,9 +24,9 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
     private readonly Lazy<DXPublisherHandle> publisher;
     private readonly HandleMap<StateChangeListener, StateChangeListenerHandle> listeners;
     private readonly object _connectorListenerLock = new();
+    private readonly InPlaceExecutor? _executor;
     private MessageConnectorListenerHandle? _connectorListener;
     private bool _closed;
-    private InPlaceExecutor? _executor;
 
     private DXEndpointWrapper(DXEndpointHandle endpoint, InPlaceExecutor? executor)
     {
@@ -175,12 +175,6 @@ internal sealed unsafe class DXEndpointWrapper : IDisposable
 
     public OnDemandServiceHandle GetOnDemandService() =>
         OnDemandServiceHandle.GetInstance(endpoint);
-
-    public void Executor(InPlaceExecutor executor)
-    {
-        _executor = executor;
-        endpoint.Executor(executor);
-    }
 
     public void Dispose() =>
         Close();

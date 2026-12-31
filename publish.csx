@@ -8,7 +8,7 @@ using System.IO.Compression;
 
 // Define output path for published applications
 var output = "artifacts/Publish/";
-var platforms = new List<string>(){"win-x64", "linux-x64", "osx-x64", "osx-arm64"};
+var platforms = new List<string>(){"win-x64", "linux-x64", "osx-arm64"};
 
 void PublishTools()
 {
@@ -38,8 +38,7 @@ void PublishProjects(IEnumerable<string> projects, string name, string framework
         }
     }
 
-    // Sign the macOS binaries if they exist.
-    Codesign($"{output}/{name}/osx-x64");
+    // Sign the macOS binaries.
     Codesign($"{output}/{name}/osx-arm64");
 
     // Zip the output directory.

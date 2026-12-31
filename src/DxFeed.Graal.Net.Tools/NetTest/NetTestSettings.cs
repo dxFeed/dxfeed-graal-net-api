@@ -185,11 +185,6 @@ public sealed record NetTestSettings
     public NetTestDelivery Delivery { get; init; } = NetTestDelivery.Listener;
 
     /// <summary>
-    /// Gets a value indicating whether the publisher uses the deprecated publishing entry point.
-    /// </summary>
-    public bool Legacy { get; init; }
-
-    /// <summary>
     /// Gets the duration of the run in milliseconds, or null when only a signal ends it.
     /// </summary>
     public long? DurationMs { get; init; }

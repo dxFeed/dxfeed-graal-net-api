@@ -40,7 +40,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration.Ini" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.16" />
     <PackageReference Include="System.Collections.Immutable" Version="10.0.16"/>
-    <PackageReference Include="DxFeed.Graal.Native" Version="3.21.1" />
+    <PackageReference Include="DxFeed.Graal.Native" Version="4.0.0" />
   </ItemGroup>
 
   <!-- The tests reach internal seams (PromiseAwaiter.AwaitAsync, FeedNative). They build unsigned (no DxFeed.snk in CI
@@ -51,8 +51,8 @@
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Benchmarks" />
   </ItemGroup>
 
-  <!-- The Tools reach the deprecated publish entry (DXPublisher.PublishEventsLegacy) for the NetTest legacy mode. The unsigned
-       build names the assembly; the signed one needs the public key of DxFeed.snk (token 776250f069ec9557). -->
+  <!-- The Tools hide credentials with the masker of the library (Credentials). The unsigned build names the assembly; the
+       signed one needs the public key of DxFeed.snk (token 776250f069ec9557). -->
   <ItemGroup Condition=" '$(SignAssembly)' != 'true' ">
     <InternalsVisibleTo Include="DxFeed.Graal.Net.Tools" />
   </ItemGroup>

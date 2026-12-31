@@ -27,28 +27,14 @@ public class DXPublisherTest
         AssertBatchReceived((publisher, batch) => publisher.PublishEvents((IEnumerable<IEventType>)batch));
 
     [Test]
-    public void LegacyPublishEventsDeliversTheSameBatch() =>
-        AssertBatchReceived((publisher, batch) => publisher.PublishEventsLegacy(batch));
-
-    [Test]
     public void PublishEventsOnClosedEndpointIsSilentNoOp()
     {
         var endpoint = DXEndpoint.Create(LocalHub);
         var publisher = endpoint.GetPublisher();
         endpoint.Close();
 
-        // The Java publisher ignores events after the close, with no exception: the behaviour is the same on both entry points.
+        // The Java publisher ignores events after the close, with no exception.
         Assert.DoesNotThrow(() => publisher.PublishEvents(NewTrade(0)));
-    }
-
-    [Test]
-    public void LegacyPublishEventsOnClosedEndpointIsSilentNoOp()
-    {
-        var endpoint = DXEndpoint.Create(LocalHub);
-        var publisher = endpoint.GetPublisher();
-        endpoint.Close();
-
-        Assert.DoesNotThrow(() => publisher.PublishEventsLegacy(NewTrade(0)));
     }
 
     private static void AssertBatchReceived(Action<DXPublisher, IEventType[]> publish)

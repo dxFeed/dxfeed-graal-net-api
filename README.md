@@ -12,10 +12,10 @@ and [dxFeed Java API](https://docs.dxfeed.com/dxfeed/api/overview-summary.html) 
 :information_source: If you already use [dxFeed .NET API](https://github.com/dxFeed/dxfeed-net-api), please see
 the [Overview](#overview) section.<br>
 
-[![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v3.21.1-yellow)](https://www.nuget.org/packages/DxFeed.Graal.Native/3.21.1)
+[![Graal Native SDK](https://img.shields.io/badge/Graal%20Native%20SDK-v4.0.0-yellow)](https://www.nuget.org/packages/DxFeed.Graal.Native/4.0.0)
 ![Build](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/build.yml/badge.svg)
 ![CodeQL](https://github.com/dxFeed/dxfeed-graal-net-api/actions/workflows/codeql.yml/badge.svg)
-![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20osx--x64%20%7C%20osx--arm64-lightgrey)
+![Platform](https://img.shields.io/badge/platform-win--x64%20%7C%20linux--x64%20%7C%20osx--arm64-lightgrey)
 [![NET](https://img.shields.io/badge/.NET_version-netstandard2.0%20%7C%20net8.0%20%7C%20net10.0-blueviolet)](https://dotnet.microsoft.com/en-us/)
 [![Release](https://img.shields.io/github/v/release/dxFeed/dxfeed-graal-net-api)](https://github.com/dxFeed/dxfeed-graal-net-api/releases/latest)
 [![NuGet](https://img.shields.io/nuget/v/DxFeed.Graal.Net)](https://www.nuget.org/packages/DxFeed.Graal.Net/)
@@ -203,10 +203,10 @@ A symlink on libpthread.so, libpthread.so.0, or libcoreclr.so must exist.
 
 | OS             | Version | Architectures |
 |----------------|---------|---------------|
-| [macOS][macOS] | 11+     | x64           |
 | [macOS][macOS] | 14+     | Arm64         |
 
-Is supported in the Rosetta 2 x64 emulator.
+Intel Macs and x64 processes under Rosetta 2 are not supported since v4.0.0: the Graal Native SDK 4.0.0 has no library
+for macOS x64. An application for them stays on v3.4.0; on Apple silicon use the Arm64 version of .NET.
 
 [macOS]: https://support.apple.com/macos
 
@@ -664,7 +664,7 @@ Tools NetTest p :7001 -S 100000 -c stream -r */500k --duration 5m --summary prod
 Tools NetTest c 127.0.0.1:7001 -S 100000 -c stream --warmup 30s --duration 5m --summary consumer.json
 ```
 
-The tool has all four optional features of the specification:
+The tool has three of the four optional features of the specification:
 
 - `quote`: `--event Quote` next to `Trade` (the default) and `TimeAndSale`. The consumer measures the lag of a quote from
   the later of its bid and ask times and the millisecond packed with its sequence.
@@ -675,8 +675,8 @@ The tool has all four optional features of the specification:
   isolate rejects ends the tool with exit code 2 and the line `NetTest: the isolate rejected one of the options: <the
   options>`; the tool checks the sizes itself first, since the native package built with the G1 garbage collector ends
   the process on a wrong size.
-- `legacy`: `p --legacy` publishes through the deprecated publishing function of the native library instead of the v4
-  one.
+
+It has no `legacy` (`p --legacy`): the Graal Native SDK 4.0.0 removed the deprecated publishing function that it used.
 
 `--metrics-port [<host>:]<port>` serves the metrics of the run at `/metrics` for Prometheus (on `127.0.0.1` without a
 host); port 0 takes a free port, printed in the `{*NetTestMetrics-<name>*}` line. Ctrl+C (SIGINT) and SIGTERM end the run like

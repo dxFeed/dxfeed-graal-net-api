@@ -4,9 +4,9 @@
     ".NETStandard,Version=v2.0": {
       "DxFeed.Graal.Native": {
         "type": "Direct",
-        "requested": "[3.21.1, )",
-        "resolved": "3.21.1",
-        "contentHash": "g89k/SBHqLJqjJq27j+venrA9DUKH6DdBT7cD4ts1z8rw4nNOQN4fYtsI4iF/jkITEGNAYNvDmvYFmmXnoHGZA=="
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "Xgz57+3neYnscoIKlbOytnQCo5IwNDi8EZsKpOtEJMLP75NtYXt/L6duYhYhuoJwjRPdoAFcNYBBwREuyUySfg=="
       },
       "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
         "type": "Direct",
@@ -239,9 +239,9 @@
     "net10.0": {
       "DxFeed.Graal.Native": {
         "type": "Direct",
-        "requested": "[3.21.1, )",
-        "resolved": "3.21.1",
-        "contentHash": "g89k/SBHqLJqjJq27j+venrA9DUKH6DdBT7cD4ts1z8rw4nNOQN4fYtsI4iF/jkITEGNAYNvDmvYFmmXnoHGZA=="
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "Xgz57+3neYnscoIKlbOytnQCo5IwNDi8EZsKpOtEJMLP75NtYXt/L6duYhYhuoJwjRPdoAFcNYBBwREuyUySfg=="
       },
       "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
         "type": "Direct",
@@ -388,9 +388,9 @@
     "net8.0": {
       "DxFeed.Graal.Native": {
         "type": "Direct",
-        "requested": "[3.21.1, )",
-        "resolved": "3.21.1",
-        "contentHash": "g89k/SBHqLJqjJq27j+venrA9DUKH6DdBT7cD4ts1z8rw4nNOQN4fYtsI4iF/jkITEGNAYNvDmvYFmmXnoHGZA=="
+        "requested": "[4.0.0, )",
+        "resolved": "4.0.0",
+        "contentHash": "Xgz57+3neYnscoIKlbOytnQCo5IwNDi8EZsKpOtEJMLP75NtYXt/L6duYhYhuoJwjRPdoAFcNYBBwREuyUySfg=="
       },
       "Microsoft.CodeAnalysis.BannedApiAnalyzers": {
         "type": "Direct",

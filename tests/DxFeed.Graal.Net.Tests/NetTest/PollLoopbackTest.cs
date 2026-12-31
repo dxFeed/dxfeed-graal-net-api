@@ -13,8 +13,8 @@ using DxFeed.Graal.Net.Tools.NetTest;
 namespace DxFeed.Graal.Net.Tests.NetTest;
 
 /// <summary>
-/// Runs the consumer of the tool with <c>--delivery poll</c> and the producer with <c>--legacy</c> in this process,
-/// over a loopback connection.
+/// Runs the consumer of the tool with <c>--delivery poll</c> and the producer in this process, over a loopback
+/// connection.
 /// </summary>
 [TestFixture]
 public class PollLoopbackTest : LoopbackTestBase
@@ -80,19 +80,6 @@ public class PollLoopbackTest : LoopbackTestBase
         {
             Assert.That(task.Result, Is.EqualTo(0), stderr.ToString());
             Assert.That(watch.Elapsed, Is.LessThan(TimeSpan.FromSeconds(2)), "the end of the run after the stop");
-        });
-    }
-
-    [Test]
-    public void TheLegacyPublishingGivesTheSameTotalsAsTheCurrentOne()
-    {
-        var (produced, consumer) = AssertLoopback("Trade", Array.Empty<string>(), new[] { "--legacy" });
-        Assert.Multiple(() =>
-        {
-            Assert.That(produced.Summary!.Value.GetProperty("records").GetInt64(), Is.GreaterThan(1000));
-            Assert.That(
-                consumer.Summary!.Value.GetProperty("records").GetInt64(),
-                Is.EqualTo(produced.Summary!.Value.GetProperty("records").GetInt64()));
         });
     }
 

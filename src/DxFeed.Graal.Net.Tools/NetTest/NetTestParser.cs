@@ -85,7 +85,6 @@ public sealed class NetTestParser
         new("--reuse", Flag.Reuse, false, NetTestMode.Producer),
         new("--role", Flag.Role, true, null),
         new("--duration", Flag.Duration, true, null),
-        new("--legacy", Flag.Legacy, false, NetTestMode.Producer),
         new("--delivery", Flag.Delivery, true, NetTestMode.Consumer),
         new("--warmup", Flag.Warmup, true, null),
         new("--summary", Flag.Summary, true, null),
@@ -124,7 +123,6 @@ public sealed class NetTestParser
         Warmup,
         Summary,
         MetricsPort,
-        Legacy,
         Delivery,
         Help,
         Wildcard,
@@ -371,7 +369,6 @@ public sealed class NetTestParser
         private NetTestRole? _role;
         private bool _reuse;
         private NetTestDelivery _delivery = NetTestDelivery.Listener;
-        private bool _legacy;
         private long? _durationMs;
         private long? _warmupMs;
         private string? _summaryFile;
@@ -404,7 +401,6 @@ public sealed class NetTestParser
                 ExplicitRole = _role,
                 Reuse = _reuse,
                 Delivery = _delivery,
-                Legacy = _legacy,
                 DurationMs = _durationMs,
                 WarmupMs = _warmupMs,
                 SummaryFile = _summaryFile,
@@ -611,9 +607,6 @@ public sealed class NetTestParser
                     return null;
                 case Flag.MetricsPort:
                     return ParseMetricsPort(name, value);
-                case Flag.Legacy:
-                    _legacy = true;
-                    return null;
                 case Flag.Wildcard:
                     return $"unsupported QD flag: {name} (the wildcard subscription)";
                 default:

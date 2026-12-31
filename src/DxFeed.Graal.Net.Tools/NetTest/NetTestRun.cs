@@ -662,7 +662,7 @@ public sealed class NetTestRun
                 counters[i - 1],
                 publish,
                 _clock,
-                _s.Legacy ? batch => publisher.PublishEventsLegacy(batch) : batch => publisher.PublishEvents(batch));
+                batch => publisher.PublishEvents(batch));
             generators.Add(StartThread($"NetTest generator {i}", generator.Run));
         }
 

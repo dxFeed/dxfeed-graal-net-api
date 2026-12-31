@@ -2,8 +2,8 @@ name: Release
 
 # The tag vX.Y.Z[-rcN|-draftN] made by scripts/release.py (see HOW_TO_RELEASE.md) releases the version:
 # the notes first (a release without its section in ReleaseNotes.md fails before anything is built), the build and the
-# tests of the CI workflow, the tools and the samples with the NuGet package (the osx-x64 tools are run on an Intel
-# Mac), the GitHub release, then nuget.org and GitHub Pages. A draft (vX.Y.Z-draftN) is a trial run: a draft GitHub release, nothing on nuget.org or Pages.
+# tests of the CI workflow, the tools and the samples with the NuGet package, the GitHub release, then nuget.org and
+# GitHub Pages. A draft (vX.Y.Z-draftN) is a trial run: a draft GitHub release, nothing on nuget.org or Pages.
 # A pre-release (alpha, beta, pre, rc) is published to nuget.org, but its documentation is not deployed.
 # The jobs that read the secrets run in GitHub environments (Settings > Environments), which admit only the tags
 # v*.*.* (only the repository admins may push them): the publish job in "signing", which holds the signing key, and
@@ -107,7 +107,7 @@ jobs:
             10.0.x
             11.0.x
 
-      # The self-contained tools and samples (net10.0) of win-x64, linux-x64, osx-x64 and osx-arm64, zipped.
+      # The self-contained tools and samples (net10.0) of win-x64, linux-x64 and osx-arm64, zipped.
       - name: Publish Tools & Samples
         run: |
           dotnet tool install -g dotnet-script --version 2.0.1
@@ -178,50 +178,9 @@ jobs:
             artifacts/Packages/*.snupkg
           if-no-files-found: error
 
-  # The tools for osx-x64 are packed on Apple Silicon above and never run there: run them from the release ZIP on an
-  # Intel Mac before the release is made. No chmod: lost execute bits must fail here, not on the user's machine.
-  tools_osx_x64:
-    name: Tools on osx-x64
-    needs: publish
-    runs-on: macos-15-intel
-    timeout-minutes: 15
-
-    steps:
-      - name: Download Release Files
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-files
-          path: release-files
-
-      - name: Qds help from the release ZIP
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          zips=(release-files/Publish/DxFeed.Graal.Net.Tools/DxFeed.Graal.Net.Tools-osx-x64-*.zip)
-          if [ "${#zips[@]}" -ne 1 ]; then
-            echo "::error::Expected one osx-x64 tools ZIP, found ${#zips[@]}"
-            ls -R release-files
-            exit 1
-          fi
-          echo "$(uname -m), $(sysctl -n machdep.cpu.brand_string), macOS $(sw_vers -productVersion)"
-          mkdir "$RUNNER_TEMP/tools"
-          unzip -q "${zips[0]}" -d "$RUNNER_TEMP/tools"
-          cd "$RUNNER_TEMP"
-          ./tools/DxFeed.Graal.Net.Tools Qds help
-          # The isolate options reach the single-file tool: an accepted one runs the tool, an unknown one is rejected.
-          ./tools/DxFeed.Graal.Net.Tools NetTest p :17011 -S 10 -Xmx256m --duration 2s
-          set +e
-          ./tools/DxFeed.Graal.Net.Tools NetTest p :17011 -S 10 -XX:+NoSuchOption
-          code=$?
-          set -e
-          if [ "$code" -ne 2 ]; then
-            echo "::error::NetTest with an unknown isolate option must exit with 2, got $code"
-            exit 1
-          fi
-
   github_release:
     name: GitHub Release
-    needs: [ notes, publish, tools_osx_x64 ]
+    needs: [ notes, publish ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # id-token and attestations: the build provenance attestation of the release files.

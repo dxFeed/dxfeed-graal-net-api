@@ -7,7 +7,7 @@ of truth; this list is updated with them.
 
 | Package                                                                                                                                    | Version     | Licence |
 |--------------------------------------------------------------------------------------------------------------------------------------------|-------------|---------|
-| [DxFeed.Graal.Native](https://www.nuget.org/packages/DxFeed.Graal.Native) ([Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk)) | 3.21.1      | MPL-2.0 |
+| [DxFeed.Graal.Native](https://www.nuget.org/packages/DxFeed.Graal.Native) ([Graal Native SDK](https://github.com/dxFeed/dxfeed-graal-native-sdk)) | 4.0.0       | MPL-2.0 |
 | [Microsoft.Extensions.Caching.Memory](https://www.nuget.org/packages/Microsoft.Extensions.Caching.Memory)                                   | 10.0.15     | MIT     |
 | [Microsoft.Extensions.Configuration](https://www.nuget.org/packages/Microsoft.Extensions.Configuration)                                     | 10.0.15     | MIT     |
 | [Microsoft.Extensions.Configuration.EnvironmentVariables](https://www.nuget.org/packages/Microsoft.Extensions.Configuration.EnvironmentVariables) | 10.0.15     | MIT     |
